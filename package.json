@@ -21,9 +21,9 @@
   },
   "devDependencies": {
     "@changesets/changelog-github": "1.0.1",
-    "@changesets/cli": "3.0.3",
+    "@changesets/cli": "3.1.0",
     "@secretlint/secretlint-rule-preset-recommend": "^13.0.6",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.2",
     "secretlint": "^14.0.0",
@@ -31,6 +31,6 @@
     "turbo": "2.11.13",
     "typescript": "5.9.3",
     "vite": "^8.3.4",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
