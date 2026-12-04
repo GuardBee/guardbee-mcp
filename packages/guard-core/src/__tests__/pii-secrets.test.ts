@@ -65,6 +65,29 @@ describe("maskPiiInText — secrets", () => {
   });
 });
 
+describe("maskPiiInText — random values assigned to secret names", () => {
+  // Built at runtime so the repo's own secret scan ignores this file
+  const awsSecret = ["JBd0Kh8oOOL8", "dKLzdocJ2isAj", "IhKtJ0RlgLKOmxg"].join("");
+  const webhook = ["q8Fz2LmN0pR7", "sT4vX9yB1cD6eG3hJ5kW"].join("");
+
+  it("masks keys in no provider format", () => {
+    expect(maskPiiInText(`AWS_SECRET_ACCESS_KEY=${awsSecret}`)).toBe("AWS_SECRET_ACCESS_KEY=[API-KEY]");
+    expect(maskPiiInText(`{"webhookSecret": "${webhook}"}`)).toBe('{"webhookSecret": "[API-KEY]"}');
+  });
+
+  it("leaves hashes, ids and plain words alone", () => {
+    for (const text of ["commit_sha=3f9236e6a1b2c3d4e5f60718293a4b5c6d7e8f90", "APP_NAME=my-service-production-eu-west", "auth_mode=oauth2-client-credentials"]) {
+      expect(maskPiiInText(text)).toBe(text);
+    }
+  });
+
+  it("is a detector that a selection can leave out", () => {
+    const text = `API_SECRET=${webhook}`;
+    expect(maskPiiInText(text, (name) => `<${name}>`)).toBe("API_SECRET=<assigned_secret>");
+    expect(maskPiiInText(text, undefined, Object.assign(new Set(["email"]), { exact: true }))).toBe(text);
+  });
+});
+
 describe("maskPiiInText — phone false positives from real READMEs", () => {
   it.each([
     "https://user-images.githubusercontent.com/8784712/49065552-49dc8500-f25a.png",

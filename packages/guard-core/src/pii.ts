@@ -1,7 +1,8 @@
-import { MAX_ENCODED_DEPTH, maskEncodedRuns } from "./encoded.js";
+import { decodesToText, MAX_ENCODED_DEPTH, maskEncodedRuns } from "./encoded.js";
 import { NormalizedText, needsNormalization } from "./normalize.js";
 import type { OrgPatterns } from "./org-patterns.js";
 import { SECRET_RULES } from "./secrets.js";
+import { findHighEntropy } from "./entropy.js";
 import { SPECIAL_CATEGORY_REPLACEMENT, findSpecialTerms, mentionsPerson } from "./special.js";
 import { isValidIban, isValidLuhn, isValidTcKimlik, isValidTrPhone, isValidVkn } from "./validators.js";
 
@@ -376,11 +377,33 @@ function maskSpecial(text: string, original: string, replace: PiiReplacer | unde
 }
 
 /** Built-in detectors only. `depth` counts the encoded runs (base64, hex) this text was decoded from. */
+/**
+ * A random-looking value assigned to a secret-sounding name (`AWS_SECRET_ACCESS_KEY=…`,
+ * `"webhookSecret": "…"`): keys in no provider format, which the regexes never see.
+ */
+const PROVIDER_FORMATS = SECRET_PATTERNS.map(({ pattern }) => new RegExp(pattern.source, pattern.flags.replace("g", "")));
+
+function maskAssignedSecrets(text: string, replace: PiiReplacer | undefined): string {
+  const hits = findHighEntropy(text);
+  if (hits.length === 0) return text;
+  let out = "";
+  let cursor = 0;
+  for (const { index, value } of hits) {
+    // Encoded text is masked inside, and keeps its encoding, by maskEncodedRuns
+    // A provider format (JWT, GitHub token, …) is left to its own rule and label
+    if (index < cursor || decodesToText(value) || PROVIDER_FORMATS.some((format) => format.test(value))) continue;
+    out += text.slice(cursor, index) + (replace?.("assigned_secret", value) ?? "[API-KEY]");
+    cursor = index + value.length;
+  }
+  return out + text.slice(cursor);
+}
+
 function maskBuiltIn(text: string, replace: PiiReplacer | undefined, include: PiiInclude | undefined, spans?: SpanLookup, depth = 0): string {
   const original = text;
   text = maskModelSpans(text, spans, replace, include);
   // The model saw only the text as sent: a decoded run gets the regex detectors
   if (depth < MAX_ENCODED_DEPTH) text = maskEncodedRuns(text, (decoded) => maskBuiltIn(decoded, replace, include, undefined, depth + 1));
+  if (runs("assigned_secret", false, include)) text = maskAssignedSecrets(text, replace);
   const masked = (name: string, replacement: string, validate: PiiPattern["validate"]) => (match: string) =>
     validate && !validate(match) ? match : (replace?.(name, match) ?? replacement);
 

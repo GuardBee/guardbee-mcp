@@ -59,6 +59,11 @@ function encode(text: string, { encoding, padded }: Decoded): string {
   return padded ? out : out.replace(/=+$/, "");
 }
 
+/** Whether `value` is base64 or hex that decodes to readable text (data, not a random key). */
+export function decodesToText(value: string): boolean {
+  return decode(value) !== null;
+}
+
 /** `text` with every readable encoded run passed through `mask` (decoded) and encoded again when it changed. */
 export function maskEncodedRuns(text: string, mask: (decoded: string) => string): string {
   if (text.length < 12) return text;
