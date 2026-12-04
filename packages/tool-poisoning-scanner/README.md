@@ -67,6 +67,12 @@ npx @guardbee/mcp-tool-poisoning-scanner scan ./src --fail-on=high --format=sari
 
 Also useful as a one-off check before installing a third-party MCP server: point it at the server's source (or a local checkout) before adding it to your client config.
 
+No source? Check what a running server actually serves: save its `tools/list` response and audit that.
+
+```bash
+npx @guardbee/mcp-tool-poisoning-scanner audit tools.json --fail-on=high   # [...], { "tools": [...] } or a JSON-RPC response
+```
+
 ---
 
 ## MCP Tools

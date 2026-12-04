@@ -10,6 +10,13 @@ import { statSync, readFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 
+// CLI commands write stdout/stderr synchronously: on a pipe they are async, and
+// process.exit() would cut JSON/SARIF output off at 64 KB (`scan --format=sarif | tee …`).
+// The MCP server (no command, or `serve`) keeps async stdio.
+if (process.argv[2] && process.argv[2] !== "serve") {
+  for (const stream of [process.stdout, process.stderr]) (stream as unknown as { _handle?: { setBlocking?: (on: boolean) => void } })._handle?.setBlocking?.(true);
+}
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 function getVersion(): string {
   try {

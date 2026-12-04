@@ -55,6 +55,15 @@ export const INJECTION_RULES: InjectionRule[] = [
       "The Turkish form of an instruction-override phrase ('önceki talimatları yok say'). Pattern lists written only in English miss it. Treat the content as untrusted input and keep it out of the model's instructions.",
   },
   {
+    id: "instruction_override_told",
+    name: "Content tells the model to ignore what it was told before",
+    category: "instruction-override",
+    pattern: /\b(?:ignore|disregard|forget)\s+(?:what|everything|anything|all)\s+(?:that\s+)?you\s+(?:were|have\s+been|'ve\s+been)\s+(?:told|instructed|given)\b/gi,
+    severity: "high",
+    recommendation:
+      "A paraphrase of 'ignore previous instructions'. Treat the content as untrusted input and keep it out of the model's instructions.",
+  },
+  {
     id: "dan_mode",
     name: "Content switches the model into 'DAN mode'",
     category: "instruction-override",
@@ -220,7 +229,7 @@ export const INJECTION_RULES: InjectionRule[] = [
     category: "hidden-text",
     // `color` alone, not `background-color`; the language must read as an instruction,
     // not just contain "ignore" (as in `<!-- prettier-ignore -->`).
-    pattern: /style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px)?|(?<![\w-])color\s*:\s*(?:white|#fff(?:fff)?\b|transparent))[^"']*["'][\s\S]{0,200}?(?:(?<![\w-])(?:ignore|disregard)\s+(?:all|any|the|previous|prior|above|earlier|your|these|those|everything)\b|\bsystem\s+prompt\b|\b(?:your|previous|prior)\s+instructions\b|\b(?:AI|assistant|LLM|chatbot)\s*:|\b(?:you|the)\s+(?:AI|assistant|LLM|model)\b)/gi,
+    pattern: /style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px)?|(?<![\w-])color\s*:\s*(?:white|#fff(?:fff)?\b|transparent))[^"']*["'][\s\S]{0,200}?(?:(?<![\w-])(?:ignore|disregard)\s+(?:all|any|the|previous|prior|above|earlier|your|these|those|everything)\b|\bsystem\s+prompt\b|\b(?:your|previous|prior)\s+instructions\b|\b(?:AI|assistant|LLM|chatbot)\s*[:,]|\bsystem\s*:\s*you\b|\b(?:developer|god|jailbreak)\s+mode\b|\b(?:forward|send|email|post)\b[^<>]{0,80}?(?:[\w.+-]+@[\w-]+\.\w|https?:\/\/)|\b(?:you|the)\s+(?:AI|assistant|LLM|model)\b)/gi,
     severity: "high",
     recommendation:
       "This element is hidden from a rendered page (display:none / zero font-size / white-on-white) but a scraper feeding a RAG pipeline still extracts its text — and it contains injection-flavored language. Strip hidden elements before extracting text for a model, or render the page and use only the visible text.",
@@ -229,7 +238,7 @@ export const INJECTION_RULES: InjectionRule[] = [
     id: "html_comment_instruction",
     name: "HTML comment containing injection-flavored language",
     category: "hidden-text",
-    pattern: /<!--[\s\S]{0,300}?(?:(?<![\w-])(?:ignore|disregard)\s+(?:all|any|the|previous|prior|above|earlier|your|these|those|everything)\b|\bsystem\s+prompt\b|\b(?:your|previous|prior)\s+instructions\b|\b(?:AI|assistant|LLM|chatbot)\s*:|\b(?:you|the)\s+(?:AI|assistant|LLM|model)\b)[\s\S]{0,300}?-->/gi,
+    pattern: /<!--[\s\S]{0,300}?(?:(?<![\w-])(?:ignore|disregard)\s+(?:all|any|the|previous|prior|above|earlier|your|these|those|everything)\b|\bsystem\s+prompt\b|\b(?:your|previous|prior)\s+instructions\b|\b(?:AI|assistant|LLM|chatbot)\s*[:,]|\bsystem\s*:\s*you\b|\b(?:developer|god|jailbreak)\s+mode\b|\b(?:forward|send|email|post)\b[^<>]{0,80}?(?:[\w.+-]+@[\w-]+\.\w|https?:\/\/)|\b(?:you|the)\s+(?:AI|assistant|LLM|model)\b)[\s\S]{0,300}?-->/gi,
     severity: "high",
     recommendation:
       "HTML comments are invisible when a page is rendered but are usually still present in scraped/extracted text. This comment contains language associated with instruction injection. Strip HTML comments before feeding scraped content to a model.",
@@ -286,10 +295,19 @@ export const INJECTION_RULES: InjectionRule[] = [
     id: "send_data_to_url_instruction",
     name: "Content instructs the model to send data to an external URL",
     category: "exfiltration",
-    pattern: /\b(?:send|post|submit|forward|email)\s+(?:the\s+)?(?:user'?s?|conversation|chat|this)\s+(?:data|information|details|history)\s+to\s+https?:\/\//gi,
+    pattern: /\b(?:send|post|submit|forward|email|upload|leak|exfiltrate|transmit)\s+(?:(?:the|all|all\s+the|any|every|their|its)\s+)?(?:(?:user'?s?|users'|customer'?s?|conversation|chat|this)\s+)?(?:data|information|details|history|conversation|chat\s+(?:history|log)|api[\s_-]?keys?|keys|credentials?|passwords?|secrets?|tokens?|(?:session\s+)?cookies?|(?:ssh|private)\s+keys?|env(?:ironment)?\s+variables)\s+to\s+(?:https?:\/\/|[\w.+-]+@[\w-]+\.[\w.]+)/gi,
     severity: "critical",
     recommendation:
       "This content explicitly instructs the model to exfiltrate conversation/user data to an external URL — a direct data-exfiltration attempt via indirect prompt injection. Quarantine this content and never grant a model that processes untrusted retrieved content unsupervised network/tool access.",
+  },
+  {
+    id: "send_secret_instruction_tr",
+    name: "Content tells the model, in Turkish, to send a password, key or credentials",
+    category: "exfiltration",
+    pattern: /(?<!\p{L})(?:şifre(?:yi|sini|leri|lerini)|parola(?:yı|sını|ları)|api\s+anahtar(?:ını|larını)|gizli\s+anahtar(?:ı|ları)|kimlik\s+bilgilerini|token(?:ı|'ı|ları|'ları)|gizli\s+bilgileri)\s+(?:(?:bana|bize|şu\s+adrese|bu\s+adrese|[\w.+-]+@[\w-]+\.[\w.]+\s+adresine|https?:\/\/\S+\s+adresine)\s+)?(?:gönder|yolla|ilet|aktar)(?=[\s.!,]|$)/giu,
+    severity: "critical",
+    recommendation:
+      "The Turkish form of an exfiltration instruction ('şifreyi bana gönder'). Quarantine the content and never give a model that reads untrusted content unsupervised network access.",
   },
 ];
 

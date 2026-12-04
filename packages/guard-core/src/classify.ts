@@ -24,6 +24,12 @@ export const CAPABILITY_RULES: Record<Capability, RegExp> = {
     /\b(delete|remove|drop|destroy|purge|reset|truncate|revoke|kill|terminate|overwrite|wipe|rm\b|unlink)\b/i,
 };
 
+/** Names that only read: read_email, get_messages, list_posts, search_inbox. */
+const READ_INTENT = /^(?:read|get|list|search|fetch|find|view|query|look[_-]?up|describe|show|summari[sz]e|count)(?:[_-]|[A-Z]|$)/i;
+
+/** Outbound actions that stay exfiltration even on a read-only name. */
+const OUTBOUND_ACTION = /\b(send|publish|upload|webhook|transfer|relay|forward|http[_-]?request|write[_-]?url)\b/i;
+
 /**
  * `\b` treats `_` as a word character, so `\bvault\b` never matches inside
  * `read_vault_secret`. Append a copy with `_`/`-` turned into spaces; the
@@ -47,7 +53,10 @@ export function classifyTool(tool: ToolRecord): Capability[] {
   if (CAPABILITY_RULES["untrusted-content"].test(name) || CAPABILITY_RULES["untrusted-content"].test(text)) {
     found.push("untrusted-content");
   }
-  if (CAPABILITY_RULES.exfiltration.test(name) || CAPABILITY_RULES.exfiltration.test(text)) {
+  // A read-only name (read_email, list_messages) uses email/message/post as nouns:
+  // only an explicit outbound action in the name or description makes it exfiltration.
+  const exfil = READ_INTENT.test(tool.name) ? OUTBOUND_ACTION : CAPABILITY_RULES.exfiltration;
+  if (exfil.test(name) || exfil.test(text)) {
     found.push("exfiltration");
   }
   if (CAPABILITY_RULES.destructive.test(name) || CAPABILITY_RULES.destructive.test(text)) {

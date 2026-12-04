@@ -22,6 +22,8 @@ const SAMPLES: Record<string, string> = {
   github_fine_grained_pat: join("github_pat_", chars(82, ALNUM + "_")),
   gitlab_runner_token: join("glrt-", chars(20, ALNUM)),
   pypi_token: join("pypi-", "AgEIcHlwaS5vcmc", chars(60, ALNUM)),
+  openai_service_account_key: join("sk-", "svcacct-", chars(120, ALNUM + "_-")),
+  openai_admin_key: join("sk-", "admin-", chars(120, ALNUM + "_-")),
   vault_token: join("hvs.", chars(95, ALNUM)),
   terraform_cloud_token: join(chars(14, "abcdefghij0123456789"), ".atlasv1.", chars(65, "abcdefghij0123456789")),
   pulumi_token: join("pul-", chars(40, HEX)),

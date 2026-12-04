@@ -10,6 +10,13 @@ import { STATUSLINE_TAG, installStatusLineCommand, statusLine } from "./statusli
 import { toolOutputHook } from "./tool-output.js";
 import { packageVersion } from "./version.js";
 
+// CLI commands write stdout/stderr synchronously: on a pipe they are async, and
+// process.exit() would cut JSON/SARIF output off at 64 KB (`scan --format=sarif | tee …`).
+// The MCP server (no command, or `serve`) keeps async stdio.
+if (process.argv[2] && process.argv[2] !== "serve") {
+  for (const stream of [process.stdout, process.stderr]) (stream as unknown as { _handle?: { setBlocking?: (on: boolean) => void } })._handle?.setBlocking?.(true);
+}
+
 const getVersion = packageVersion;
 
 const HELP = `guardbee-token-optimizer ${getVersion()}
