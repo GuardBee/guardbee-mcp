@@ -136,6 +136,18 @@ export const SECRET_RULES: SecretRule[] = [
     severity: "critical",
   },
   {
+    id: "openai_service_account_key",
+    name: "OpenAI Service Account Key",
+    pattern: /sk-svcacct-[A-Za-z0-9\-_]{50,}/g,
+    severity: "critical",
+  },
+  {
+    id: "openai_admin_key",
+    name: "OpenAI Admin Key",
+    pattern: /sk-admin-[A-Za-z0-9\-_]{50,}/g,
+    severity: "critical",
+  },
+  {
     id: "anthropic_key",
     name: "Anthropic API Key",
     pattern: /sk-ant-[A-Za-z0-9\-_]{32,}/g,

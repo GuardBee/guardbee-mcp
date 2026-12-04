@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { startServer } from "./server.js";
 import { scanFile, scanDirectory } from "./scanner.js";
-import { Judge, judgeFromEnv, type JudgeConfig } from "@guardbee/guard-core";
+import { Judge, judgeFromEnv, scanToolCatalog, type CatalogTool, type JudgeConfig } from "@guardbee/guard-core";
 import { judgeFiles } from "./judge.js";
 import type { Finding } from "./scanner.js";
 import { buildSarif } from "./sarif.js";
@@ -9,6 +9,13 @@ import { loadConfig, configFilePath } from "./config.js";
 import { statSync, readFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
+
+// CLI commands write stdout/stderr synchronously: on a pipe they are async, and
+// process.exit() would cut JSON/SARIF output off at 64 KB (`scan --format=sarif | tee …`).
+// The MCP server (no command, or `serve`) keeps async stdio.
+if (process.argv[2] && process.argv[2] !== "serve") {
+  for (const stream of [process.stdout, process.stderr]) (stream as unknown as { _handle?: { setBlocking?: (on: boolean) => void } })._handle?.setBlocking?.(true);
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 function getVersion(): string {
@@ -77,6 +84,58 @@ function shouldFail(findings: Finding[], failOn: string): boolean {
   const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
   const threshold = RANK[failOn] ?? 1;
   return findings.some((f) => (RANK[f.severity] ?? 3) <= threshold);
+}
+
+/** A tools/list dump: `[...]`, `{ "tools": [...] }`, or a JSON-RPC response whose `result` holds them. */
+export function parseToolsJson(raw: string): CatalogTool[] {
+  const parsed = JSON.parse(raw) as unknown;
+  const body = parsed && typeof parsed === "object" && "result" in parsed ? (parsed as { result: unknown }).result : parsed;
+  if (Array.isArray(body)) return body as CatalogTool[];
+  if (body && typeof body === "object" && Array.isArray((body as { tools?: unknown }).tools)) {
+    return (body as { tools: CatalogTool[] }).tools;
+  }
+  throw new Error("Expected a tools array, { tools: [...] }, or a tools/list JSON-RPC response");
+}
+
+/** `audit <tools.json>`: the description checks on a tools/list dump, no source needed. */
+async function runAudit(rawArgs: string[]): Promise<void> {
+  const { positionals, failOn, format } = parseArgs(rawArgs);
+  const target = positionals[0];
+  if (!target) {
+    console.error("Usage: guardbee-tool-poisoning-scanner audit <tools.json> [--fail-on=any] [--format=text|json|sarif]");
+    process.exit(2);
+  }
+  let tools: CatalogTool[];
+  try {
+    tools = parseToolsJson(readFileSync(target, "utf8"));
+  } catch (err) {
+    console.error(`Cannot read ${target}: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(2);
+  }
+  const start = Date.now();
+  const findings: Finding[] = scanToolCatalog(tools).map((f) => ({
+    patternId: f.patternId,
+    patternName: `${f.patternName} (tool "${f.toolName}", ${f.field})`,
+    category: f.category,
+    severity: f.severity,
+    recommendation: f.recommendation,
+    owasp: f.owasp,
+    file: target,
+    line: 1,
+    column: 1,
+    match: f.match,
+    context: f.toolName,
+  }));
+  const durationMs = Date.now() - start;
+
+  if (format === "json") {
+    console.log(JSON.stringify({ findings, scannedTools: tools.length, durationMs }, null, 2));
+  } else if (format === "sarif") {
+    console.log(JSON.stringify(buildSarif(getVersion(), findings), null, 2));
+  } else {
+    printText(findings, 1, durationMs);
+  }
+  process.exit(shouldFail(findings, failOn) ? 1 : 0);
 }
 
 async function runCli(rawArgs: string[]): Promise<void> {
@@ -157,6 +216,7 @@ Usage (MCP server):
 
 Usage (CLI):
   guardbee-tool-poisoning-scanner scan <path>   Scan MCP server source for tool poisoning / confused-deputy tools
+  guardbee-tool-poisoning-scanner audit <tools.json>   Check a tools/list dump (descriptions and schemas)
 
 Options:
   --fail-on=<level>   Exit 1 if issues at this severity or above are found
@@ -186,6 +246,11 @@ if (!firstArg || firstArg === "serve") {
   process.exit(0);
 } else if (firstArg === "scan") {
   runCli(rest).catch((err) => {
+    console.error("Error:", (err as Error).message);
+    process.exit(2);
+  });
+} else if (firstArg === "audit") {
+  runAudit(rest).catch((err) => {
     console.error("Error:", (err as Error).message);
     process.exit(2);
   });
