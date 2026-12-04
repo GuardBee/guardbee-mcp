@@ -29,6 +29,8 @@ jobs:
       - run: pnpm turbo run test
       - name: server.json matches package.json
         run: node scripts/sync-server-json.mjs --check
+      - name: npx has a default bin for every package
+        run: node scripts/check-npx-bin.mjs
 
   helm:
     runs-on: ubuntu-latest
