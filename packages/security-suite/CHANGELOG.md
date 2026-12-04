@@ -1,5 +1,39 @@
 # @guardbee/security-suite
 
+## 0.8.4
+
+### Patch Changes
+
+- Updated dependencies [[`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa), [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa), [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa)]:
+  - @guardbee/mcp-a2a-auditor@0.3.2
+  - @guardbee/mcp-agent-graph-auditor@0.3.2
+  - @guardbee/mcp-ai-code-scanner@0.5.2
+  - @guardbee/mcp-audit-gap-auditor@0.4.2
+  - @guardbee/mcp-context-oversharing-auditor@0.4.2
+  - @guardbee/mcp-dependency-auditor@0.8.3
+  - @guardbee/mcp-dns-intelligence@0.10.2
+  - @guardbee/mcp-document-scanner@0.4.2
+  - @guardbee/mcp-elicitation-auditor@0.3.2
+  - @guardbee/mcp-llm-redteam@0.3.2
+  - @guardbee/mcp-config-auditor@0.11.1
+  - @guardbee/mcp-server-auditor@0.4.2
+  - @guardbee/mcp-memory-poisoning-scanner@0.3.2
+  - @guardbee/mcp-model-scanner@0.4.1
+  - @guardbee/mcp-oauth-auditor@0.5.2
+  - @guardbee/mcp-owasp-scan@0.7.1
+  - @guardbee/mcp-prompt-injection-scanner@1.2.1
+  - @guardbee/mcp-prompt-leak-scanner@1.1.2
+  - @guardbee/mcp-reverse-shield@0.8.1
+  - @guardbee/mcp-rug-pull-detector@0.4.3
+  - @guardbee/mcp-secret-scanner@1.1.2
+  - @guardbee/mcp-slopsquat-scanner@0.3.2
+  - @guardbee/mcp-ssl-inspector@0.5.2
+  - @guardbee/mcp-threat-rules@0.5.2
+  - @guardbee/mcp-tool-poisoning-scanner@0.7.0
+  - @guardbee/mcp-toxic-flow-auditor@1.1.2
+  - @guardbee/mcp-unbounded-consumption-auditor@0.3.3
+  - @guardbee/mcp-vector-store-scanner@0.3.2
+
 ## 0.8.3
 
 ### Patch Changes

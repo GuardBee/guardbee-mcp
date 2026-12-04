@@ -1,5 +1,25 @@
 # @guardbee/mcp-owasp-scan
 
+## 0.7.1
+
+### Patch Changes
+
+- [#340](https://github.com/GuardBee/guardbee-mcp/pull/340) [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - CLI commands no longer cut JSON and SARIF output off at 64 KB when stdout is a pipe (`scan --format=sarif | tee report.sarif`, `--format=json | jq`). Output to a file or a terminal was not affected, and the MCP server (no command, or `serve`) is unchanged.
+- Updated dependencies [[`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa), [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa), [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa)]:
+  - @guardbee/mcp-audit-gap-auditor@0.4.2
+  - @guardbee/mcp-context-oversharing-auditor@0.4.2
+  - @guardbee/mcp-dependency-auditor@0.8.3
+  - @guardbee/mcp-config-auditor@0.11.1
+  - @guardbee/mcp-server-auditor@0.4.2
+  - @guardbee/mcp-oauth-auditor@0.5.2
+  - @guardbee/mcp-prompt-injection-scanner@1.2.1
+  - @guardbee/mcp-rug-pull-detector@0.4.3
+  - @guardbee/mcp-secret-scanner@1.1.2
+  - @guardbee/mcp-slopsquat-scanner@0.3.2
+  - @guardbee/mcp-tool-poisoning-scanner@0.7.0
+  - @guardbee/mcp-toxic-flow-auditor@1.1.2
+  - @guardbee/guard-core@1.8.0
+
 ## 0.7.0
 
 ### Minor Changes
