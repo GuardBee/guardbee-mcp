@@ -17,6 +17,8 @@ export {
 export type { BlockMatch, OrgPatternConfig, OrgPatternEvent, OrgPatternOptions } from "./org-patterns.js";
 export { SECRET_RULES } from "./secrets.js";
 export type { SecretRule } from "./secrets.js";
+export { findHighEntropy, looksRandom, shannonEntropy } from "./entropy.js";
+export type { EntropyHit } from "./entropy.js";
 export {
   INJECTION_RULES,
   INJECTION_PATTERNS,
