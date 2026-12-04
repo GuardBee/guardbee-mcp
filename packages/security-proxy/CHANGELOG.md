@@ -1,5 +1,14 @@
 # @guardbee/mcp-security-proxy
 
+## 1.42.1
+
+### Patch Changes
+
+- [#339](https://github.com/GuardBee/guardbee-mcp/pull/339) [`471bc4a`](https://github.com/GuardBee/guardbee-mcp/commit/471bc4a4635f9207515f04e749f501300e4643c9) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `npx -y @guardbee/mcp-security-proxy` works again. Since `guardbee-hook` was added in 1.18.0 the package had two bins and npx stopped with "could not determine executable to run", which broke the README quick start, `npx … init`, and the client configs `guardbee-proxy init` writes. The package now has a `mcp-security-proxy` bin (the same as `guardbee-proxy`) that npx runs by default.
+- Updated dependencies [[`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa), [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa)]:
+  - @guardbee/mcp-document-scanner@0.4.2
+  - @guardbee/guard-core@1.8.0
+
 ## 1.42.0
 
 ### Minor Changes

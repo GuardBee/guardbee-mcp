@@ -1,5 +1,17 @@
 # @guardbee/mcp-tool-poisoning-scanner
 
+## 0.7.0
+
+### Minor Changes
+
+- [#340](https://github.com/GuardBee/guardbee-mcp/pull/340) [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `guardbee-tool-poisoning-scanner audit <tools.json>` checks a `tools/list` dump — a tools array, `{ "tools": [...] }` or a JSON-RPC response — for poisoned descriptions and schemas, with text, JSON or SARIF output and `--fail-on`. Until now the CLI only read server source code, so a poisoned catalog captured from a running server passed as clean.
+
+### Patch Changes
+
+- [#340](https://github.com/GuardBee/guardbee-mcp/pull/340) [`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - CLI commands no longer cut JSON and SARIF output off at 64 KB when stdout is a pipe (`scan --format=sarif | tee report.sarif`, `--format=json | jq`). Output to a file or a terminal was not affected, and the MCP server (no command, or `serve`) is unchanged.
+- Updated dependencies [[`58117dd`](https://github.com/GuardBee/guardbee-mcp/commit/58117dd489290abced83fc31edeafd2ebeba4afa)]:
+  - @guardbee/guard-core@1.8.0
+
 ## 0.6.0
 
 ### Minor Changes
