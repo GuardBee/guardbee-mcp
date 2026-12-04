@@ -48,6 +48,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
+    "mcp-security-proxy": "dist/cli.js",
     "guardbee-proxy": "dist/cli.js",
     "guardbee-hook": "dist/hook-cli.js"
   },
