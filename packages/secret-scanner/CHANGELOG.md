@@ -1,5 +1,13 @@
 # @guardbee/mcp-secret-scanner
 
+## 1.1.3
+
+### Patch Changes
+
+- [#343](https://github.com/GuardBee/guardbee-mcp/pull/343) [`334774b`](https://github.com/GuardBee/guardbee-mcp/commit/334774b85ef0b2c01845b8c70cb2a8cafc5c868e) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - PII masking now also masks a random-looking value assigned to a secret-sounding name — `AWS_SECRET_ACCESS_KEY=…`, `"webhookSecret": "…"`, `API_SECRET: …` — the keys in no provider format that the regexes never saw. Before, the proxy passed an AWS secret access key in a `.env` file it read through to the model, while the secret scanner reported it. The check is the secret scanner's entropy rule, now in guard-core (`findHighEntropy`, `looksRandom`, `shannonEntropy`), as the detector `assigned_secret` (on by default, in the `ALL` and `SECRETS` presets). Provider formats such as JWTs keep their own label, and base64/hex that decodes to text keeps its encoding. pii-bench: same F1 and false-alarm rate.
+- Updated dependencies [[`334774b`](https://github.com/GuardBee/guardbee-mcp/commit/334774b85ef0b2c01845b8c70cb2a8cafc5c868e)]:
+  - @guardbee/guard-core@1.9.0
+
 ## 1.1.2
 
 ### Patch Changes
