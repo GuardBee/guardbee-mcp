@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { checkTopicReferences, judgeConfigIssue, policyShape, type TopicDefinition } from "@guardbee/guard-core";
+import { SAFETY_CATEGORIES, checkTopicReferences, judgeConfigIssue, policyShape, type SafetyCategory, type SafetyFormat, type TopicDefinition } from "@guardbee/guard-core";
 import type { UpstreamAuth } from "./upstream-auth.js";
 import { loadProxyConfig } from "../config.js";
 import os from "os";
@@ -104,6 +104,8 @@ export interface GatewayConfig {
   judge?: GatewayJudgeConfig;
   /** The prompt-injection classifier (@guardbee/injection-model, in this process or as a sidecar). */
   classifier?: GatewayClassifierConfig;
+  /** Harmful-content checks on LLM gateway prompts and answers; absent → off. */
+  contentSafety?: ContentSafetyConfig;
   /** Consent page and token store for upstreams.<name>.auth (oauth-per-user). */
   upstreamAuth?: { publicUrl: string; encryptionKey: Buffer; tokenFile: string };
 }
@@ -118,6 +120,32 @@ export interface GatewayJudgeConfig {
   minConfidence: number;
   mayClear: boolean;
   scope: "borderline" | "results";
+  cacheSize: number;
+}
+
+/**
+ * A safety model (Llama Guard, or any instruction model answering in JSON)
+ * judges what people send through the LLM gateway and what the model
+ * answers. A prompt in a `block` category is refused; an answer is withheld
+ * from the first window found unsafe on. Lives in the local config only:
+ * a dashboard policy cannot point it at another endpoint.
+ */
+export interface ContentSafetyConfig {
+  endpoint: string;
+  model: string;
+  apiKey?: string;
+  allowRemote: boolean;
+  format: SafetyFormat;
+  apply: ("prompts" | "answers")[];
+  /** For every category without its own entry. */
+  action: "block" | "warn";
+  categories: Partial<Record<SafetyCategory, "block" | "warn" | "off">>;
+  /** A JSON verdict below this confidence is ignored (Llama Guard answers count as 1). */
+  minConfidence: number;
+  budgetMs: number;
+  onError: "open" | "closed";
+  /** Characters of a streamed answer held back per check. */
+  window: number;
   cacheSize: number;
 }
 
@@ -519,6 +547,35 @@ const yamlSchema = z
       })
       .optional(),
     /**
+     * Harmful content (hate, violence, self-harm, …) in LLM gateway prompts and
+     * answers, judged by a safety model you run (Llama Guard via Ollama, vLLM, …).
+     * Off unless configured; a non-local endpoint needs allowRemote.
+     */
+    contentSafety: z
+      .object({
+        endpoint: httpUrl,
+        model: z.string().min(1),
+        apiKey: z.string().optional(),
+        allowRemote: z.boolean().default(false),
+        /** llama-guard: the model answers safe / unsafe + hazard codes; json: an instruction model answers with a JSON verdict. */
+        format: z.enum(["llama-guard", "json"]).default("llama-guard"),
+        apply: z.array(z.enum(["prompts", "answers"])).min(1).default(["prompts", "answers"]),
+        action: z.enum(["block", "warn"]).default("block"),
+        categories: z.partialRecord(z.enum(SAFETY_CATEGORIES), z.enum(["block", "warn", "off"])).default({}),
+        minConfidence: z.number().min(0).max(1).default(0.7),
+        /** Time one check may take, in ms; past it onError decides. */
+        budgetMs: z.number().int().positive().max(60_000).default(3000),
+        onError: z.enum(["open", "closed"]).default("open"),
+        window: z.number().int().min(50).max(4000).default(400),
+        cacheSize: z.number().int().min(0).max(100_000).default(1000),
+      })
+      .strict()
+      .superRefine((safety, ctx) => {
+        const issue = judgeConfigIssue({ endpoint: safety.endpoint, model: safety.model, allowRemote: safety.allowRemote });
+        if (issue) ctx.addIssue({ code: "custom", path: ["endpoint"], message: issue.replace(/\bjudge\./g, "contentSafety.") });
+      })
+      .optional(),
+    /**
      * The prompt-injection classifier: @guardbee/injection-model in this process
      * (modelDir, or its cache) or its sidecar (url). A fast first pass after the
      * rules; off unless configured.
@@ -730,6 +787,9 @@ export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yam
     ...(cfg.upstreamAuth ? { upstreamAuth: resolveUpstreamAuthConfig(cfg.upstreamAuth) } : {}),
     ...(cfg.classifier ? { classifier: resolveClassifier(cfg.classifier) } : {}),
     ...(cfg.judge ? { judge: { ...cfg.judge, ...(cfg.judge.apiKey ? { apiKey: interpolate(cfg.judge.apiKey, "judge.apiKey") } : {}) } } : {}),
+    ...(cfg.contentSafety
+      ? { contentSafety: { ...cfg.contentSafety, ...(cfg.contentSafety.apiKey ? { apiKey: interpolate(cfg.contentSafety.apiKey, "contentSafety.apiKey") } : {}) } }
+      : {}),
   };
 }
 

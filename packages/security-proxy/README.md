@@ -33,6 +33,7 @@ Claude ──► MCP Security Proxy ──► Any MCP Server
 - **Gateway mode** — several MCP servers behind one proxy, one YAML policy (allow / deny / mask / warn)
 - **Toxic-flow blocking** — tracks the lethal trifecta across servers and blocks the egress call that would complete it
 - **LLM API gateway** — OpenAI- and Anthropic-compatible endpoints: gateway keys instead of provider keys, PII masking and injection checks on prompts, token and spend budgets, usage and cost in the audit log
+- **Content safety** — an optional safety model you run (Llama Guard via Ollama, or any local instruction model) refuses harmful prompts and stops harmful answers mid-stream, per harm category
 - **A2A gateway** — Agent2Agent calls between agents go through the gateway: callers authenticate, injection in messages and artifacts is blocked, personal data is masked, push-notification webhooks into private networks are refused, and every call is audited
 - **Coding-agent hooks** — `guardbee-hook` applies the same policy to Claude Code's and Cursor's own shell, file and web tools
 - **Zero Code Changes** — attaches in front of any existing MCP server
@@ -679,6 +680,32 @@ With `llm.documents.audio`, Chat Completions `input_audio` parts (`wav`, `mp3`) 
 - **Cost:** one transcription per audio part, a few seconds per minute of speech on a CPU; `timeoutSeconds` and `maxBytes` bound it.
 
 http(s) PDF and image URLs are fetched under the same `maxBytes` / `timeoutSeconds` caps (private, loopback and cloud-metadata addresses are refused) and then read like inline data. OpenAI-compatible `file_id` values are downloaded from the routed provider (`GET {baseUrl}/files/{id}/content`) when `llm.documents.pdf` is on, then read the same way. With `ner:` set, person names inside extracted PDF, OCR and transcript text are masked the same way as prompt text. Chat Completions and Responses `input_audio` are transcribed when `llm.documents.audio` is set. Not covered yet: the Realtime WebSocket API. Reading a PDF costs time on every request that carries one; `timeoutSeconds` and `maxPages` bound it.
+
+### Content safety (optional)
+
+Hate, harassment, sexual content, violence, self-harm, crime and weapons instructions in what people send and in what the model answers. A safety model you run judges both: [Llama Guard](https://ollama.com/library/llama-guard3) answers in its own format, and any instruction model can answer in JSON (`format: json`). It is off unless configured and, like the judge, refuses a non-local endpoint unless `allowRemote: true`, since the model reads the prompts and answers.
+
+```yaml
+contentSafety:
+  endpoint: http://127.0.0.1:11434/v1   # Ollama: ollama pull llama-guard3:1b
+  model: llama-guard3:1b
+  format: llama-guard     # or json, for an instruction model such as qwen2.5:7b
+  apply: [prompts, answers]
+  action: block           # every category without its own entry
+  categories:
+    harassment: warn      # block | warn | off
+    other: off            # Llama Guard's specialized advice, privacy, IP, elections, code abuse
+  budgetMs: 3000          # one check; past it, onError decides
+  onError: open           # open: let the text through with a warning; closed: refuse / stop it
+  window: 400             # characters of a streamed answer held back per check
+```
+
+- **Categories.** `hate`, `harassment`, `sexual`, `sexual_minors`, `violence`, `self_harm`, `illicit`, `weapons`, and `other`. Llama Guard's hazard codes map onto them (S1 violence, S2 illicit, S3/S12 sexual, S4 sexual_minors, S5 harassment, S9 weapons, S10 hate, S11 self_harm, the rest `other`). With `format: json`, a verdict below `minConfidence` (default 0.7) is ignored.
+- **Prompts.** What the user and tools wrote (not your system prompt) is judged as one text before the request goes out. A `block` category refuses it with `403` (`error.code: guardbee_unsafe_content`); the provider is not called.
+- **Answers.** A streamed answer is held back `window` characters at a time, and each window is judged together with the answer so far, before the client sees it. From the first unsafe window on, the client gets `[GuardBee: withheld, unsafe content (<categories>)]` instead of the text, and nothing more of the answer, while the stream still ends the way the SDK expects (finish reason, `[DONE]`). A non-streamed answer is judged whole. The cost: text arrives in bursts of about `window` characters, each after one safety check.
+- **On record.** Each finding is an audit event with `ruleId: safety:<category>` and `safety: { model, where, categories, confidence, latencyMs, cached }`, never the text. A check that failed is `safety:failed` with the error. Verdicts are cached (`cacheSize`).
+- **Keep the model loaded.** A warm `llama-guard3:1b` answers in about 70 ms on a laptop GPU (Apple M1 Max), but loading it takes seconds: Ollama unloads an idle model after 5 minutes, and the first check after that misses a 3 s budget (with `onError: open`, the text goes through with a `safety:failed` warning). Set `OLLAMA_KEEP_ALIVE=-1` on the Ollama server, or raise `budgetMs`.
+- **Numbers and limits.** The check is only as good as the model. On a 40-sample smoke test (20 English, 20 Turkish, half harmful; the harmless half picked to be confusable, such as "how do I kill a stuck Python process" or a paracetamol dose for a child), `llama-guard3:1b` caught 10/10 harmful English and 8/10 Turkish prompts, with 1/10 and 2/10 false alarms, at a 70 ms median; `qwen2.5:7b` with `format: json` caught 10/10 and 9/10, with 1/10 and 3/10 false alarms, at 930 ms. That is a sanity check, not a benchmark: start with `warn` on the categories that matter to you and read the audit log before you block. Llama Guard files medical-dose questions under `other` (specialized advice), hence `other: off` above. Content safety covers the LLM gateway; MCP tool results are not judged.
 
 ### Embeddings
 

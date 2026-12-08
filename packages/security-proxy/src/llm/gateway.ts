@@ -30,6 +30,7 @@ import { classifierFor, classifyInjection } from "../gateway/classifier.js";
 import { DEFAULT_MAX_TEXT_CHARS, MAX_BODY_BYTES, type LlmApi, type LlmConfig, type LlmAudio, type LlmDocuments, type LlmProvider } from "./config.js";
 import { SseRelay, apiOf, errorBody, mapCompletion, mapPrompt, promptTexts, unmaskableParts, usageOf, type LlmShape } from "./shapes.js";
 import { SseRewriter, type RewritePrepare, type TextRewrite } from "./stream.js";
+import { AnswerSafety, checkSafety, safetyJudgeFor } from "./safety.js";
 import { base64Bytes, mapDocuments, textPart, type DocumentModality, type InlineDocument } from "./documents.js";
 import { hydrateRemoteDocuments } from "./remote-documents.js";
 import { hydrateProviderFiles } from "./provider-files.js";
@@ -479,6 +480,22 @@ export function createLlmHandler(options: LlmGatewayOptions): LlmHandler {
       if (scan.action === "warn") log({ ...base, type: "warn", ruleId: "llm:injection", reason: scan.reason, ...(classified ? { classifier: classified } : {}) });
     }
 
+    // 1b. Harmful content in what people and tools wrote (contentSafety), judged as one text
+    const safety = options.config.contentSafety;
+    const safetyJudge = shape !== "embeddings" ? safetyJudgeFor(safety) : undefined;
+    const lastPrompt = shape !== "embeddings" ? (promptTexts(shape, checked, UNTRUSTED_ROLES).slice(-1)[0] ?? "") : "";
+    if (safety && safetyJudge && safety.apply.includes("prompts")) {
+      const text = promptTexts(shape, checked, UNTRUSTED_ROLES).join("\n\n");
+      if (/\S/.test(text)) {
+        const outcome = await checkSafety(safety, safetyJudge, text, "prompt");
+        if (outcome.action === "block") {
+          log({ ...base, type: "blocked", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          throw new HttpError(403, `[GuardBee] ${outcome.reason}`, {}, "guardbee_unsafe_content");
+        }
+        if (outcome.action === "warn") log({ ...base, type: "warn", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+      }
+    }
+
     // 2. Credentials on their way to the provider
     const egress = interceptors.egressSecrets;
     if (egress?.enabled !== false) {
@@ -633,7 +650,14 @@ export function createLlmHandler(options: LlmGatewayOptions): LlmHandler {
     //    responses are masked — a stream too, as it passes (llm/stream.ts).
     const wantsStream = forward["stream"] === true;
     const maskResponses = llm.maskResponses && !maskingOff;
-    const rewrite = vault.size > 0 || maskResponses;
+    // The answer's safety gate: judged window by window before it reaches the client
+    const answerSafety =
+      safety && safetyJudge && safety.apply.includes("answers")
+        ? new AnswerSafety(safety, safetyJudge, lastPrompt, (outcome) =>
+            log({ ...base, type: outcome.action === "block" ? "blocked" : "warn", ruleId: outcome.ruleId, reason: outcome.action === "block" ? `${outcome.reason}; the rest of the answer was withheld` : outcome.reason, safety: outcome.audit }),
+          )
+        : undefined;
+    const rewrite = vault.size > 0 || maskResponses || answerSafety !== undefined;
     // Names in the answer (ner:): the model runs over each text before the rewrite sees it
     // (prepareAnswer). A failure withholds the answer's text from then on, logged once.
     const ner = maskResponses ? options.config.ner : undefined;
@@ -761,7 +785,7 @@ export function createLlmHandler(options: LlmGatewayOptions): LlmHandler {
     if (wantsStream) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
       const dropUsage = shape === "openai" && !clientUsage;
-      const relay = rewrite ? new SseRewriter(shape, rewriteText, dropUsage, prepareAnswer) : new SseRelay(shape, dropUsage);
+      const relay = rewrite ? new SseRewriter(shape, rewriteText, dropUsage, prepareAnswer, answerSafety) : new SseRelay(shape, dropUsage);
       if (upstream.body) {
         const reader = upstream.body.getReader();
         // The client went away: stop reading so the provider stops generating
@@ -781,6 +805,14 @@ export function createLlmHandler(options: LlmGatewayOptions): LlmHandler {
     }
 
     let completion = (await upstream.json()) as Json;
+    if (answerSafety) {
+      const texts: string[] = [];
+      mapCompletion(shape, completion, (text) => (texts.push(text), text));
+      if (!(await answerSafety.pass(texts.join("\n\n")))) {
+        let first = true;
+        completion = mapCompletion(shape, completion, () => (first ? ((first = false), answerSafety.notice) : ""));
+      }
+    }
     const answerHits: Record<string, number> = {};
     if (rewrite && prepareAnswer) {
       const texts: string[] = [];

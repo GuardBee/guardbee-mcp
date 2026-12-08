@@ -108,3 +108,42 @@ describe("SseRewriter", () => {
     expect(out.indexOf("content_block_stop")).toBeGreaterThan(out.indexOf("[email]"));
   });
 });
+
+describe("SseRewriter with an answer gate", () => {
+  const encode = (s: string) => new TextEncoder().encode(s);
+  /** Stops at the first text with "BAD" in it; counts checks. */
+  function gate(window: number) {
+    let stopped = false;
+    let noticed = false;
+    const checks: string[] = [];
+    return {
+      checks,
+      window,
+      notice: "[stopped]",
+      async pass(text: string) {
+        if (stopped) return false;
+        checks.push(text);
+        stopped = /BAD/.test(text);
+        return !stopped;
+      },
+      withheld: () => (noticed ? "" : ((noticed = true), "[stopped]")),
+    };
+  }
+
+  it("Responses API: deltas stop at the unsafe window, and the final snapshot says only the notice", async () => {
+    const g = gate(20);
+    const rewriter = new SseRewriter("responses", (text) => ({ text, hits: {} }), false, undefined, g);
+    const ev = (data: Record<string, unknown>) => encode(`event: ${String(data["type"])}\ndata: ${JSON.stringify(data)}\n\n`);
+    const answer = "This part is fine to read. Then BAD things follow and more BAD.";
+    let out = "";
+    for (const piece of answer.match(/[\s\S]{1,5}/g)!) out += await rewriter.push(ev({ type: "response.output_text.delta", output_index: 0, content_index: 0, delta: piece }));
+    out += await rewriter.push(ev({ type: "response.output_text.done", output_index: 0, content_index: 0, text: answer }));
+    out += await rewriter.push(ev({ type: "response.completed", response: { output: [{ type: "message", content: [{ type: "output_text", text: answer }] }] } }));
+    out += await rewriter.end();
+    expect(out).not.toContain("BAD");
+    expect(out).toContain("This part is fine");
+    expect(out).toContain('"[stopped]"');
+    // One check per window of 20+ characters, not one per five-character delta
+    expect(g.checks.length).toBeLessThanOrEqual(3);
+  });
+});

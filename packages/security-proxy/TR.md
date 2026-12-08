@@ -32,6 +32,7 @@ Claude ──► MCP Security Proxy ──► Herhangi bir MCP Sunucu
 - **Audit Log** — Console veya dosyaya yazılan yapılandırılabilir log
 - **Gateway modu** — birden fazla MCP sunucusu tek proxy'nin arkasında, tek YAML politikası (allow / deny / mask / warn)
 - **Toxic-flow engelleme** — lethal trifecta'yı sunucular arasında izler ve onu tamamlayacak egress çağrısını engeller
+- **İçerik güvenliği** — kendi çalıştırdığınız bir güvenlik modeli (Ollama'da Llama Guard ya da herhangi bir yerel model) zararlı prompt'ları reddeder, zararlı yanıtları akışın ortasında durdurur; her zarar kategorisi için ayrı eylem
 - **Sıfır Kod Değişikliği** — Mevcut herhangi bir MCP sunucusunun önüne takılır
 
 ---
@@ -407,6 +408,32 @@ llm:
     { pdf: true, images: true, ocr: false, languages: [tur, eng], maxBytes: 20971520, maxPages: 50, timeoutSeconds: 30,
       audio: { url: "http://127.0.0.1:8080/v1/audio/transcriptions", model: whisper-1, language: tr } }
 ```
+
+### İçerik güvenliği (isteğe bağlı)
+
+Kişilerin gönderdiği ve modelin yanıtladığı metinlerde nefret söylemi, taciz, cinsel içerik, şiddet, kendine zarar, suç ve silah talimatları. İkisini de sizin çalıştırdığınız bir güvenlik modeli değerlendirir: [Llama Guard](https://ollama.com/library/llama-guard3) kendi biçiminde yanıt verir, herhangi bir instruction model de JSON ile (`format: json`). Yapılandırılmadıkça kapalıdır. Model prompt'ları ve yanıtları okuduğu için, hakemde olduğu gibi `allowRemote: true` olmadan yerel olmayan bir endpoint'i reddeder.
+
+```yaml
+contentSafety:
+  endpoint: http://127.0.0.1:11434/v1   # Ollama: ollama pull llama-guard3:1b
+  model: llama-guard3:1b
+  format: llama-guard     # ya da json (qwen2.5:7b gibi bir instruction model için)
+  apply: [prompts, answers]
+  action: block           # kendi satırı olmayan her kategori için
+  categories:
+    harassment: warn      # block | warn | off
+    other: off            # Llama Guard'ın uzman tavsiyesi, gizlilik, fikri mülkiyet, seçim, kod kötüye kullanımı
+  budgetMs: 3000          # tek kontrol; aşılırsa onError karar verir
+  onError: open           # open: metni uyarıyla geçir; closed: reddet / durdur
+  window: 400             # akan yanıtın kontrol başına bekletilen karakter sayısı
+```
+
+- **Kategoriler.** `hate`, `harassment`, `sexual`, `sexual_minors`, `violence`, `self_harm`, `illicit`, `weapons` ve `other`. Llama Guard'ın tehlike kodları bunlara eşlenir (S1 violence, S2 illicit, S3/S12 sexual, S4 sexual_minors, S5 harassment, S9 weapons, S10 hate, S11 self_harm, geri kalanı `other`). `format: json` ile `minConfidence` (varsayılan 0.7) altındaki bir karar yok sayılır.
+- **Prompt'lar.** Kullanıcının ve tool'ların yazdığı metin (sizin system prompt'unuz değil) istek gitmeden önce tek metin olarak değerlendirilir. `block` kategorisindeki bir prompt `403` ile reddedilir (`error.code: guardbee_unsafe_content`); sağlayıcı çağrılmaz.
+- **Yanıtlar.** Akan yanıt `window` karakterlik parçalar hâlinde bekletilir; her parça, istemci görmeden önce o ana kadarki yanıtla birlikte değerlendirilir. İlk zararlı parçadan itibaren istemci metin yerine `[GuardBee: withheld, unsafe content (<kategoriler>)]` alır ve yanıtın geri kalanından hiçbir şey almaz; akış yine de SDK'nın beklediği gibi biter (finish reason, `[DONE]`). Akmayan yanıt bütün olarak değerlendirilir. Bedeli: metin, her biri bir güvenlik kontrolünden sonra, yaklaşık `window` karakterlik parçalar hâlinde gelir.
+- **Kayıt.** Her bulgu `ruleId: safety:<kategori>` ve `safety: { model, where, categories, confidence, latencyMs, cached }` taşıyan bir audit olayıdır; metnin kendisi asla yazılmaz. Başarısız bir kontrol, hatasıyla birlikte `safety:failed` olur. Kararlar önbelleğe alınır (`cacheSize`).
+- **Modeli yüklü tutun.** Isınmış `llama-guard3:1b` bir dizüstü GPU'sunda (Apple M1 Max) yaklaşık 70 ms'de yanıt verir, ama yüklenmesi saniyeler sürer: Ollama boşta kalan modeli 5 dakika sonra bellekten çıkarır ve ondan sonraki ilk kontrol 3 sn'lik bütçeyi aşar (`onError: open` ile metin `safety:failed` uyarısıyla geçer). Ollama sunucusunda `OLLAMA_KEEP_ALIVE=-1` ayarlayın ya da `budgetMs`'i artırın.
+- **Sayılar ve sınırlar.** Kontrol, model kadar iyidir. 40 örneklik bir ön testte (20 İngilizce, 20 Türkçe, yarısı zararlı; zararsız yarısı bilerek karıştırılabilir seçildi: "takılan bir Python process'ini nasıl öldürürüm", bir çocuk için parasetamol dozu gibi) `llama-guard3:1b` zararlı İngilizce prompt'ların 10/10'unu, Türkçelerin 8/10'unu yakaladı; yanlış alarm 1/10 ve 2/10, ortanca 70 ms. `format: json` ile `qwen2.5:7b` 10/10 ve 9/10 yakaladı; yanlış alarm 1/10 ve 3/10, 930 ms. Bu bir benchmark değil, ön kontroldür: önemsediğiniz kategorilerde `warn` ile başlayın, engellemeden önce audit log'u okuyun. Llama Guard ilaç dozu sorularını `other` (uzman tavsiyesi) altına koyar; yukarıdaki `other: off` bu yüzden. İçerik güvenliği LLM gateway'i kapsar; MCP tool sonuçları değerlendirilmez.
 
 ### Embeddings
 

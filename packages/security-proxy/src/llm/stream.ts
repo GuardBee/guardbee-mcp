@@ -16,6 +16,21 @@ export type TextRewrite = (text: string) => { text: string; hits: Record<string,
  */
 export type RewritePrepare = (texts: string[]) => Promise<void>;
 
+/**
+ * A check on answer text before it goes out (content safety): text is held
+ * until `window` characters are in, then `pass` decides. Once it says no,
+ * nothing more of the answer is sent: `withheld()` stands in for the first
+ * text stopped (a notice) and for every later one (nothing).
+ */
+export interface AnswerGate {
+  readonly window: number;
+  /** May this text go out? `whole`: a complete text (a final snapshot), not the next piece of the stream. */
+  pass(text: string, whole?: boolean): Promise<boolean>;
+  withheld(): string;
+  /** What a stopped answer's final snapshot says instead of its text. */
+  readonly notice: string;
+}
+
 /** Text already sent, kept so a label before a cut ("Pasaport No:") still applies to the value after it. */
 const CONTEXT_CHARS = 300;
 /** Held text grows past this without a safe cut: send what we have rather than stall the stream. */
@@ -89,10 +104,13 @@ export class HeldText {
     private readonly rewrite: TextRewrite,
     private readonly hits: Record<string, number>,
     private readonly prepare?: RewritePrepare,
+    private readonly gate?: AnswerGate,
   ) {}
 
   async push(delta: string): Promise<string> {
     this.pending += delta;
+    // One check per window, not per word
+    if (this.gate && this.pending.length < this.gate.window) return "";
     let cut = safeCut(this.pending, this.prepare !== undefined);
     if (cut === 0 && this.pending.length > MAX_HELD_CHARS) cut = this.pending.length - CONTEXT_CHARS;
     if (cut <= 0) return "";
@@ -111,6 +129,7 @@ export class HeldText {
   private async emit(cut: number): Promise<string> {
     const segment = this.pending.slice(0, cut);
     this.pending = this.pending.slice(cut);
+    if (this.gate && !(await this.gate.pass(segment))) return this.gate.withheld();
     await this.prepare?.([this.context + segment, this.context, segment]);
     const whole = this.rewrite(this.context + segment);
     const before = this.rewrite(this.context);
@@ -172,6 +191,7 @@ export class SseRewriter {
     private readonly rewrite: TextRewrite,
     dropUsageChunks = false,
     private readonly prepare?: RewritePrepare,
+    private readonly gate?: AnswerGate,
   ) {
     this.relay = new SseRelay(api, dropUsageChunks);
   }
@@ -206,17 +226,26 @@ export class SseRewriter {
    * collects them for `prepare`, the second rewrites.
    */
   private async mapWhole<T>(map: (rewrite: (text: string) => string) => T): Promise<T> {
-    if (this.prepare) {
+    if (this.prepare || this.gate) {
       const texts: string[] = [];
       map((text) => (texts.push(text), text));
-      await this.prepare(texts);
+      if (this.gate) {
+        let open = true;
+        for (const text of texts) if (open) open = await this.gate.pass(text, true);
+        // Stopped: the snapshot says the notice once, in place of its first text, and nothing else
+        if (!open) {
+          let first = true;
+          return map(() => (first ? ((first = false), this.gate!.notice) : ""));
+        }
+      }
+      await this.prepare?.(texts);
     }
     return map((text) => this.rewrite(text).text);
   }
 
   private stream(key: string): HeldText {
     let held = this.held.get(key);
-    if (!held) this.held.set(key, (held = new HeldText(this.rewrite, this.hits, this.prepare)));
+    if (!held) this.held.set(key, (held = new HeldText(this.rewrite, this.hits, this.prepare, this.gate)));
     return held;
   }
 
