@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.44.0
+
+### Minor Changes
+
+- [#347](https://github.com/GuardBee/guardbee-mcp/pull/347) [`105bc3e`](https://github.com/GuardBee/guardbee-mcp/commit/105bc3e43f85ae22228af093809ccc224f926201) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Content safety for MCP tool results. Add `results` to `contentSafety.apply` and the safety model judges each tool result. An unsafe result is replaced by `Tool result blocked: …`; a result in a `warn` category gets a warning line in front. The check is off by default, since it adds one model call per tool call. CEF exports now carry the safety verdict in `flexString2`.
+
 ## 1.43.0
 
 ### Minor Changes
