@@ -53,8 +53,8 @@ export { CAPABILITY_TITLES, COMPLIANCE_FRAMEWORKS, COMPLIANCE_FRAMEWORK_IDS, COM
 export type { ComplianceCapability, ComplianceControl, ComplianceFramework, ComplianceFrameworkId } from "./compliance.js";
 export { DEFAULT_MCP_INDEX_URL, MCP_GRADES, gradeBelow, imageRepository, isMcpGrade, loadMcpIndex, lookupMcpGrade } from "./mcp-index.js";
 export type { LoadMcpIndexOptions, LoadedMcpIndex, McpGrade, McpIndex, McpIndexEntry, McpIndexMatch, McpIndexPackage, McpIndexReason } from "./mcp-index.js";
-export { Judge, JudgeError, judgeConfigIssue, judgeFromEnv } from "./judge.js";
-export type { AlignmentBehavior, AlignmentJudgement, InjectionJudgement, JudgeConfig, JudgeModel, JudgeVerdict } from "./judge.js";
+export { Judge, JudgeError, SAFETY_CATEGORIES, judgeConfigIssue, judgeFromEnv } from "./judge.js";
+export type { AlignmentBehavior, AlignmentJudgement, InjectionJudgement, JudgeConfig, JudgeModel, JudgeVerdict, SafetyCategory, SafetyFormat, SafetyJudgement } from "./judge.js";
 
 export { deobfuscatedReadings } from "./deobfuscate.js";
 export type { Deobfuscated, Obfuscation } from "./deobfuscate.js";

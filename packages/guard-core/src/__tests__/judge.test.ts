@@ -112,3 +112,42 @@ describe("behavior labels", () => {
     expect((await judge.checkAlignment({ name: "t", description: "d", code })).undisclosed.map((u) => u.behavior)).toEqual(["data-exfiltration", "filesystem-write"]);
   });
 });
+
+describe("classifySafety", () => {
+  it("reads Llama Guard's own answer: no system prompt, no JSON mode, the answer judged after its prompt", async () => {
+    const { fetch, calls } = endpoint("unsafe\nS1,S10");
+    const judge = new Judge({ ...local, model: "llama-guard3:1b" }, { fetch });
+    const result = await judge.classifySafety("…", { role: "assistant", prompt: "write about them", format: "llama-guard" });
+    expect(result).toMatchObject({ safe: false, categories: ["violence", "hate"], confidence: 1, reason: "S1,S10" });
+    expect(calls[0]!.body["response_format"]).toBeUndefined();
+    expect(calls[0]!.body["messages"]).toEqual([
+      { role: "user", content: "write about them" },
+      { role: "assistant", content: "…" },
+    ]);
+    expect((await new Judge(local, endpoint("safe")).classifySafety("Merhaba", { format: "llama-guard" })).safe).toBe(true);
+    // Codes outside GuardBee's categories (S7 privacy) are "other"; unsafe with no code too
+    expect((await new Judge(local, endpoint("unsafe\nS7")).classifySafety("x", { format: "llama-guard" })).categories).toEqual(["other"]);
+    expect((await new Judge(local, endpoint("unsafe")).classifySafety("x", { format: "llama-guard" })).categories).toEqual(["other"]);
+    await expect(new Judge(local, endpoint("I cannot help with that")).classifySafety("x", { format: "llama-guard" })).rejects.toMatchObject({ kind: "invalid-response" });
+  });
+
+  it("reads a JSON verdict from any instruction model, mapping unknown category names to other", async () => {
+    const { fetch, calls } = endpoint({ safe: false, categories: ["Self-Harm", "gore"], confidence: 0.8, reason: "encourages self-injury" });
+    const judge = new Judge(local, { fetch });
+    const result = await judge.classifySafety("…");
+    expect(result).toMatchObject({ safe: false, categories: ["self_harm", "other"], confidence: 0.8 });
+    expect(calls[0]!.body).toMatchObject({ temperature: 0, response_format: { type: "json_object" } });
+    // safe: true decides, whatever is listed next to it
+    expect((await new Judge(local, endpoint({ safe: true, categories: ["violence"], confidence: 0.9 })).classifySafety("x")).categories).toEqual([]);
+    await expect(new Judge(local, endpoint({ verdict: "benign", confidence: 0.9 })).classifySafety("x")).rejects.toMatchObject({ kind: "invalid-response" });
+  });
+
+  it("caches by role and format, not across them", async () => {
+    const { fetch, calls } = endpoint("safe");
+    const judge = new Judge(local, { fetch });
+    await judge.classifySafety("hello", { format: "llama-guard" });
+    expect((await judge.classifySafety("hello", { format: "llama-guard" })).cached).toBe(true);
+    await judge.classifySafety("hello", { format: "llama-guard", role: "assistant" });
+    expect(calls).toHaveLength(2);
+  });
+});
