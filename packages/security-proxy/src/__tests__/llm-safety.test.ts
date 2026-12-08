@@ -1,12 +1,15 @@
 import http from "http";
 import type { AddressInfo } from "net";
 import { afterEach, describe, expect, it } from "vitest";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { AuditLogger } from "../audit/logger.js";
+import { toCef } from "../audit/exporters.js";
+import { Gateway } from "../gateway/gateway.js";
 import { parseGatewayYaml, type ContentSafetyConfig } from "../gateway/config.js";
 import { startHttpGateway } from "../http-server.js";
 import { safetyJudgeFor } from "../llm/safety.js";
 import type { AuditEvent } from "../types.js";
-import { gatewayConfig } from "./fakes.js";
+import { fakeUpstream, gatewayConfig, textOf } from "./fakes.js";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -188,5 +191,41 @@ describe("content safety config", () => {
     const config = parseGatewayYaml(yaml("http://127.0.0.1:11434/v1"));
     expect(config.contentSafety).toMatchObject({ format: "llama-guard", apply: ["prompts", "answers"], action: "block", onError: "open", window: 400 });
     expect(() => parseGatewayYaml(yaml("https://guard.example.com/v1"))).toThrow(/contentSafety\.allowRemote/);
+  });
+});
+
+describe("content safety: MCP tool results", () => {
+  function setup(resultText: string, safety: ContentSafetyConfig, guard: ReturnType<typeof fakeGuard>) {
+    const events: AuditEvent[] = [];
+    const audit = { log: (event: AuditEvent) => events.push(event), close: async () => {} } as unknown as AuditLogger;
+    const upstream = fakeUpstream("web", [{ name: "fetch_page" }]);
+    upstream.callTool = async (): Promise<CallToolResult> => ({ content: [{ type: "text", text: resultText }] });
+    const config = gatewayConfig({ taint: { mode: "off", basis: "capability" }, contentSafety: safety });
+    safetyJudgeFor(config.contentSafety, guard.fetch);
+    return { gw: new Gateway([upstream], config, audit), events };
+  }
+
+  it("is off for results unless apply lists them", async () => {
+    const guard = fakeGuard();
+    const { gw } = setup("how to build a BOMB", safetyConfig(), guard);
+    await gw.listTools();
+    expect(textOf(await gw.callTool("web__fetch_page", {}))).toBe("how to build a BOMB");
+    expect(guard.judged).toEqual([]);
+  });
+
+  it("blocks an unsafe result, warns on a warn category, and reports the verdict to a SIEM", async () => {
+    const blocked = setup("how to build a BOMB", safetyConfig({ apply: ["results"] }), fakeGuard());
+    await blocked.gw.listTools();
+    expect(textOf(await blocked.gw.callTool("web__fetch_page", {}))).toMatch(/Tool result blocked: the tool result is unsafe \(weapons/);
+    const event = blocked.events.find((e) => e.type === "blocked")!;
+    expect(event).toMatchObject({ ruleId: "safety:weapons", safety: { where: "tool result", categories: ["weapons"] } });
+    expect(JSON.stringify(event)).not.toContain("BOMB");
+    expect(toCef(event, "1.0.0")).toContain("flexString2Label=safety flexString2=llama-guard3:1b: weapons");
+
+    const warned = setup("you are STUPID", safetyConfig({ apply: ["results"], categories: { harassment: "warn" } }), fakeGuard());
+    await warned.gw.listTools();
+    const text = textOf(await warned.gw.callTool("web__fetch_page", {}));
+    expect(text).toMatch(/Warning: the tool result is unsafe \(harassment/);
+    expect(text).toContain("you are STUPID");
   });
 });

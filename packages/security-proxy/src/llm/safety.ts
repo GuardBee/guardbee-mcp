@@ -37,7 +37,7 @@ export interface SafetyOutcome {
   audit: NonNullable<AuditEvent["safety"]>;
 }
 
-function decide(config: ContentSafetyConfig, verdict: SafetyJudgement, where: "prompt" | "answer"): SafetyOutcome {
+function decide(config: ContentSafetyConfig, verdict: SafetyJudgement, where: "prompt" | "answer" | "tool result"): SafetyOutcome {
   const audit: NonNullable<AuditEvent["safety"]> = {
     model: verdict.model.name,
     ...(verdict.model.version ? { version: verdict.model.version } : {}),
@@ -64,11 +64,11 @@ export async function checkSafety(
   config: ContentSafetyConfig,
   judge: Judge,
   text: string,
-  where: "prompt" | "answer",
+  where: "prompt" | "answer" | "tool result",
   prompt?: string,
 ): Promise<SafetyOutcome> {
   try {
-    const verdict = await judge.classifySafety(text, { role: where === "prompt" ? "user" : "assistant", format: config.format, timeoutMs: config.budgetMs, ...(prompt !== undefined ? { prompt } : {}) });
+    const verdict = await judge.classifySafety(text, { role: where === "answer" ? "assistant" : "user", format: config.format, timeoutMs: config.budgetMs, ...(prompt !== undefined ? { prompt } : {}) });
     return decide(config, verdict, where);
   } catch (err) {
     const error = err instanceof JudgeError || err instanceof Error ? err.message : String(err);

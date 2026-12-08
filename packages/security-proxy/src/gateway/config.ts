@@ -136,7 +136,8 @@ export interface ContentSafetyConfig {
   apiKey?: string;
   allowRemote: boolean;
   format: SafetyFormat;
-  apply: ("prompts" | "answers")[];
+  /** results: MCP tool results too (one check per result; off by default). */
+  apply: ("prompts" | "answers" | "results")[];
   /** For every category without its own entry. */
   action: "block" | "warn";
   categories: Partial<Record<SafetyCategory, "block" | "warn" | "off">>;
@@ -559,7 +560,7 @@ const yamlSchema = z
         allowRemote: z.boolean().default(false),
         /** llama-guard: the model answers safe / unsafe + hazard codes; json: an instruction model answers with a JSON verdict. */
         format: z.enum(["llama-guard", "json"]).default("llama-guard"),
-        apply: z.array(z.enum(["prompts", "answers"])).min(1).default(["prompts", "answers"]),
+        apply: z.array(z.enum(["prompts", "answers", "results"])).min(1).default(["prompts", "answers"]),
         action: z.enum(["block", "warn"]).default("block"),
         categories: z.partialRecord(z.enum(SAFETY_CATEGORIES), z.enum(["block", "warn", "off"])).default({}),
         minConfidence: z.number().min(0).max(1).default(0.7),

@@ -236,7 +236,7 @@ export type AuditEvent = {
   /** The prompt-injection classifier's score (classifier config): which model, the score, how long it took, or why it failed. */
   classifier?: { model: string; score?: number; latencyMs: number; error?: string };
   /** The safety model's verdict on an LLM gateway prompt or answer (contentSafety config): harm categories, never the text. */
-  safety?: { model: string; version?: string; where: "prompt" | "answer"; categories: string[]; confidence?: number; latencyMs?: number; cached?: boolean; error?: string };
+  safety?: { model: string; version?: string; where: "prompt" | "answer" | "tool result"; categories: string[]; confidence?: number; latencyMs?: number; cached?: boolean; error?: string };
   /** Hash chain: each event carries the previous event's hash. Set by AuditLogger. */
   prevHash?: string;
   hash?: string;
