@@ -11,6 +11,7 @@ import type {
 } from "@modelcontextprotocol/server";
 import {
   detectTopics,
+  stringsIn,
   maskPiiInValue,
   MODEL_PII,
   MODEL_PII_REPLACEMENT,
@@ -40,6 +41,7 @@ import { ApprovalRequired, approvalKey, type ApprovalRequest, type Approver, typ
 import type { GatewayConfig } from "./config.js";
 import { judgeFor, secondOpinion } from "./judge.js";
 import { classifierFor, classifyInjection } from "./classifier.js";
+import { checkSafety, safetyJudgeFor } from "../llm/safety.js";
 import { callerStorage, currentCaller, type CallerScope } from "./caller-context.js";
 import { CONNECT_TOOL } from "./authenticated-upstream.js";
 import { maskFields } from "./fields.js";
@@ -886,6 +888,25 @@ export class Gateway {
       if (scan.action === "warn") {
         this.log({ ...base, type: "warn", output: content, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
         content = [{ type: "text", text: `${PREFIX} Warning: ${scan.reason}` }, ...content];
+      }
+    }
+
+    // 7-safety. Harmful content in the result (contentSafety.apply: results)
+    const safety = this.config.contentSafety;
+    const safetyJudge = safety?.apply.includes("results") ? safetyJudgeFor(safety) : undefined;
+    if (safety && safetyJudge) {
+      const text = stringsIn([content, result.structuredContent ?? null]).join("\n");
+      if (/\S/.test(text)) {
+        const outcome = await checkSafety(safety, safetyJudge, text, "tool result");
+        if (outcome.action === "block") {
+          this.log({ ...base, type: "blocked", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          countRefusal();
+          return errorResult(`Tool result blocked: ${outcome.reason}`);
+        }
+        if (outcome.action === "warn") {
+          this.log({ ...base, type: "warn", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          content = [{ type: "text", text: `${PREFIX} Warning: ${outcome.reason}` }, ...content];
+        }
       }
     }
 

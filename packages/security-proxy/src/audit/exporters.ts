@@ -145,6 +145,8 @@ export function toCef(event: AuditEvent, version: string): string {
     ["cs6", event.labels?.join(",")],
     ["flexString1Label", event.judge ? "judgeModel" : undefined],
     ["flexString1", event.judge ? `${event.judge.model}${event.judge.version ? `@${event.judge.version}` : ""}` : undefined],
+    ["flexString2Label", event.safety ? "safety" : undefined],
+    ["flexString2", event.safety ? `${event.safety.model}: ${event.safety.categories.join(",") || (event.safety.error ? "failed" : "safe")}` : undefined],
     ["msg", event.reason],
     ["externalId", event.hash],
   ];
