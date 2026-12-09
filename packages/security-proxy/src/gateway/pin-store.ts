@@ -1,7 +1,8 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { hashToolDefinition, toolSnapshot, type ToolDefinition } from "@guardbee/guard-core";
+import { describeDefinitionChange, hashToolDefinition, toolSnapshot, type PromptDefinition, type ToolDefinition } from "@guardbee/guard-core";
+import type { Upstream } from "./upstream.js";
 
 /**
  * Approved tool definitions, kept across sessions and restarts: a server that
@@ -31,12 +32,34 @@ interface PinFile {
 export type PinChange =
   | { kind: "changed"; tool: string; pinned: PinnedTool; current: ToolDefinition; currentHash: string }
   | { kind: "added"; tool: string; current: ToolDefinition; currentHash: string }
-  | { kind: "removed"; tool: string; pinned: PinnedTool };
+  | { kind: "removed"; tool: string; pinned: PinnedTool }
+  /** The upstream lists the name more than once; only a lock reports it. `current` is the last definition listed. */
+  | { kind: "duplicate"; tool: string; count: number; current: ToolDefinition; currentHash: string };
 
 export interface PinCheck {
   /** The upstream had no pins: everything it listed is now pinned (trust on first use). */
   firstUse: boolean;
   changes: PinChange[];
+}
+
+/**
+ * How the gateway handles a change against an upstream's pins. The pin store
+ * leaves the action to `definitionDrift.onChange`; a lock under `enforce`
+ * blocks.
+ */
+export interface DriftHandling {
+  /** Overrides `definitionDrift.onChange` for this upstream. */
+  action?: "block";
+  /** The audit `ruleId` of a change of this kind. */
+  ruleId(kind: PinChange["kind"]): string;
+  /** What a person runs to trust the tool's new definition. */
+  fix(tool: string): string;
+}
+
+/** A prompt the gateway must not serve, and why. */
+export interface PromptRefusal {
+  ruleId: string;
+  reason: string;
 }
 
 export function defaultPinFile(): string {
@@ -48,8 +71,12 @@ const named = (tool: { name?: unknown }): tool is ToolDefinition => typeof tool.
 export class PinStore {
   private data: PinFile;
 
-  constructor(readonly file: string = defaultPinFile()) {
-    this.data = PinStore.read(file);
+  /** `persist: false` keeps approvals in this process only: the file is neither read nor written. */
+  constructor(
+    readonly file: string = defaultPinFile(),
+    private readonly options: { persist?: boolean } = {},
+  ) {
+    this.data = options.persist === false ? { version: 1, upstreams: {} } : PinStore.read(file);
   }
 
   private static read(file: string): PinFile {
@@ -140,8 +167,24 @@ export class PinStore {
     return tools.length;
   }
 
+  /** The pin store's own handling; a lock baseline overrides it for the upstreams it holds. */
+  driftHandling(upstream: string): DriftHandling {
+    return { ruleId: (kind) => `pin:${kind}`, fix: (tool) => `guardbee-proxy pins approve ${upstream} ${tool}` };
+  }
+
+  /** The prompts the agent may see. Prompts are not pinned, so all of them; a lock baseline filters. */
+  checkPrompts<T extends PromptDefinition>(_upstream: string, prompts: T[]): T[] {
+    return prompts;
+  }
+
+  /** Why a prompts/get must not reach the upstream; undefined to serve it. Prompts are not pinned, so never. */
+  async promptRefusal(_upstream: Upstream, _prompt: string): Promise<PromptRefusal | undefined> {
+    return undefined;
+  }
+
   /** Atomic (temp file + rename) and private: mode 0600 in a 0700 directory. */
   private save(): void {
+    if (this.options.persist === false) return;
     fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
     const temp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(this.data, null, 2)}\n`, { mode: 0o600 });
@@ -149,22 +192,10 @@ export class PinStore {
   }
 }
 
-const MAX_SHOWN = 400;
-const clip = (text: string | undefined) => {
-  if (text === undefined) return "(none)";
-  return text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}… (${text.length - MAX_SHOWN} more characters)` : text;
-};
-
 /** What changed, for a person deciding whether to trust it (the approval prompt). */
 export function describeChange(change: PinChange): string {
-  if (change.kind === "added") return `New tool "${change.tool}": ${clip(change.current.description)}`;
-  if (change.kind === "removed") return `Tool "${change.tool}" is gone`;
-  const fields = (["description", "inputSchema", "outputSchema", "annotations"] as const).filter(
-    (field) => JSON.stringify(change.pinned.snapshot[field] ?? null) !== JSON.stringify(change.current[field] ?? null),
-  );
-  const lines = [`Tool "${change.tool}" changed since it was approved (${change.pinned.firstSeen}): ${fields.join(", ")}`];
-  if (fields.includes("description")) {
-    lines.push(`was: ${clip(change.pinned.snapshot.description)}`, `now: ${clip(change.current.description)}`);
-  }
-  return lines.join("\n");
+  if (change.kind === "duplicate") return `Tool "${change.tool}" is listed ${change.count} times: only one definition can match the lock, and a client may call any of them`;
+  if (change.kind === "added") return describeDefinitionChange({ kind: "added", name: change.tool, current: change.current });
+  if (change.kind === "removed") return describeDefinitionChange({ kind: "removed", name: change.tool, trusted: change.pinned.snapshot });
+  return describeDefinitionChange({ kind: "changed", name: change.tool, trusted: change.pinned.snapshot, current: change.current }, { approvedAt: change.pinned.firstSeen });
 }

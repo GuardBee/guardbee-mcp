@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { SAFETY_CATEGORIES, checkTopicReferences, judgeConfigIssue, policyShape, type SafetyCategory, type SafetyFormat, type TopicDefinition } from "@guardbee/guard-core";
+import { LOCKFILE_NAME, lockedServerConfig, gatewayConfigDigest, toPosixPath, SAFETY_CATEGORIES, checkTopicReferences, judgeConfigIssue, policyShape, type ServerLaunchConfig, type SafetyCategory, type SafetyFormat, type TopicDefinition } from "@guardbee/guard-core";
 import type { UpstreamAuth } from "./upstream-auth.js";
 import { loadProxyConfig } from "../config.js";
 import os from "os";
@@ -98,6 +98,8 @@ export interface GatewayConfig {
   pins?: { file?: string };
   /** Build provenance of the packages stdio upstreams run (npx); `warn` by default. */
   provenance: ProvenanceConfig;
+  /** The reviewed baseline in guardbee-lock.json the upstreams are held to; absent → no lock, as before. */
+  lock?: LockConfig;
   /** Shared counters (quotas, LLM budgets) in Redis; absent → in this process. */
   state?: StateConfig;
   /** LLM judge for borderline injection findings; absent → off. */
@@ -108,6 +110,39 @@ export interface GatewayConfig {
   contentSafety?: ContentSafetyConfig;
   /** Consent page and token store for upstreams.<name>.auth (oauth-per-user). */
   upstreamAuth?: { publicUrl: string; encryptionKey: Buffer; tokenFile: string };
+}
+
+/**
+ * `lock`: what `guardbee lock` recorded is the trusted state of the upstreams.
+ * `enforce` refuses what differs, `warn` logs it and lets the usual pin
+ * approval override it locally, `off` ignores the lock.
+ */
+export type LockMode = "enforce" | "warn" | "off";
+
+export interface LockConfig {
+  /** Absolute path of the lock file. */
+  file: string;
+  mode: LockMode;
+  /** This config file as the lock names its source: relative to the lock file, with `/`. Absent when the config came from no file. */
+  source?: string;
+  /** Upstream name → lock entry id, from `upstreams.<name>.lockEntry`. */
+  entries: Record<string, string>;
+  /**
+   * Upstream name → `lockConfigDigest` of its configuration as this file
+   * writes it, before `${VAR}` is resolved, as `guardbee lock` computes it.
+   */
+  digests: Record<string, string>;
+  /**
+   * Upstream name → `gatewayConfigDigest` of its sandbox, network, auth,
+   * protocol, transport and provenance settings as this file writes them.
+   */
+  gatewayDigests: Record<string, string>;
+  /**
+   * Upstream name → why its configuration must not start under the lock:
+   * it hides a value from the digest that could change what runs, as
+   * `lockedServerConfig` reports in `liveRefusal`. Absent when none does.
+   */
+  refusals?: Record<string, string>;
 }
 
 export interface GatewayJudgeConfig {
@@ -165,6 +200,8 @@ const upstreamSchema = z
     args: z.array(z.string()).optional(),
     env: z.record(z.string(), z.string()).optional(),
     provenance: z.enum(["off", "warn", "require"]).optional(),
+    /** The lock entry this upstream is held to, `<source>#<name>`; default: matched by name. */
+    lockEntry: z.string().min(1).optional(),
     sandbox: z
       .object({
         runtime: z.enum(["none", "docker", "podman", "bwrap", "sandbox-exec"]),
@@ -482,6 +519,15 @@ const yamlSchema = z
     a2a: a2aSchema.optional(),
     ner: nerSchema.optional(),
     pins: z.object({ file: z.string().min(1).optional() }).strict().optional(),
+    /** guardbee-lock.json as the upstreams' trusted baseline. */
+    lock: z
+      .object({
+        /** Relative to this config file; default guardbee-lock.json next to it. */
+        file: z.string().min(1).default(LOCKFILE_NAME),
+        mode: z.enum(["enforce", "warn", "off"]).default("enforce"),
+      })
+      .strict()
+      .optional(),
     /** Where quota and budget counters live: this process (memory) or Redis, shared by replicas. */
     state: z
       .object({
@@ -613,6 +659,15 @@ const yamlSchema = z
         ctx.addIssue({ code: "custom", path: ["interceptors", "piiMasking", "upstreams", name], message: `no upstream or LLM provider named "${name}"` });
       }
     }
+    const lockOn = value.lock !== undefined && value.lock.mode !== "off";
+    for (const [name, upstream] of Object.entries(value.upstreams)) {
+      if (upstream.lockEntry !== undefined && value.lock === undefined) {
+        ctx.addIssue({ code: "custom", path: ["upstreams", name, "lockEntry"], message: "lockEntry needs a lock section (lock.file)" });
+      }
+    }
+    if (lockOn && value.interceptors?.definitionDrift?.enabled === false) {
+      ctx.addIssue({ code: "custom", path: ["lock"], message: "the lock is checked through the tool definition pins: it needs interceptors.definitionDrift enabled" });
+    }
     if (Object.keys(value.upstreams).length === 0 && !value.llm && !value.hooks && !value.a2a) {
       ctx.addIssue({ code: "custom", path: ["upstreams"], message: "at least one upstream is required (or an llm, a2a or hooks section)" });
     }
@@ -738,8 +793,49 @@ function resolveDashboard(
   };
 }
 
-export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yaml"): GatewayConfig {
-  const parsed = yamlSchema.safeParse(applyProfile(parseYaml(source)));
+/** The `upstreams` table of a YAML document as written, before the schema reads it. */
+function rawUpstreams(document: unknown): Record<string, unknown> {
+  const root = document !== null && typeof document === "object" ? (document as Record<string, unknown>) : {};
+  const upstreams = root["upstreams"];
+  return upstreams !== null && typeof upstreams === "object" && !Array.isArray(upstreams) ? (upstreams as Record<string, unknown>) : {};
+}
+
+/** The lock settings with the file resolved next to the config file, or the working directory when there is none. */
+function resolveLock(
+  lock: { file: string; mode: LockMode },
+  upstreams: Record<string, ServerLaunchConfig & { lockEntry?: string }>,
+  configFile: string | undefined,
+  rawUpstreams: Record<string, unknown>,
+): LockConfig {
+  const base = configFile ? path.dirname(path.resolve(configFile)) : process.cwd();
+  const file = path.resolve(base, lock.file.startsWith("~/") ? path.join(os.homedir(), lock.file.slice(2)) : lock.file);
+  const entries = Object.fromEntries(Object.entries(upstreams).flatMap(([name, upstream]) => (upstream.lockEntry ? [[name, upstream.lockEntry]] : [])));
+  // The digest is taken from the file's text, as guardbee lock read it: resolving ${VAR} first would put a secret's value in it
+  const records = Object.entries(upstreams).map(([name, { command, args, env, url, headers }]) => [
+    name,
+    lockedServerConfig({ ...(command !== undefined ? { command } : {}), ...(args ? { args } : {}), ...(env ? { env } : {}), ...(url !== undefined ? { url } : {}), ...(headers ? { headers } : {}) }),
+  ] as const);
+  const digests = Object.fromEntries(records.map(([name, record]) => [name, record.config.digest]));
+  const refusals = Object.fromEntries(records.flatMap(([name, record]) => (record.liveRefusal !== undefined ? [[name, record.liveRefusal]] : [])));
+  // From the YAML as written, as guardbee lock reads it: the schema fills in defaults that the lock never saw
+  const gatewayDigests = Object.fromEntries(
+    Object.keys(upstreams).map((name) => {
+      const raw = rawUpstreams[name];
+      const rec = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+      return [name, gatewayConfigDigest(rec)];
+    }),
+  );
+  const source = configFile ? toPosixPath(path.relative(path.dirname(file), path.resolve(configFile))) : undefined;
+  return { file, mode: lock.mode, entries, digests, gatewayDigests, ...(Object.keys(refusals).length > 0 ? { refusals } : {}), ...(source ? { source } : {}) };
+}
+
+/**
+ * `configFile` is where the text was read from: relative paths in it, such as
+ * `lock.file`, are resolved next to it.
+ */
+export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yaml", configFile?: string): GatewayConfig {
+  const document = applyProfile(parseYaml(source));
+  const parsed = yamlSchema.safeParse(document);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`);
     throw new Error(`Invalid ${fileLabel}:\n${issues.join("\n")}`);
@@ -784,6 +880,7 @@ export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yam
     ...(cfg.ner ? { ner: resolveNer(cfg.ner) } : {}),
     ...(cfg.pins ? { pins: cfg.pins } : {}),
     provenance: cfg.provenance ?? { mode: "warn", offline: false },
+    ...(cfg.lock ? { lock: resolveLock(cfg.lock, cfg.upstreams, configFile, rawUpstreams(document)) } : {}),
     ...(cfg.state && cfg.state.backend === "redis" ? { state: { ...cfg.state, url: interpolate(cfg.state.url!, "state.url") } } : {}),
     ...(cfg.upstreamAuth ? { upstreamAuth: resolveUpstreamAuthConfig(cfg.upstreamAuth) } : {}),
     ...(cfg.classifier ? { classifier: resolveClassifier(cfg.classifier) } : {}),
@@ -850,7 +947,7 @@ export function loadGatewayConfig(argv: string[] = process.argv, cwd: string = p
       if (candidate === explicit || candidate === fromEnv) throw new Error(`Config file not found: ${resolved}`);
       continue;
     }
-    return parseGatewayYaml(fs.readFileSync(resolved, "utf8"), path.basename(resolved));
+    return parseGatewayYaml(fs.readFileSync(resolved, "utf8"), path.basename(resolved), resolved);
   }
 
   return fromLegacyConfig(loadProxyConfig(argv));

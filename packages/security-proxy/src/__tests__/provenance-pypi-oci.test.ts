@@ -2,13 +2,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ProvenanceCache, checkUpstreamProvenance, provenanceSarif, sigstoreVerifier, type CheckOptions } from "../gateway/provenance.js";
+import { sigstoreVerifier } from "@guardbee/guard-core/sigstore";
+import { ProvenanceCache, checkUpstreamProvenance, provenanceSarif, type CheckOptions } from "../gateway/provenance.js";
 
 // Real data: mcp-server-fetch 2026.10.24 (PEP 740) and ghcr.io/github/github-mcp-server (cosign keyless)
 const dir = new URL("./fixtures/provenance-ext/", import.meta.url);
 const bytes = (name: string) => fs.readFileSync(new URL(name, dir));
 const json = (name: string) => JSON.parse(bytes(name).toString("utf8")) as Record<string, unknown>;
-const verifyBundle = sigstoreVerifier({ trustedRoot: JSON.parse(fs.readFileSync(new URL("./fixtures/sigstore-trusted-root.json", import.meta.url), "utf8")) });
+const verifyBundle = sigstoreVerifier({ trustedRoot: JSON.parse(fs.readFileSync(new URL("../../../guard-core/src/__tests__/fixtures/sigstore-trusted-root.json", import.meta.url), "utf8")) });
 
 const WHEEL = "mcp_server_fetch-2026.10.24-py3-none-any.whl";
 const SDIST = "mcp_server_fetch-2026.10.24.tar.gz";
@@ -55,6 +56,8 @@ describe("PyPI (PEP 740)", () => {
   it("verifies every file of the release against its Trusted Publisher and pins uvx to the version", async () => {
     const checked = await checkUpstreamProvenance(uvx, "require", options());
     expect(checked).toMatchObject({ action: "allow", result: { status: "verified", sourceRepository: "https://github.com/modelcontextprotocol/servers", version: "2026.10.24" } });
+    expect(checked.result).toMatchObject({ signer: "https://github.com/modelcontextprotocol/servers/.github/workflows/release.yml@refs/tags/v2.1.0", issuer: "https://token.actions.githubusercontent.com" });
+    expect(checked.result).not.toHaveProperty("repositoryId");
     expect(checked.server.args).toEqual(["--python", "3.12", "mcp-server-fetch==2026.10.24"]);
   });
 
@@ -78,6 +81,9 @@ describe("container images (cosign)", () => {
   it("resolves the tag, verifies the keyless signature by the owner's workflow, and pins the digest", async () => {
     const checked = await checkUpstreamProvenance(docker, "require", options());
     expect(checked.result).toMatchObject({ status: "verified", version: DIGEST, sourceRepository: "https://github.com/github/github-mcp-server" });
+    expect(checked.result).toMatchObject({ signer: "https://github.com/github/github-mcp-server/.github/workflows/docker-publish.yml@refs/tags/v2.0.3", issuer: "https://token.actions.githubusercontent.com" });
+    // The ids come from the Fulcio certificate the signature verified with
+    expect(checked.result).toMatchObject({ repositoryId: "942771284", ownerId: "9919" });
     expect(checked.server.args?.at(-1)).toBe(`ghcr.io/github/github-mcp-server@${DIGEST}`);
   });
 

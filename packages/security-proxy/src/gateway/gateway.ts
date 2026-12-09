@@ -308,8 +308,8 @@ export class Gateway {
     return this.interceptors.definitionDrift?.action ?? this.interceptors.promptInjection?.action ?? "block";
   }
 
-  private get pinAction(): "block" | "approve" | "warn" {
-    return this.interceptors.definitionDrift?.onChange ?? "approve";
+  private pinAction(upstream: string): "block" | "approve" | "warn" {
+    return this.pinStore?.driftHandling(upstream).action ?? this.interceptors.definitionDrift?.onChange ?? "approve";
   }
 
   /**
@@ -323,31 +323,36 @@ export class Gateway {
     // First use: the store pinned the list as it is
     if (firstUse) return tools;
     const pending = new Map<string, PinChange>();
+    const drift = this.pinStore.driftHandling(upstream.name);
+    const pinAction = this.pinAction(upstream.name);
     for (const change of changes) {
       const tool = this.exposed(upstream, change.tool);
       const hashes = change.kind === "changed" ? ` (pinned ${change.pinned.hash.slice(0, 12)}, now ${change.currentHash.slice(0, 12)})` : "";
-      const action = change.kind === "removed" ? "warn" : this.pinAction;
+      // A name listed twice cannot be approved: the lock decides, and only under enforce it blocks
+      const action = change.kind === "removed" ? "warn" : change.kind === "duplicate" ? (drift.action === "block" ? "block" : "warn") : pinAction;
       this.log({
         type: action === "block" ? "blocked" : "warn",
         tool,
         server: upstream.name,
         upstream: upstream.name,
-        ruleId: `pin:${change.kind}`,
-        reason: `${describeChange(change).split("\n")[0]}${hashes} (MCP03:2025)${action === "warn" ? "" : ` — run: guardbee-proxy pins approve ${upstream.name} ${change.tool}`}`,
+        ruleId: drift.ruleId(change.kind),
+        reason: `${describeChange(change).split("\n")[0]}${hashes} (MCP03:2025)${action === "warn" ? "" : ` — run: ${drift.fix(change.tool)}`}`,
         // Hashed in the audit log unless audit.includePayloads
         input: { change: describeChange(change) },
       });
-      if (change.kind !== "removed" && this.pinAction !== "warn") pending.set(change.tool, change);
+      if (change.kind === "duplicate" ? action === "block" : change.kind !== "removed" && pinAction !== "warn") pending.set(change.tool, change);
     }
     this.unpinned.set(upstream.name, pending);
-    if (this.pinAction === "warn") return tools;
+    if (pinAction === "warn") return tools;
     const out: Tool[] = [];
     for (const tool of tools) {
       const change = pending.get(tool.name);
       if (!change) out.push(tool);
       // The agent keeps seeing what was approved, not the rewritten description
       else if (change.kind === "changed") out.push({ ...tool, ...change.pinned.snapshot } as Tool);
-      else if (this.pinAction === "approve") out.push(tool);
+      // Neither definition of a name listed twice is shown
+      else if (change.kind === "duplicate") continue;
+      else if (pinAction === "approve") out.push(tool);
     }
     return out;
   }
@@ -717,9 +722,10 @@ export class Gateway {
     // 1b. A definition that changed since it was approved (persistent pins)
     const unpinned = this.unpinned.get(upstream.name)?.get(route.name);
     if (unpinned && unpinned.kind !== "removed" && this.pinStore) {
-      const reason = `${describeChange(unpinned)}\n(MCP03:2025; or run: guardbee-proxy pins approve ${upstream.name} ${route.name})`;
-      if (this.pinAction === "block") return block(reason.replace(/\n/g, " "), { ruleId: `pin:${unpinned.kind}` });
-      const refused = await askApproval(reason, { ruleId: `pin:${unpinned.kind}` });
+      const drift = this.pinStore.driftHandling(upstream.name);
+      const reason = `${describeChange(unpinned)}\n(MCP03:2025; or run: ${drift.fix(route.name)})`;
+      if (this.pinAction(upstream.name) === "block") return block(reason.replace(/\n/g, " "), { ruleId: drift.ruleId(unpinned.kind) });
+      const refused = await askApproval(reason, { ruleId: drift.ruleId(unpinned.kind) });
       if (refused) return refused;
       // The approval event above is the record; from now on this definition is the pinned one
       this.pinStore.approve(upstream.name, [unpinned.current]);
@@ -1145,7 +1151,7 @@ export class Gateway {
     const listed: Prompt[] = [];
     for (const upstream of this.upstreams) {
       try {
-        for (const prompt of await upstream.listPrompts()) {
+        for (const prompt of this.pinStore ? this.pinStore.checkPrompts(upstream.name, await upstream.listPrompts()) : await upstream.listPrompts()) {
           const name = this.exposed(upstream, prompt.name);
           this.prompts.set(name, { upstream, name: prompt.name });
           listed.push({ ...prompt, name });
@@ -1173,6 +1179,11 @@ export class Gateway {
       route = this.prompts.get(name);
     }
     if (!route) throw new Error(`${PREFIX} Unknown prompt: ${name}`);
+    const refused = await this.pinStore?.promptRefusal(route.upstream, route.name);
+    if (refused) {
+      this.log({ type: "blocked", tool: `prompt:${name}`, upstream: route.upstream.name, ruleId: refused.ruleId, reason: refused.reason });
+      throw new Error(`${PREFIX} Prompt blocked: ${refused.reason}`);
+    }
 
     const result = await route.upstream.getPrompt(route.name, args);
     const source = `prompt:${name}`;

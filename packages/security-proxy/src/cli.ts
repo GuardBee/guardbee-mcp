@@ -11,6 +11,7 @@ import { buildAibom } from "./report/aibom.js";
 import { sandboxContext, sandboxIssues, type SandboxRuntime } from "./gateway/sandbox.js";
 import { isHttpUpstream } from "./types.js";
 import { PinStore, defaultPinFile } from "./gateway/pin-store.js";
+import { loadLockBaseline, type LockBaseline } from "./gateway/lock-baseline.js";
 import { connectUpstream } from "./gateway/upstream.js";
 import { buildReport, signReport, verifyReport } from "./report/report.js";
 import { COMPLIANCE_FRAMEWORK_IDS, isMcpGrade, loadMcpIndex, type ComplianceFrameworkId, type McpGrade } from "@guardbee/guard-core";
@@ -159,19 +160,47 @@ function pinStore(): PinStore {
   return new PinStore(file ?? defaultPinFile());
 }
 
+/** The lock the gateway would hold its upstreams to; undefined with no config, no lock or lock.mode off. Throws when the lock cannot be read. */
+function configuredLock(): { lock: LockBaseline; upstreams: string[] } | undefined {
+  let config: ReturnType<typeof loadGatewayConfig>;
+  try {
+    config = loadGatewayConfig();
+  } catch {
+    return undefined;
+  }
+  const lock = loadLockBaseline(config);
+  return lock ? { lock, upstreams: Object.keys(config.upstreams) } : undefined;
+}
+
+/** `pins list`: the locked definitions first, marked `from lock`, then what pins.json holds. */
+function listPins(): void {
+  const store = pinStore();
+  const locked = configuredLock();
+  const lockedNames = new Set<string>();
+  for (const name of locked?.upstreams ?? []) {
+    const entry = locked!.lock.entry(name);
+    const tools = locked!.lock.lockedTools(name);
+    if (!entry || !tools) continue;
+    lockedNames.add(name);
+    const info = tools.serverInfo ? ` (${tools.serverInfo.name} ${tools.serverInfo.version})` : "";
+    process.stdout.write(`${name}${info}  from lock ${entry.id} (${locked!.lock.mode})\n`);
+    for (const [tool, pin] of Object.entries(tools.tools)) process.stdout.write(`  ${tool}  ${pin.hash.slice(0, 12)}  from lock\n`);
+    // Under warn a local approval also counts; under enforce it is ignored
+    const local = locked!.lock.mode === "warn" ? Object.entries(store.upstreams()[name]?.tools ?? {}).filter(([tool, pin]) => tools.tools[tool]?.hash !== pin.hash) : [];
+    for (const [tool, pin] of local) process.stdout.write(`  ${tool}  ${pin.hash.slice(0, 12)}  local override since ${pin.firstSeen}\n`);
+  }
+  const upstreams = Object.entries(store.upstreams()).filter(([name]) => !lockedNames.has(name));
+  if (upstreams.length === 0 && lockedNames.size === 0) process.stdout.write(`No pins in ${store.file}\n`);
+  for (const [name, entry] of upstreams) {
+    process.stdout.write(`${name}${entry.serverInfo ? ` (${entry.serverInfo.name} ${entry.serverInfo.version})` : ""}\n`);
+    for (const [tool, pin] of Object.entries(entry.tools)) process.stdout.write(`  ${tool}  ${pin.hash.slice(0, 12)}  since ${pin.firstSeen}\n`);
+  }
+}
+
 async function pins(args: string[]): Promise<void> {
   const positional = args.filter((arg, i) => !arg.startsWith("--") && !args[i - 1]?.startsWith("--"));
   const [action, first, second] = positional;
-  if (action === "list") {
-    const store = pinStore();
-    const upstreams = Object.entries(store.upstreams());
-    if (upstreams.length === 0) process.stdout.write(`No pins in ${store.file}\n`);
-    for (const [name, entry] of upstreams) {
-      process.stdout.write(`${name}${entry.serverInfo ? ` (${entry.serverInfo.name} ${entry.serverInfo.version})` : ""}\n`);
-      for (const [tool, pin] of Object.entries(entry.tools)) process.stdout.write(`  ${tool}  ${pin.hash.slice(0, 12)}  since ${pin.firstSeen}\n`);
-    }
-    return;
-  }
+  if (action === "list") return listPins();
   if (action === "approve" && first) {
     const config = loadGatewayConfig();
     const server = config.upstreams[first];
@@ -218,7 +247,7 @@ Usage:
   guardbee-proxy provenance [--config <file>] [--format sarif]
                                                    Check the build provenance of the packages and images stdio upstreams run
   guardbee-proxy pins list | approve <upstream> [tool] | reset [upstream] [tool] | import <baseline.json> --upstream <name>
-                                                   Tool definitions pinned across restarts
+                                                   Tool definitions pinned across restarts; list also shows the lock's
   guardbee-proxy aibom [--config <file>] [--out aibom.cdx.json]
                                                    CycloneDX 1.6 AI bill of materials: servers, pinned tools, LLM routes
   guardbee-proxy report <audit.jsonl> [--days 30 | --from <date> --to <date>] [--format md|html|json]
@@ -266,13 +295,14 @@ async function provenance(args: string[]): Promise<void> {
   if (refused > 0) process.exitCode = 1;
 }
 
-/** CycloneDX 1.6 AIBOM of the configured gateway: servers, pinned tools, LLM routes. Reads the pin and provenance files; makes no request. */
+/** CycloneDX 1.6 AIBOM of the configured gateway: servers, pinned or locked tools, LLM routes. Reads the pin, lock and provenance files; makes no request. */
 function aibom(args: string[]): void {
   const config = loadGatewayConfig();
   const pins = fs.existsSync(config.pins?.file ?? defaultPinFile()) ? new PinStore(config.pins?.file ?? defaultPinFile()).upstreams() : {};
   const cacheFile = config.provenance.cacheFile ?? defaultProvenanceCache();
   const cache = fs.existsSync(cacheFile) ? new ProvenanceCache(cacheFile) : undefined;
-  const bom = buildAibom(config, { version: version(), pins, ...(cache ? { provenance: (artifact: string) => cache.get(artifact) } : {}) });
+  const lock = loadLockBaseline(config);
+  const bom = buildAibom(config, { version: version(), pins, ...(lock ? { lock } : {}), ...(cache ? { provenance: (artifact: string) => cache.get(artifact) } : {}) });
   const output = `${JSON.stringify(bom, null, 2)}\n`;
   const out = flag(args, "--out");
   if (!out) {
@@ -312,7 +342,22 @@ async function main() {
       process.exitCode = 1;
       return;
     }
+    // The lock must read and match every upstream to at most one entry, or the gateway would not start
+    let lock: LockBaseline | undefined;
+    try {
+      lock = loadLockBaseline(config);
+    } catch (err) {
+      process.stderr.write(`Invalid lock:\n  - ${err instanceof Error ? err.message : String(err)}\n`);
+      process.exitCode = 1;
+      return;
+    }
     process.stdout.write(`OK: ${Object.keys(config.upstreams).length} upstream(s), ${config.rules.length} rule(s), taint.mode=${config.taint.mode}\n`);
+    if (lock) {
+      const unlocked = lock.unlocked();
+      const locked = Object.keys(config.upstreams).length - unlocked.length;
+      process.stdout.write(`lock: ${lock.settings.file} (mode ${lock.mode}), ${locked} ${locked === 1 ? "upstream" : "upstreams"} locked\n`);
+      for (const name of unlocked) process.stdout.write(`  ${name}: not in the lock${lock.mode === "enforce" ? ", it would not start" : ""}\n`);
+    }
     return;
   }
   await startGateway(loadGatewayConfig());
