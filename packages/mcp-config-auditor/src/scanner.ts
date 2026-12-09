@@ -47,7 +47,21 @@ export function scanConfigText(text: string, file?: string): ConfigFinding[] {
       },
     ];
   }
-  return auditServers(parsed.servers, text, file);
+  const duplicates: ConfigFinding[] = (parsed.duplicates ?? []).map((name) => ({
+    patternId: "duplicate_server_name",
+    patternName: "MCP server name defined twice in one config",
+    category: "config",
+    severity: "high",
+    owasp: "MCP09:2025",
+    recommendation:
+      "The file defines this server under more than one of mcpServers, servers and mcp.servers. Which definition a client starts depends on the client, so the one you reviewed may not be the one that runs. Keep one.",
+    server: name,
+    file,
+    line: 1,
+    column: 1,
+    match: name.slice(0, 200),
+  }));
+  return [...duplicates, ...auditServers(parsed.servers, text, file)];
 }
 
 export function scanSkillText(text: string, file?: string, fallbackName?: string): ConfigFinding[] {

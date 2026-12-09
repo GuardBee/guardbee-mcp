@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "fetch": { "command": "docker", "args": ["run", "-i", "--rm", "mcp/fetch:1.0.0"] }
+  }
+}

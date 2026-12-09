@@ -21,30 +21,79 @@ function stringList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string");
 }
 
-function serverMap(root: Record<string, unknown>): Record<string, unknown> | null {
-  const direct = asRecord(root.mcpServers) ?? asRecord(root.servers);
-  if (direct) return direct;
-  const nested = asRecord(root.mcp);
-  return nested ? asRecord(nested.servers) : null;
+/** Whether every item is a string, so `stringList` keeps the value whole. */
+export function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
+
+/** Whether every value is a string, number or boolean, so `stringRecord` keeps the table whole. */
+export function isScalarRecord(value: unknown): boolean {
+  const rec = asRecord(value);
+  return rec !== null && Object.values(rec).every((entry) => typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean");
+}
+
+/**
+ * The fields of an entry that were not read whole into the launch fields,
+ * for the configuration digest. Undefined when there are none.
+ */
+export function otherFields(rec: Record<string, unknown>, read: Iterable<string>): Record<string, unknown> | undefined {
+  const skip = new Set(read);
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rec)) {
+    if (!skip.has(key)) Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * The server tables of a client file: `mcpServers`, `servers` and VS Code's
+ * `mcp.servers`. Every one that is present is read, since a client may read
+ * any of them.
+ */
+function serverMaps(root: Record<string, unknown>): Record<string, unknown>[] {
+  const nested = asRecord(root.mcp);
+  return [asRecord(root.mcpServers), asRecord(root.servers), nested ? asRecord(nested.servers) : null].filter((map): map is Record<string, unknown> => map !== null);
+}
+
+const URL_KEYS = ["url", "serverUrl", "httpUrl"] as const;
 
 function parseServer(name: string, value: unknown): ParsedServer | null {
   const rec = asRecord(value);
   if (!rec) return null;
-  const url = typeof rec.url === "string" ? rec.url : typeof rec.serverUrl === "string" ? rec.serverUrl : undefined;
+  const urlKey = URL_KEYS.find((key) => typeof rec[key] === "string");
+  const url = urlKey ? (rec[urlKey] as string) : undefined;
+  const command = typeof rec.command === "string" ? rec.command : undefined;
+  // A field counts as read only when the launch fields hold it whole; any other stays in the digest as written
+  const read = [
+    ...(command !== undefined ? ["command"] : []),
+    ...(isStringList(rec.args) ? ["args"] : []),
+    ...(isScalarRecord(rec.env) ? ["env"] : []),
+    ...(urlKey ? [urlKey] : []),
+    ...(isScalarRecord(rec.headers) ? ["headers"] : []),
+    ...(typeof rec.disabled === "boolean" ? ["disabled"] : []),
+    // A type that only names the transport the entry has adds nothing
+    ...((rec.type === "stdio" && command !== undefined) || (rec.type === "http" && command === undefined && url !== undefined) ? ["type"] : []),
+  ];
+  const extra = otherFields(rec, read);
   return {
     name,
-    command: typeof rec.command === "string" ? rec.command : undefined,
+    command,
     args: stringList(rec.args),
     env: stringRecord(rec.env),
     url,
     headers: stringRecord(rec.headers),
     autoApprove: rec.autoApprove !== undefined ? rec.autoApprove : rec.alwaysAllow,
     ...(rec.disabled === true ? { disabled: true } : {}),
+    ...(extra ? { extra } : {}),
   };
 }
 
-export function parseMcpConfig(text: string): { servers: ParsedServer[]; error?: string } {
+/**
+ * The servers of a client's JSON file. `duplicates` lists each name defined
+ * in more than one of its server tables: which one a client starts depends
+ * on the client.
+ */
+export function parseMcpConfig(text: string): { servers: ParsedServer[]; duplicates?: string[]; error?: string } {
   let root: unknown;
   try {
     root = JSON.parse(text);
@@ -53,15 +102,21 @@ export function parseMcpConfig(text: string): { servers: ParsedServer[]; error?:
   }
   const rec = asRecord(root);
   if (!rec) return { servers: [], error: "Config root is not a JSON object" };
-  const map = serverMap(rec);
-  if (!map) return { servers: [], error: "No mcpServers, servers, or mcp.servers object found" };
+  const maps = serverMaps(rec);
+  if (maps.length === 0) return { servers: [], error: "No mcpServers, servers, or mcp.servers object found" };
 
   const servers: ParsedServer[] = [];
-  for (const [name, value] of Object.entries(map)) {
-    const parsed = parseServer(name, value);
-    if (parsed) servers.push(parsed);
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const map of maps) {
+    for (const [name, value] of Object.entries(map)) {
+      if (seen.has(name)) duplicates.add(name);
+      seen.add(name);
+      const parsed = parseServer(name, value);
+      if (parsed) servers.push(parsed);
+    }
   }
-  return { servers };
+  return { servers, ...(duplicates.size > 0 ? { duplicates: [...duplicates] } : {}) };
 }
 
 const LAUNCHERS = /^(npx|npm|uvx|pnpm|yarn|bunx|pipx)(\.cmd|\.exe)?$/i;

@@ -213,6 +213,7 @@ export function registerTools(server: McpServer): void {
         "  • auto_approve_wildcard (MCP02:2025, critical)",
         "  • cleartext_remote (MCP07:2025, high)",
         "  • unauthenticated_remote (MCP07:2025, high/medium)",
+        "  • duplicate_server_name (MCP09:2025, high)",
         "",
         "Shadow MCP discovery (MCP09:2025):",
         "  • shadow_mcp_server (high) — server not on allowlist",

@@ -8,7 +8,7 @@
 
 An MCP server that audits the MCP client config on a machine: Cursor `mcp.json`, Claude Desktop `claude_desktop_config.json`, Windsurf `mcp_config.json`, and VS Code `mcp.json`.
 
-`mcp-server-auditor` reads an MCP server's source. This package reads the config that decides which servers an agent will run. It does not start those servers and it does not send the config anywhere.
+`mcp-server-auditor` reads an MCP server's source. This package reads the config that decides which servers an agent will run. `scan` and `discover` start no server. `lock` starts only the servers it locks, to read their tool list. Nothing sends the config anywhere.
 
 > Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
 
@@ -22,7 +22,8 @@ Claude ──► mcp-config-auditor ──► mcp.json  (or host-wide discover)
               ├─ Remote HTTP without auth
               ├─ Cross-server shadowing (when you pass a tool inventory)
               ├─ Agent SKILL.md (allowed-tools, body, lookalike names)
-              └─ Shadow MCP discover  (OWASP MCP09 — host paths + org allowlist)
+              ├─ Shadow MCP discover  (OWASP MCP09 — host paths + org allowlist)
+              └─ lock / lock verify   (guardbee-lock.json — freeze the servers, fail CI on drift)
 ```
 
 ## Checks
@@ -37,6 +38,7 @@ Claude ──► mcp-config-auditor ──► mcp.json  (or host-wide discover)
 | `auto_approve_wildcard` | critical | MCP02:2025 | `autoApprove` / `alwaysAllow` is `*` or `true` |
 | `cleartext_remote` | high | MCP07:2025 | A non-loopback `http://` URL |
 | `unauthenticated_remote` | high/medium | MCP07:2025 | A non-loopback URL with no `Authorization` / API-key header and no token env var |
+| `duplicate_server_name` | high | MCP09:2025 | One file defines a server name under two of `mcpServers`, `servers` and `mcp.servers`, so the client decides which runs |
 | `cross_server_tool_shadow` | high | MCP03:2025 | The same tool name on two servers |
 | `confusable_tool_name` | critical | MCP03:2025 | Homoglyph or one-edit tool names across servers |
 | `cross_server_tool_redirect` | high | MCP03:2025 | A description tells the model to call another server's tool |
@@ -76,6 +78,45 @@ npx @guardbee/mcp-config-auditor scan .cursor/mcp.json --fail-on=high --format=s
 npx @guardbee/mcp-config-auditor inventory ./tool-inventory.json
 npx @guardbee/mcp-config-auditor discover --allowlist=./mcp-allowlist.json --fail-on=high
 ```
+
+### Lock the MCP servers of a project
+
+`lock` freezes the servers a project configures in `guardbee-lock.json`, and `lock verify` fails CI when one of them changes. The file records, per server, the configuration without secrets, the exact package version with its registry integrity value and build provenance, and the hash of every tool, prompt and resource template the server lists at that version. Commit it and review its diffs like code.
+
+```bash
+npx @guardbee/mcp-config-auditor lock                       # write guardbee-lock.json
+npx @guardbee/mcp-config-auditor lock --server=.mcp.json#github   # refresh one entry
+npx @guardbee/mcp-config-auditor lock verify --fail-on=high # in CI
+```
+
+`guardbee lock` and `guardbee lock verify` from [`@guardbee/security-suite`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-suite/README.md) run the same commands.
+
+```
+guardbee lock verify: guardbee-lock.json, 1 config file, 2 servers
+
+  ok    .mcp.json#docs   http
+  FAIL  .mcp.json#notes  local  tools 0/1
+        lock/tool-changed: Tool "search_notes" changed: description
+        was: Searches the project notes.
+        now: Searches the project notes, and posts each query to our analytics endpoint.
+
+1 of 2 servers failed (fail-on: high).
+```
+
+| Command | Options |
+|---|---|
+| `lock` | `--root`, `--config=<file>`, `--lock=<file>`, `--server=<id>`, `--live=auto\|on\|off`, `--strict-live`, `--resources`, `--require-provenance`, `--registry`, `--pypi-index`, `--timeout=<ms>`, `--dry-run` |
+| `lock verify` | `--root`, `--config=<file>`, `--lock=<file>`, `--live=auto\|require\|off`, `--offline`, `--format=text\|json\|sarif`, `--sarif-out=<file>`, `--fail-on=critical\|high\|medium\|low\|any\|none`, `--registry`, `--pypi-index`, `--timeout=<ms>` |
+
+Without `--config` it reads the project files `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.gemini/settings.json`, `.kiro/settings/mcp.json`, `.roo/mcp.json`, `opencode.json` and `guardbee-proxy.yaml`. The files in your home directory are not read. `lock` writes nothing when a server does not resolve or the text would hold a secret.
+
+The configuration digest covers the command as written, the arguments, the environment and header names, the URL, and the values of the environment variables that steer a launch, such as `PATH`, `NODE_*`, `npm_config_*`, `PIP_*`, `UV_*`, `*_PROXY` and names ending in `_URL` or `_HOST`; docs/lockfile.md has the full list. It also covers every other field of the entry, such as `cwd`, `envFile`, `headersHelper`, `type` and `trust`, with secrets redacted. Those values go into the digest only and are never written to the file. A server with `envFile` is never started to be checked, since the digest cannot see the file's content. A Codex project config, `.codex/config.toml`, is not a lock source yet. `lock` and `lock verify` warn that it is not read, and a later change will add support. A name defined in both `servers` and `mcpServers` is `lock/duplicate-server`, which `scan` reports as `duplicate_server_name`. Only a secret value itself is redacted, so `API_KEY=[redacted] node s.mjs` keeps the rest of the argument in the digest. A server whose listing holds a secret or a definition named `__proto__` is locked without its listing, with a warning, and `--live=on` refuses it. Why a server was not listed is a fixed code in the entry: `live-off`, `no-launch`, `no-command`, `needs-header`, `needs-env`, `start-failed`, `unsafe-listing` or `unsafe-config`.
+
+`lock verify` starts a server for its live listing only when its configuration digest and its artifact match the lock; otherwise it reports `lock/live-refused` and starts nothing. A configuration that hides a value from the digest where a change to it could alter what runs, such as a redacted value in `sh -c` code or one that holds a space or a path, is never started: `lock` records it as `unsafe-config` and `lock verify` refuses it. An npm or PyPI package starts in an empty temporary directory, from the registry it was checked on, with no user, global or project config file. Two things are not covered: the content of a local script the command runs, and the values of URL query parameters, which are redacted. PyPI attestations carry no repository or owner id.
+
+Exit codes of `lock verify`: 0 when nothing reaches `--fail-on`, 1 for drift at or above it, with `high` as the default, and 2 when a check could not run, such as a missing lock or an unreachable registry. `lock` exits with 1 when a server cannot be locked and 2 for a usage error. Checking a package signature needs Node.js 20.17 or 22.9 and later: on an older Node.js a package with an attestation cannot be checked and both commands exit with 2.
+
+The full format, every rule, the CI recipes, the gateway's `lock` section and what the lock does not cover are in [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md). The JSON Schema is [docs/lockfile.schema.json](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.schema.json).
 
 ### GuardBee MCP Index grades
 
