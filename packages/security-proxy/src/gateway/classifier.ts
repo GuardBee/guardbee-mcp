@@ -108,11 +108,24 @@ export interface Classified {
   audit?: NonNullable<AuditEvent["classifier"]>;
 }
 
-/** Score the text in `value` and combine it with the rules' result. Never called for a rule's block. */
-export async function classifyInjection(config: GatewayClassifierConfig, classifier: InjectionClassifier, value: unknown, rules: ScanResult, mode: "block" | "warn"): Promise<Classified> {
-  if (rules.action === "block") return { scan: rules };
-  const text = stringsIn(value).join("\n").trim();
-  if (!text) return { scan: rules };
+/**
+ * What the classifier said about one text. `score` is the model's own number,
+ * absent when it failed; `audit` is the record that goes into the audit event,
+ * with the score rounded. Plain data: the decision core takes it as input and
+ * the simulator rebuilds it from a logged event.
+ */
+export interface ClassifierReading {
+  score?: number;
+  audit: NonNullable<AuditEvent["classifier"]>;
+}
+
+/** The text the classifier scores in a value; empty when there is nothing to score. */
+export function classifierText(value: unknown): string {
+  return stringsIn(value).join("\n").trim();
+}
+
+/** Ask the classifier for a score within `timeoutMs`. Never throws: a failure is a reading with its error. */
+export async function readClassifier(config: Pick<GatewayClassifierConfig, "timeoutMs">, classifier: InjectionClassifier, text: string): Promise<ClassifierReading> {
   const started = performance.now();
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -123,14 +136,33 @@ export async function classifyInjection(config: GatewayClassifierConfig, classif
       }),
     ]);
     const latencyMs = Math.round(performance.now() - started);
-    const scan = combineWithClassifier(rules, score!, config, mode, classifier.model);
-    return { scan, audit: { model: classifier.model, score: Number(score!.toFixed(4)), latencyMs } };
+    return { score: score!, audit: { model: classifier.model, score: Number(score!.toFixed(4)), latencyMs } };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    const audit = { model: classifier.model, latencyMs: Math.round(performance.now() - started), error };
-    if (config.onError === "closed") return { scan: { action: "block", reason: `Prompt injection classifier unavailable (onError: closed): ${error}` }, audit };
-    return { scan: rules, audit };
+    return { audit: { model: classifier.model, latencyMs: Math.round(performance.now() - started), error } };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Combine a classifier reading with the rules' result: a high score blocks
+ * (or warns in warn mode), a middling one warns, a failure keeps the rules'
+ * decision (onError: open) or blocks (closed). Pure.
+ */
+export function applyClassifierReading(config: Pick<GatewayClassifierConfig, "onError" | "warnAt" | "blockAt">, reading: ClassifierReading, rules: ScanResult, mode: "block" | "warn"): Classified {
+  const { audit } = reading;
+  if (reading.score === undefined) {
+    if (config.onError === "closed") return { scan: { action: "block", reason: `Prompt injection classifier unavailable (onError: closed): ${audit.error}` }, audit };
+    return { scan: rules, audit };
+  }
+  return { scan: combineWithClassifier(rules, reading.score, config, mode, audit.model), audit };
+}
+
+/** Score the text in `value` and combine it with the rules' result. Never called for a rule's block. */
+export async function classifyInjection(config: GatewayClassifierConfig, classifier: InjectionClassifier, value: unknown, rules: ScanResult, mode: "block" | "warn"): Promise<Classified> {
+  if (rules.action === "block") return { scan: rules };
+  const text = classifierText(value);
+  if (!text) return { scan: rules };
+  return applyClassifierReading(config, await readClassifier(config, classifier, text), rules, mode);
 }
