@@ -36,6 +36,7 @@
     "@guardbee/guard-core": "workspace:^",
     "@guardbee/mcp-telemetry": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
+    "smol-toml": "^1.9.1",
     "yaml": "^2.9.1",
     "zod": "catalog:"
   },
