@@ -98,6 +98,8 @@ guardbee mcp-config-auditor discover
 | `guardbee dep-audit <dir>` | `dependency-auditor audit` |
 | `guardbee ssl-inspect <domain>…` | `ssl-inspector inspect` |
 | `guardbee dns-check <domain>` | `dns-intelligence check` |
+| `guardbee lock` | `mcp-config-auditor lock`: projenin MCP sunucularını `guardbee-lock.json` dosyasına kilitler |
+| `guardbee lock verify` | `mcp-config-auditor lock verify`: bir sunucu kilitten saparsa CI'ı kırar |
 
 ## GitHub Actions
 
