@@ -38,5 +38,5 @@ For Claude Code and Cursor's built-in tools (shell, file reads, web fetch), add 
 
 | File | Runs |
 |---|---|
-| [`github-actions.yml`](ci/github-actions.yml) | OWASP MCP Top 10 scan, secrets in git history, dependency CVEs; SARIF to GitHub code scanning |
-| [`gitlab-ci.yml`](ci/gitlab-ci.yml) | The same three checks on merge requests and the default branch |
+| [`github-actions.yml`](ci/github-actions.yml) | OWASP MCP Top 10 scan, secrets in git history, dependency CVEs, the MCP lockfile; SARIF to GitHub code scanning |
+| [`gitlab-ci.yml`](ci/gitlab-ci.yml) | The same checks on merge requests and the default branch |

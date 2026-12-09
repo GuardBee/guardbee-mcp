@@ -42,6 +42,7 @@ npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high
 | Give an agent many GuardBee checks from one MCP server | [`@guardbee/security-suite`](packages/security-suite) | `guardbee serve` (recommended set), `--tools=code,network` or `all` |
 | Find leaked keys in files, git history or agent transcripts | [`@guardbee/mcp-secret-scanner`](packages/secret-scanner) | `npx @guardbee/mcp-secret-scanner scan . --history` |
 | Audit the MCP servers configured on developer machines | [`@guardbee/mcp-config-auditor`](packages/mcp-config-auditor) | `npx @guardbee/mcp-config-auditor discover` |
+| Freeze the MCP servers a project uses and fail CI when one changes | [`@guardbee/mcp-config-auditor`](packages/mcp-config-auditor) | `npx @guardbee/security-suite lock`, then `lock verify` in CI; see [docs/lockfile.md](docs/lockfile.md) |
 | Let an agent query a database without seeing raw personal data | [`@guardbee/mcp-db-gateway`](packages/db-gateway) | Point it at your database with a policy |
 | Use the detectors in your own code | [`@guardbee/guard-core`](packages/guard-core) | `import { maskPiiInText } from "@guardbee/guard-core"` |
 

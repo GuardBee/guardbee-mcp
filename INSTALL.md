@@ -41,7 +41,7 @@ guardbee-hook install --claude-code   # or --cursor, --codex, --gemini-cli, --wi
 | --- | --- |
 | **CLI** | `npx -y @guardbee/mcp-owasp-scan@latest scan .` (and each scanner on its own, e.g. `@guardbee/mcp-tool-poisoning-scanner`) |
 | **MCP server** | every scanner is also an MCP server: `npx -y @guardbee/mcp-security-suite` serves them all |
-| **GitHub Actions** | `uses: GuardBee/guardbee-mcp/.github/actions/mcp-security-scan@<commit sha>` with `path`, `fail-on` and `upload-sarif` (SARIF to code scanning) |
+| **GitHub Actions** | `uses: GuardBee/guardbee-mcp/.github/actions/mcp-security-scan@<commit sha>` with `path`, `fail-on`, `upload-sarif` (SARIF to code scanning) and `lock-verify` (checks `guardbee-lock.json`) |
 | **Fleet** | `mcp-config-auditor discover --upload` from Jamf, Intune or systemd ([FLEET.md](packages/mcp-config-auditor/FLEET.md)) |
 | **IDE** | VS Code: [`guardbee-ai.guardbee-vscode`](https://marketplace.visualstudio.com/items?itemName=guardbee-ai.guardbee-vscode) (also on Open VSX) |
 | **MCP registries** | the official MCP Registry (`io.github.GuardBee/*`), Smithery, Glama, LobeHub |

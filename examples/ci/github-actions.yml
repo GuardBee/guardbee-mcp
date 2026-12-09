@@ -37,6 +37,16 @@ jobs:
         if: always()
         run: npx -y @guardbee/mcp-dependency-auditor@0 audit . --fail-on=critical
 
+      # MCP servers frozen in guardbee-lock.json by `guardbee lock`: version, integrity,
+      # provenance identity and tool definitions. Fails when a configured server drifts.
+      # Live listing starts a server at its locked version, and only when its configuration
+      # and artifact match the lock. A local script is not part of that match, so on pull
+      # requests from forks use --live=off. Pass only the secrets a server needs to list its tools.
+      # Delete this step and the upload below if the repo has no guardbee-lock.json.
+      - name: MCP lockfile
+        if: always()
+        run: npx -y @guardbee/security-suite@0 lock verify --live=auto --sarif-out=lock.sarif
+
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
@@ -47,3 +57,9 @@ jobs:
         with:
           sarif_file: secrets.sarif
           category: guardbee-secrets
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('lock.sarif') != ''
+        with:
+          sarif_file: lock.sarif
+          category: guardbee-lock

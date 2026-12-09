@@ -21,6 +21,14 @@ inputs:
     description: Upload combined SARIF via codeql-action/upload-sarif
     required: false
     default: "true"
+  lock-verify:
+    description: Also run `guardbee lock verify` against the MCP lockfile in the workspace root. It starts a locked server to compare its tools only when its configuration and artifact still match the lock, but a local script that changed is not part of that match. Leave it off for pull requests from forks.
+    required: false
+    default: "false"
+  lock-file:
+    description: The lockfile for lock-verify, relative to the workspace root
+    required: false
+    default: guardbee-lock.json
 runs:
   using: composite
   steps:
@@ -84,6 +92,25 @@ runs:
         fi
         echo "${EXIT}" > guardbee-sarif/exit_code.txt
 
+    - name: Verify the MCP lockfile
+      if: ${{ always() && inputs.lock-verify == 'true' }}
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        GUARDBEE_TELEMETRY: "0"
+        LOCK_FILE: ${{ inputs.lock-file }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -uo pipefail
+        mkdir -p guardbee-sarif
+        ARGS=(lock verify "--lock=${LOCK_FILE}" --live=auto "--fail-on=${FAIL_ON}" --sarif-out=guardbee-sarif/lock.sarif)
+        if [[ -f packages/mcp-config-auditor/dist/cli.js ]]; then
+          node packages/mcp-config-auditor/dist/cli.js "${ARGS[@]}"
+        else
+          npx -y @guardbee/mcp-config-auditor@0 "${ARGS[@]}"
+        fi
+        echo "$?" > guardbee-sarif/lock_exit_code.txt
+
     - name: Upload SARIF
       if: ${{ always() && inputs.upload-sarif == 'true' && hashFiles('guardbee-sarif/*.sarif') != '' }}
       uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
@@ -94,6 +121,11 @@ runs:
     - name: Enforce fail-on
       if: always()
       shell: bash
+      env:
+        LOCK_VERIFY: ${{ inputs.lock-verify }}
       run: |
         code=$(cat guardbee-sarif/exit_code.txt 2>/dev/null || echo 1)
-        exit "$code"
+        if [[ "${code}" != "0" ]]; then exit "${code}"; fi
+        if [[ "${LOCK_VERIFY}" == "true" ]]; then
+          exit "$(cat guardbee-sarif/lock_exit_code.txt 2>/dev/null || echo 1)"
+        fi
