@@ -15,6 +15,23 @@
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
       }
+    },
+    "./sigstore": {
+      "import": {
+        "types": "./dist/sigstore.d.ts",
+        "default": "./dist/sigstore.js"
+      },
+      "require": {
+        "types": "./dist/cjs/sigstore.d.ts",
+        "default": "./dist/cjs/sigstore.js"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "sigstore": [
+        "./dist/cjs/sigstore.d.ts"
+      ]
     }
   },
   "files": [
@@ -67,6 +84,30 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@sigstore/bundle": "^4.0.0",
+    "@sigstore/protobuf-specs": "^0.5.2",
+    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/verify": "^3.1.1",
     "@types/semver": "^7.8.0"
+  },
+  "peerDependencies": {
+    "@sigstore/bundle": "^4.0.0",
+    "@sigstore/protobuf-specs": "^0.5.2",
+    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/verify": "^3.1.1"
+  },
+  "peerDependenciesMeta": {
+    "@sigstore/bundle": {
+      "optional": true
+    },
+    "@sigstore/protobuf-specs": {
+      "optional": true
+    },
+    "@sigstore/tuf": {
+      "optional": true
+    },
+    "@sigstore/verify": {
+      "optional": true
+    }
   }
 }

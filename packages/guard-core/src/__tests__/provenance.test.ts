@@ -1,6 +1,21 @@
 import { readFileSync } from "node:fs";
+import { devNull } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkNpmProvenance, checkPypiProvenance, normalizeRepositoryUrl, parseImageReference, parseLaunch, pypiAttestationToBundle, resolveNpmVersion, type BundleVerifier } from "../provenance.js";
+import {
+  checkNpmProvenance,
+  checkPypiProvenance,
+  normalizeRepositoryUrl,
+  parseImageReference,
+  parseLaunch,
+  pinLaunchArgs,
+  pinLaunchEnv,
+  pinnedArgument,
+  pypiAttestationToBundle,
+  resolveNpmVersion,
+  type BundleVerifier,
+  type LaunchTarget,
+} from "../provenance.js";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/provenance/${name}`, import.meta.url), "utf8")) as Record<string, unknown>;
 const manifest = fixture("guard-core-1.1.0.json") as { dist: Record<string, unknown>; repository: unknown };
@@ -8,7 +23,9 @@ const attestations = fixture("guard-core-1.1.0.attestations.json");
 
 const REGISTRY = "https://registry.test";
 const RELEASE_SAN = "https://github.com/GuardBee/guardbee-mcp/.github/workflows/release.yml@refs/heads/main";
-const signedBy = (san: string): BundleVerifier => async () => ({ subjectAlternativeName: san, issuer: "https://token.actions.githubusercontent.com" });
+const signedBy = (san: string, ids: { repositoryId?: string; ownerId?: string } = {}): BundleVerifier => async () => ({ subjectAlternativeName: san, issuer: "https://token.actions.githubusercontent.com", ...ids });
+/** The ids the certificate of the real guard-core 1.1.0 bundle carries. */
+const CERT_IDS = { repositoryId: "1365944854", ownerId: "296794741" };
 
 /** A registry serving @guardbee/guard-core 1.0.0 and 1.1.0, with `version` replaced as given. */
 function registry(version: Record<string, unknown> = manifest, served: Record<string, unknown> = attestations) {
@@ -85,6 +102,45 @@ describe("checkNpmProvenance", () => {
     });
   });
 
+  it("reads the repository and owner ids from the signing certificate, and the signing identity", async () => {
+    const result = await check({ verifyBundle: signedBy(RELEASE_SAN, CERT_IDS) });
+    expect(result).toMatchObject({ ...CERT_IDS, signer: RELEASE_SAN, issuer: "https://token.actions.githubusercontent.com" });
+  });
+
+  it("never takes the ids from the statement alone: the signer writes it", async () => {
+    const result = await check();
+    expect(result.status).toBe("verified");
+    expect(result).not.toHaveProperty("repositoryId");
+    expect(result).not.toHaveProperty("ownerId");
+  });
+
+  it("refuses a statement whose ids differ from the certificate's", async () => {
+    const result = await check({ verifyBundle: signedBy(RELEASE_SAN, { repositoryId: "1", ownerId: CERT_IDS.ownerId }) });
+    expect(result).toMatchObject({ status: "invalid", repositoryId: "1", ownerId: CERT_IDS.ownerId });
+    expect(result.reason).toBe("the statement names repository id 1365944854, the signing certificate 1");
+  });
+
+  it("accepts a statement with no ids, or with numeric ids that match the certificate", async () => {
+    const withGithub = (github: unknown) => {
+      const copy = structuredClone(attestations) as { attestations: { predicateType: string; bundle: { dsseEnvelope: { payload: string } } }[] };
+      const slsa = copy.attestations.find((a) => a.predicateType.startsWith("https://slsa.dev/"))!;
+      const statement = JSON.parse(Buffer.from(slsa.bundle.dsseEnvelope.payload, "base64").toString("utf8")) as { predicate: { buildDefinition: { internalParameters?: unknown } } };
+      statement.predicate.buildDefinition.internalParameters = { github };
+      slsa.bundle.dsseEnvelope.payload = Buffer.from(JSON.stringify(statement)).toString("base64");
+      return registry(manifest, copy);
+    };
+    const verifyBundle = signedBy(RELEASE_SAN, CERT_IDS);
+    expect(await check({ verifyBundle, fetch: withGithub({}) })).toMatchObject({ status: "verified", ...CERT_IDS });
+    expect(await check({ verifyBundle, fetch: withGithub({ repository_id: 1365944854, repository_owner_id: "296794741" }) })).toMatchObject({ status: "verified", ...CERT_IDS });
+    expect((await check({ verifyBundle, fetch: withGithub({ repository_id: 42 }) })).status).toBe("invalid");
+  });
+
+  it("names no signer when the signature does not verify", async () => {
+    const result = await check({ verifyBundle: async () => Promise.reject(new Error("bad")) });
+    expect(result).not.toHaveProperty("signer");
+    expect(result).not.toHaveProperty("issuer");
+  });
+
   it("resolves ranges and tags to the version it checks", async () => {
     expect((await check({}, "^1.0.0")).version).toBe("1.1.0");
     expect((await check({}, "next")).version).toBe("1.1.0");
@@ -158,9 +214,66 @@ describe("PyPI", () => {
     expect(result.status).toBe("error");
   });
 
+  it("records the signer of a verified release, and no GitHub ids", async () => {
+    const file = { filename: "x-1.0.0.tar.gz", digests: { sha256: "a".repeat(64) } };
+    const statement = Buffer.from(JSON.stringify({ subject: [{ name: file.filename, digest: file.digests }] })).toString("base64");
+    const san = "https://github.com/acme/x/.github/workflows/release.yml@refs/tags/v1.0.0";
+    const fetch = async (url: string) =>
+      url.endsWith("/json")
+        ? new Response(JSON.stringify({ info: { version: "1.0.0" }, urls: [file] }))
+        : new Response(JSON.stringify({ attestation_bundles: [{ publisher: { kind: "GitHub", repository: "acme/x" }, attestations: [{ envelope: { statement, signature: "c2ln" } }] }] }));
+    const result = await checkPypiProvenance("x", "1.0.0", { verifyBundle: signedBy(san), fetch });
+    expect(result).toMatchObject({ status: "verified", sourceRepository: "https://github.com/acme/x", signer: san, issuer: "https://token.actions.githubusercontent.com" });
+    expect(result).not.toHaveProperty("repositoryId");
+    expect(result).not.toHaveProperty("ownerId");
+  });
+
   it("calls a release without attestations unsigned", async () => {
     const fetch = async (url: string) =>
       url.endsWith("/json") ? new Response(JSON.stringify({ info: { version: "1.0.0" }, urls: [{ filename: "x-1.0.0.tar.gz", digests: { sha256: "a".repeat(64) } }] })) : new Response("", { status: 404 });
     expect((await checkPypiProvenance("x", "", { verifyBundle: signedBy(RELEASE_SAN), fetch })).status).toBe("unsigned");
+  });
+});
+
+describe("pinnedArgument", () => {
+  const digest = `sha256:${"c".repeat(64)}`;
+  it.each<[LaunchTarget, string, string, string]>([
+    [{ ecosystem: "npm", name: "@scope/pkg", spec: "^1", argIndex: 1 }, "@scope/pkg@^1", "1.4.2", "@scope/pkg@1.4.2"],
+    [{ ecosystem: "npm", name: "tool", spec: "next", argIndex: 0 }, "--package=tool@next", "2.0.0", "--package=tool@2.0.0"],
+    [{ ecosystem: "pypi", name: "mcp-server-fetch", spec: "", argIndex: 0 }, "mcp-server-fetch", "2025.1.0", "mcp-server-fetch==2025.1.0"],
+    [{ ecosystem: "oci", reference: "mcp/fetch:1", argIndex: 3 }, "mcp/fetch:1", digest, `mcp/fetch:1@${digest}`],
+    [{ ecosystem: "oci", reference: `mcp/fetch@sha256:${"d".repeat(64)}`, digest: `sha256:${"d".repeat(64)}`, argIndex: 3 }, "x", digest, `mcp/fetch@${digest}`],
+  ])("%j", (target, current, version, expected) => {
+    expect(pinnedArgument(target, current, version)).toBe(expected);
+  });
+
+  it("pins the package argument in a copy of the args and keeps the rest", () => {
+    const args = ["-y", "-p", "@scope/pkg@^2", "pkg-bin", "--port", "1"];
+    const target = parseLaunch("npx", args)!;
+    const pinned = pinLaunchArgs(args, target, "2.3.4");
+    expect(pinned).toEqual(["-y", "-p", "@scope/pkg@2.3.4", "pkg-bin", "--port", "1"]);
+    expect(args[2]).toBe("@scope/pkg@^2");
+    expect(pinLaunchArgs(["run", "--rm", "mcp/fetch"], parseLaunch("docker", ["run", "--rm", "mcp/fetch"])!, digest)).toEqual(["run", "--rm", `mcp/fetch@${digest}`]);
+  });
+
+  it("fixes the registry and turns off the config files of the package manager", () => {
+    const npm = pinLaunchEnv(parseLaunch("npx", ["-y", "pkg@1.0.0"])!, { registry: "https://registry.test/" });
+    expect(npm).toEqual({
+      npm_config_registry: "https://registry.test/",
+      NPM_CONFIG_REGISTRY: "https://registry.test/",
+      npm_config_userconfig: devNull,
+      NPM_CONFIG_USERCONFIG: devNull,
+      npm_config_globalconfig: join(devNull, "npmrc"),
+      NPM_CONFIG_GLOBALCONFIG: join(devNull, "npmrc"),
+    });
+    expect(pinLaunchEnv(parseLaunch("npx", ["pkg"])!)).toMatchObject({ npm_config_registry: "https://registry.npmjs.org/" });
+    expect(pinLaunchEnv(parseLaunch("uvx", ["mcp-server-fetch"])!, { pypiIndex: "https://pypi.test/" })).toEqual({
+      PIP_CONFIG_FILE: devNull,
+      PIP_INDEX_URL: "https://pypi.test/simple",
+      UV_NO_CONFIG: "1",
+      UV_DEFAULT_INDEX: "https://pypi.test/simple",
+      UV_INDEX_URL: "https://pypi.test/simple",
+    });
+    expect(pinLaunchEnv(parseLaunch("docker", ["run", "mcp/fetch"])!)).toEqual({});
   });
 });

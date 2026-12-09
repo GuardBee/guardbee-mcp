@@ -23,6 +23,7 @@ It exists so the same rule runs everywhere: a static scanner flagging a pattern 
 | `scanForPromptInjection`, `scanToolResult` | security-proxy | Block on a precise high/critical rule, warn on anything else |
 | `gatewayPolicySchema`, `validatePolicy`, `policyShape` | security-proxy, app.guardbee.ai | The gateway policy document (labels, rules, taint, approval, defaults, interceptors). The dashboard validates an edit with it before saving, so a policy that saves is one the proxy accepts |
 | `classifyTool`, `CAPABILITY_RULES` | toxic-flow-auditor, security-proxy | Label a tool as untrusted-content / sensitive-data / exfiltration / destructive (lethal trifecta) |
+| `LOCK_RULES`, `parseLockFile`, `serializeLockFile`, `lockConfigDigest`, `compareLockedServer`, `hashPromptDefinition` | mcp-config-auditor, security-proxy | The `guardbee-lock.json` format and its comparison rules: configuration digest, definition hashes, provenance identity. Pure functions that read no file and make no request. See [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md) |
 
 ## Checksum-validated masking
 

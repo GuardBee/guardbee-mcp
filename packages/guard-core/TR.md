@@ -19,6 +19,7 @@ Amacı, aynı kuralın her yerde çalışması: bir kalıbı raporlayan statik t
 | `scanForPromptInjection`, `scanToolResult` | security-proxy | Kesin bir high/critical kuralda engeller, geri kalan her şeyde uyarır |
 | `gatewayPolicySchema`, `validatePolicy`, `policyShape` | security-proxy, app.guardbee.ai | Gateway politika belgesi (etiketler, kurallar, taint, onay, varsayılanlar, interceptor'lar). Dashboard bir düzenlemeyi kaydetmeden önce bununla doğrular; kaydedilen politika proxy'nin kabul ettiği politikadır |
 | `classifyTool`, `CAPABILITY_RULES` | toxic-flow-auditor, security-proxy | Bir tool'u untrusted-content / sensitive-data / exfiltration / destructive olarak etiketler (lethal trifecta) |
+| `LOCK_RULES`, `parseLockFile`, `serializeLockFile`, `lockConfigDigest`, `compareLockedServer`, `hashPromptDefinition` | mcp-config-auditor, security-proxy | `guardbee-lock.json` biçimi ve karşılaştırma kuralları: yapılandırma digest'i, tanım hash'leri, provenance kimliği. Dosya okumayan ve istek yapmayan saf fonksiyonlar. Bkz. [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md) |
 
 ## Checksum doğrulamalı maskeleme
 

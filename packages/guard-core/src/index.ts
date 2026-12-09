@@ -43,12 +43,97 @@ export { annotationContradicts, matchSurface, scanToolCatalog } from "./tool-cat
 export type { CatalogFinding, CatalogTool, SurfaceHit } from "./tool-catalog.js";
 export { OWASP_LLM, MITRE_ATLAS, THREAT_CATEGORIES, classifyEvent } from "./frameworks.js";
 export type { FrameworkRef, ThreatCategory, ThreatCategoryKey, ClassifiableEvent } from "./frameworks.js";
-export { hashToolDefinition, canonicalJson, toolSnapshot } from "./tool-hash.js";
-export type { ToolDefinition } from "./tool-hash.js";
+export {
+  canonicalJson,
+  canonicalize,
+  hashPromptDefinition,
+  hashResourceDefinition,
+  hashResourceTemplate,
+  hashToolDefinition,
+  promptSnapshot,
+  resourceSnapshot,
+  resourceTemplateSnapshot,
+  toolSnapshot,
+} from "./tool-hash.js";
+export type { PromptDefinition, ResourceDefinition, ResourceTemplateDefinition, ToolDefinition } from "./tool-hash.js";
+export { CLIP_LENGTH, changedDefinitionFields, clip, describeDefinitionChange } from "./definition-change.js";
+export {
+  LOCKFILE_GENERATOR,
+  LOCKFILE_NAME,
+  LOCKFILE_VERSION,
+  LOCK_RULES,
+  LOCK_SKIP_REASONS,
+  LockFileError,
+  checkLockCoverage,
+  compareLockedServer,
+  isExactVersion,
+  lockConfigDigest,
+  gatewayConfigDigest,
+  GATEWAY_UPSTREAM_KEYS,
+  lockFileJsonSchema,
+  lockFileSchema,
+  lockPrompts,
+  lockResourceTemplates,
+  lockResources,
+  lockServerId,
+  lockTools,
+  lockedProvenance,
+  lockedServerConfig,
+  parseLockFile,
+  serializeLockFile,
+  toPosixPath,
+} from "./lockfile.js";
+export {
+  BEHAVIOR_ENV_NAMES,
+  CONFIG_TOKEN_PATTERNS,
+  REDACTED,
+  behaviorEnv,
+  behaviorEnvName,
+  behaviorEnvValues,
+  looksLikeSecret,
+  redactArgs,
+  redactFieldValue,
+  redactLaunchArgs,
+  sanitizeUrl,
+  sensitiveEnvValue,
+  type BehaviorEnv,
+  type RedactedArgs,
+  type RedactedField,
+  type RemovedValue,
+} from "./config-redaction.js";
+export type {
+  LiveObservation,
+  LockConfigInput,
+  LockFile,
+  LockFileErrorCode,
+  LockFinding,
+  LockObservation,
+  LockRule,
+  LockRuleId,
+  LockSeverity,
+  LockSource,
+  LockTransport,
+  LockedArtifact,
+  LockedConfig,
+  LockedDefinition,
+  LockedLive,
+  LockedProvenance,
+  LockedProvenanceStatus,
+  LockedServer,
+  LockedServerConfig,
+  LockedServerInfo,
+  LockSkipReason,
+  ObservedProvenance,
+  ParseLockFileOptions,
+  ServerLaunchConfig,
+} from "./lockfile.js";
+export type { DefinitionChange, DefinitionKind, DescribeDefinitionOptions } from "./definition-change.js";
 export { EgressBlockedError, checkAddress, checkHost, classifyAddress, guardedFetch, guardedLookup, hostAllowed, normalizeHost } from "./network.js";
 export type { AddressClass, EgressPolicy, EgressRule, GuardOptions, Resolver } from "./network.js";
-export { checkNpmProvenance, checkOciProvenance, checkPypiProvenance, parseImageReference, normalizeRepositoryUrl, parseLaunch, pypiAttestationToBundle, resolveNpmVersion, splitNpmSpec } from "./provenance.js";
-export type { BundleSigner, BundleVerifier, LaunchTarget, NpmProvenanceOptions, ProvenanceResult, ProvenanceStatus, PypiProvenanceOptions, OciProvenanceOptions } from "./provenance.js";
+export { checkNpmProvenance, checkOciProvenance, checkPypiProvenance, commandBase, imageDigest, withoutDigest, parseImageReference, normalizeRepositoryUrl, parseLaunch, pinLaunchArgs, pinLaunchEnv, pinnedArgument, pypiAttestationToBundle, resolveNpmVersion, splitNpmSpec } from "./provenance.js";
+export { bundleCertificate, fulcioIdentity, verificationMaterialCount } from "./fulcio.js";
+export type { FulcioIdentity } from "./fulcio.js";
+export type { BundleSigner, BundleVerifier, LaunchRegistries, LaunchTarget, NpmProvenanceOptions, ProvenanceResult, ProvenanceStatus, PypiProvenanceOptions, OciProvenanceOptions } from "./provenance.js";
 export { CAPABILITY_TITLES, COMPLIANCE_FRAMEWORKS, COMPLIANCE_FRAMEWORK_IDS, COMPLIANCE_MAPPING_VERSION } from "./compliance.js";
 export type { ComplianceCapability, ComplianceControl, ComplianceFramework, ComplianceFrameworkId } from "./compliance.js";
 export { DEFAULT_MCP_INDEX_URL, MCP_GRADES, gradeBelow, imageRepository, isMcpGrade, loadMcpIndex, lookupMcpGrade } from "./mcp-index.js";

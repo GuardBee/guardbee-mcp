@@ -1,4 +1,6 @@
 import { X509Certificate, createHash } from "node:crypto";
+import { devNull } from "node:os";
+import { join } from "node:path";
 import semver from "semver";
 
 /**
@@ -39,7 +41,22 @@ function pypiTarget(arg: string, argIndex: number): LaunchTarget | undefined {
   return match ? { ecosystem: "pypi", name: match[1]!, spec: match[2] ?? "", argIndex } : undefined;
 }
 
-const base = (command: string) => command.split(/[\\/]/).pop()!.replace(/\.(cmd|exe)$/i, "");
+/** A command's file name without its directory or a Windows `.cmd`/`.exe` ending: `C:\\bin\\npx.cmd` → `npx`. */
+export function commandBase(command: string): string {
+  return command.split(/[\\/]/).pop()!.replace(/\.(cmd|exe)$/i, "");
+}
+
+const IMAGE_DIGEST = /@(sha256:[a-f0-9]{64})$/;
+
+/** The `sha256:` digest an image reference pins with `@sha256:…`, or undefined. */
+export function imageDigest(reference: string): string | undefined {
+  return IMAGE_DIGEST.exec(reference)?.[1];
+}
+
+/** An image reference without its `@sha256:…` part. */
+export function withoutDigest(reference: string): string {
+  return reference.replace(IMAGE_DIGEST, "");
+}
 
 /**
  * The artifact `command args` would fetch and run, for npx / pnpm dlx / bunx,
@@ -47,7 +64,7 @@ const base = (command: string) => command.split(/[\\/]/).pop()!.replace(/\.(cmd|
  * `node server.js`): there is no registry artifact to check.
  */
 export function parseLaunch(command: string, args: readonly string[]): LaunchTarget | undefined {
-  const cmd = base(command);
+  const cmd = commandBase(command);
   let i = 0;
   const npmLike = cmd === "npx" || cmd === "bunx" || (cmd === "pnpm" && args[0] === "dlx") || (cmd === "npm" && args[0] === "exec");
   if (npmLike) {
@@ -91,11 +108,66 @@ export function parseLaunch(command: string, args: readonly string[]): LaunchTar
         continue;
       }
       if (arg.startsWith("-")) continue;
-      const digest = /@(sha256:[a-f0-9]{64})$/.exec(arg)?.[1];
+      const digest = imageDigest(arg);
       return { ecosystem: "oci", reference: arg, ...(digest ? { digest } : {}), argIndex: i };
     }
   }
   return undefined;
+}
+
+/**
+ * The launch argument at `target.argIndex`, rewritten to run exactly
+ * `version`: npm `name@version`, PyPI `name==version`, an image
+ * `reference@digest` where `version` is the digest. `current` is the argument
+ * as configured, so the `--package=` form is kept.
+ */
+export function pinnedArgument(target: LaunchTarget, current: string, version: string): string {
+  if (target.ecosystem === "npm") return current.startsWith("--package=") ? `--package=${target.name}@${version}` : `${target.name}@${version}`;
+  if (target.ecosystem === "pypi") return `${target.name}==${version}`;
+  return `${withoutDigest(target.reference)}@${version}`;
+}
+
+/**
+ * A copy of `args` with the package argument pinned to `version`, as
+ * `pinnedArgument` writes it. `target` is what `parseLaunch` returned for
+ * these args; every other argument is kept as it is.
+ */
+export function pinLaunchArgs(args: readonly string[], target: LaunchTarget, version: string): string[] {
+  const pinned = [...args];
+  const current = pinned[target.argIndex];
+  if (current !== undefined) pinned[target.argIndex] = pinnedArgument(target, current, version);
+  return pinned;
+}
+
+/** Where a launch pinned with `pinLaunchEnv` installs from. */
+export interface LaunchRegistries {
+  /** npm registry; default https://registry.npmjs.org/. */
+  registry?: string;
+  /** PyPI index, whose simple API is under `/simple`; default https://pypi.org. */
+  pypiIndex?: string;
+}
+
+/**
+ * Environment variables that make the package manager of a launch install
+ * from the registry its artifact was checked on, with no configuration file
+ * a project or a user can plant: npm and npx read no user or global
+ * `.npmrc`, pip reads no `pip.conf` and uv no `uv.toml`. Set them over the
+ * server's own environment. A project `.npmrc` still counts for npm keys
+ * these do not set, so a launch that must ignore it also needs another
+ * working directory. Empty for an image.
+ */
+export function pinLaunchEnv(target: LaunchTarget, registries: LaunchRegistries = {}): Record<string, string> {
+  if (target.ecosystem === "npm") {
+    const registry = registries.registry ?? "https://registry.npmjs.org/";
+    // npm refuses one file as both user and global config; nothing can exist under the null device
+    const pinned = { registry, userconfig: devNull, globalconfig: join(devNull, "npmrc") };
+    return Object.fromEntries(Object.entries(pinned).flatMap(([key, value]) => [[`npm_config_${key}`, value], [`NPM_CONFIG_${key.toUpperCase()}`, value]]));
+  }
+  if (target.ecosystem === "pypi") {
+    const simple = `${(registries.pypiIndex ?? "https://pypi.org").replace(/\/+$/, "")}/simple`;
+    return { PIP_CONFIG_FILE: devNull, PIP_INDEX_URL: simple, UV_NO_CONFIG: "1", UV_DEFAULT_INDEX: simple, UV_INDEX_URL: simple };
+  }
+  return {};
 }
 
 export type ProvenanceStatus =
@@ -123,6 +195,23 @@ export interface ProvenanceResult {
   /** The repository the attestation says the artifact was built from. */
   sourceRepository?: string;
   sourceCommit?: string;
+  /**
+   * GitHub's numeric id of the source repository, from the signing
+   * certificate, never from the statement the signer wrote. Unlike the URL it
+   * survives a rename and is not reused when the name is taken by someone else.
+   */
+  repositoryId?: string;
+  /** GitHub's numeric id of the account that owns the source repository, from the same certificate. */
+  ownerId?: string;
+  /**
+   * Who signed the artifact: the certificate SAN, for GitHub Actions
+   * `https://github.com/<owner>/<repo>/<workflow path>@<ref>`. Set once a
+   * signature verified; for PyPI, the SANs of all files' attestations, sorted
+   * and joined by a space when they differ.
+   */
+  signer?: string;
+  /** OIDC issuer of the signing certificate, such as `https://token.actions.githubusercontent.com`. */
+  issuer?: string;
 }
 
 /** What `verifyBundle` reports about a Sigstore bundle whose signature holds. */
@@ -131,6 +220,10 @@ export interface BundleSigner {
   subjectAlternativeName?: string;
   /** OIDC issuer of the signing certificate. */
   issuer?: string;
+  /** GitHub's numeric id of the source repository, from the certificate's Fulcio extension `1.3.6.1.4.1.57264.1.15`. */
+  repositoryId?: string;
+  /** GitHub's numeric id of the repository's owner, from the Fulcio extension `1.3.6.1.4.1.57264.1.17`. */
+  ownerId?: string;
 }
 
 /**
@@ -168,6 +261,7 @@ interface InTotoStatement {
   predicate?: {
     buildDefinition?: {
       externalParameters?: { workflow?: { repository?: string } };
+      internalParameters?: { github?: { repository_id?: unknown; repository_owner_id?: unknown } };
       resolvedDependencies?: { uri?: string; digest?: { gitCommit?: string } }[];
     };
   };
@@ -184,6 +278,22 @@ export function resolveNpmVersion(packument: { "dist-tags"?: Record<string, stri
   // npm prefers `latest` when it satisfies the range
   if (latest && semver.satisfies(latest, spec)) return latest;
   return semver.maxSatisfying(versions, spec) ?? undefined;
+}
+
+/** The identity fields of a result, from a signer whose signature held: the certificate's, never the statement's. */
+function signerFields(signer: BundleSigner): Pick<ProvenanceResult, "signer" | "issuer" | "repositoryId" | "ownerId"> {
+  return {
+    ...(signer.subjectAlternativeName ? { signer: signer.subjectAlternativeName } : {}),
+    ...(signer.issuer ? { issuer: signer.issuer } : {}),
+    ...(signer.repositoryId ? { repositoryId: signer.repositoryId } : {}),
+    ...(signer.ownerId ? { ownerId: signer.ownerId } : {}),
+  };
+}
+
+/** GitHub ids are numbers in some statements and strings in others; kept as a decimal string. */
+function numericId(value: unknown): string | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return String(value);
+  return typeof value === "string" && /^\d+$/.test(value) ? value : undefined;
 }
 
 async function getJson(fetchImpl: NonNullable<NpmProvenanceOptions["fetch"]>, url: string, accept = "application/json"): Promise<unknown> {
@@ -253,13 +363,28 @@ export async function checkNpmProvenance(name: string, spec: string, options: Np
       return false;
     }
   });
-  if (!subject) return { ...base, status: "invalid", reason: `provenance is for another package (${statement.subject?.map((s) => s.name).join(", ") || "no subject"})` };
-  if (!expectedHash || subject.digest?.sha512 !== expectedHash) return { ...base, status: "invalid", reason: "provenance is for another tarball: its sha512 differs from the registry's integrity" };
+  const signed = signerFields(signer);
+  if (!subject) return { ...base, ...signed, status: "invalid", reason: `provenance is for another package (${statement.subject?.map((s) => s.name).join(", ") || "no subject"})` };
+  if (!expectedHash || subject.digest?.sha512 !== expectedHash) return { ...base, ...signed, status: "invalid", reason: "provenance is for another tarball: its sha512 differs from the registry's integrity" };
 
   const build = statement.predicate?.buildDefinition;
   const sourceRepository = normalizeRepositoryUrl(build?.externalParameters?.workflow?.repository);
   const sourceCommit = build?.resolvedDependencies?.find((d) => d.digest?.gitCommit)?.digest?.gitCommit;
-  const withSource = { ...base, ...(sourceRepository ? { sourceRepository } : {}), ...(sourceCommit ? { sourceCommit } : {}) };
+  const withSource = {
+    ...base,
+    ...(sourceRepository ? { sourceRepository } : {}),
+    ...(sourceCommit ? { sourceCommit } : {}),
+    ...signed,
+  };
+  // The ids come from the certificate; where both name one, the statement the signer wrote must agree
+  const github = build?.internalParameters?.github;
+  for (const [field, claimed, label] of [["repositoryId", github?.repository_id, "repository"], ["ownerId", github?.repository_owner_id, "owner"]] as const) {
+    const stated = claimed === undefined ? undefined : (numericId(claimed) ?? String(claimed));
+    const certified = signed[field];
+    if (stated !== undefined && certified !== undefined && stated !== certified) {
+      return { ...withSource, status: "invalid", reason: `the statement names ${label} id ${stated}, the signing certificate ${certified}` };
+    }
+  }
   if (!sourceRepository) return { ...withSource, status: "invalid", reason: "provenance names no source repository" };
   // The certificate was issued to a workflow of the repository the statement claims
   const san = signer.subjectAlternativeName?.toLowerCase() ?? "";
@@ -337,6 +462,8 @@ export async function checkPypiProvenance(name: string, spec: string, options: P
   if (files.length === 0) return { ...base, status: "error", reason: `${name} ${version} has no files on the index` };
 
   const repositories = new Set<string>();
+  const sans = new Set<string>();
+  const issuers = new Set<string>();
   let unsigned = 0;
   for (const file of files) {
     let provenance: { attestation_bundles?: { publisher?: PypiPublisher; attestations?: unknown[] }[] };
@@ -378,14 +505,17 @@ export async function checkPypiProvenance(name: string, spec: string, options: P
           return { ...base, status: "invalid", reason: `${file.filename}: signed by ${signer.subjectAlternativeName ?? "an unknown identity"}, not by a workflow of its publisher ${repository}` };
         }
         repositories.add(repository);
+        sans.add(signer.subjectAlternativeName);
+        if (signer.issuer) issuers.add(signer.issuer);
       }
     }
   }
   if (repositories.size > 1) return { ...base, status: "invalid", reason: `the files of ${name} ${version} were published from different repositories: ${[...repositories].join(", ")}` };
   const [sourceRepository] = repositories;
   if (!sourceRepository) return { ...base, status: "unsigned", reason: `${name} ${version} was published without PEP 740 attestations` };
-  if (unsigned > 0) return { ...base, sourceRepository, status: "unsigned", reason: `${unsigned} of ${files.length} files of ${name} ${version} have no attestation` };
-  return { ...base, sourceRepository, status: "verified", reason: `${files.length} file(s) published from ${sourceRepository} (PEP 740, Trusted Publisher)` };
+  const signed = { signer: [...sans].sort().join(" "), ...(issuers.size > 0 ? { issuer: [...issuers].sort().join(" ") } : {}) };
+  if (unsigned > 0) return { ...base, sourceRepository, ...signed, status: "unsigned", reason: `${unsigned} of ${files.length} files of ${name} ${version} have no attestation` };
+  return { ...base, sourceRepository, ...signed, status: "verified", reason: `${files.length} file(s) published from ${sourceRepository} (PEP 740, Trusted Publisher)` };
 }
 
 /** `ghcr.io/owner/repo:tag@sha256:…` → registry host, repository, tag, digest (Docker Hub names get `library/`). */
@@ -551,7 +681,7 @@ export async function checkOciProvenance(reference: string, options: OciProvenan
     signers.push(san);
     if (expected && san.toLowerCase().startsWith(expected)) {
       const sourceRepository = /^(https:\/\/[^/]+\/[^/]+\/[^/]+)\//.exec(san)?.[1]?.toLowerCase();
-      return { ...base, ...(sourceRepository ? { sourceRepository } : {}), status: "verified", reason: `cosign signature by ${san}` };
+      return { ...base, ...(sourceRepository ? { sourceRepository } : {}), ...signerFields(signer), status: "verified", reason: `cosign signature by ${san}` };
     }
   }
   if (signers.length === 0) return { ...base, status: "unsigned", reason: `${image} has no cosign signature for ${digest.slice(0, 19)}…` };
