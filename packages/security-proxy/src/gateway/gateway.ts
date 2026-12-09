@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "async_hooks";
+import { randomUUID } from "crypto";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import type {
   CallToolResult,
@@ -24,6 +26,7 @@ import { recordEvent } from "@guardbee/mcp-telemetry";
 import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { activeCallSpan, tracer, withCallSpan } from "../tracing.js";
 import type { AuditLogger } from "../audit/logger.js";
+import { groupSaltFor, hashGroups, hashTopics, PolicyFingerprint, saltId, withoutSimulationFields, writerStamp, writesSimulationFields } from "../audit/simulation.js";
 import { ToolDefinitionPin, type ToolRecord } from "../interceptors/definition-drift.js";
 import { describeChange, type PinChange, type PinStore } from "./pin-store.js";
 import type { AuditEvent } from "../types.js";
@@ -40,7 +43,7 @@ import { maskFields } from "./fields.js";
 import { labelTool, type Label } from "./labels.js";
 import { DataFingerprints } from "./fingerprints.js";
 import { evaluateTopicRules } from "./policy.js";
-import { credentialsIn, decideCall, isHidden, PERSONAL_DATA, PII_PLACEHOLDERS, topicsIn, type DecisionStep, type DriftReading, type StepAnswer } from "./decide.js";
+import { credentialsIn, decideCall, isHidden, PERSONAL_DATA, PII_PLACEHOLDERS, topicsIn, type CallTopics, type DecisionStep, type DriftReading, type StepAnswer } from "./decide.js";
 import { QuotaStore } from "./quota.js";
 import { TaintTracker } from "./taint.js";
 import { NerError, nerDetectorFor, scanNames } from "./ner.js";
@@ -153,6 +156,12 @@ export class Gateway {
   private readonly sampler?: Sampler;
   /** Shared by every session of the process over HTTP; this session's own over stdio. */
   private readonly quotas: QuotaStore;
+  private readonly fingerprint: PolicyFingerprint;
+  /** The tool call being handled: its id and the topics its arguments are about, for every event it writes. */
+  private readonly callScope = new AsyncLocalStorage<{ callId: string; topics: CallTopics; hashed?: string[] }>();
+  private groupSalt: string | undefined | null = null;
+  /** The caller's groups as hashed for the last event: the same until the identity or the salt changes. */
+  private hashedGroups: { groups: readonly string[]; salt: string; hashes: string[] } | undefined;
 
   /**
    * One Gateway per agent session: taint, PII tokens and pins are per session.
@@ -167,6 +176,7 @@ export class Gateway {
   ) {
     this.pinStore = options.pinStore;
     this.quotas = options.quotas ?? new QuotaStore(options.now);
+    this.fingerprint = new PolicyFingerprint(config);
     this.sessionId = options.sessionId;
     this.identity = options.identity;
     this.sampler = options.sampler;
@@ -244,13 +254,48 @@ export class Gateway {
       });
       if (event.type === "blocked" || event.type === "toxic_flow") span.setAttribute(`guardbee.${event.type}`, true);
     }
-    this.audit.log({
+    const { topics: own, ...rest } = event;
+    const common = {
       ts: new Date().toISOString(),
       ...(this.sessionId ? { sessionId: this.sessionId } : {}),
       ...(this.identity ? { user: this.identity.user } : {}),
-      ...event,
+    };
+    if (!writesSimulationFields(this.config.audit)) {
+      this.audit.log({ ...common, ...withoutSimulationFields(rest), taint: this.taint.snapshot() });
+      return;
+    }
+    const call = this.callScope.getStore();
+    const salt = this.salt();
+    const groups = salt ? this.groupHashes(salt) : [];
+    // An event that names its own topics, as a check on a result does, keeps them; the others carry the call's, hashed once per call
+    const topics = !salt ? [] : own ? hashTopics(own, salt) : call ? (call.hashed ??= hashTopics(call.topics.ids, salt)) : [];
+    this.audit.log({
+      ...common,
+      policyHash: this.fingerprint.current,
+      ...(this.config.policyVersion !== undefined ? { policyVersion: this.config.policyVersion } : {}),
+      ...writerStamp(this.audit),
+      ...(salt ? { saltId: saltId(salt) } : {}),
+      ...(call ? { callId: call.callId } : {}),
+      ...(groups.length > 0 ? { groups } : {}),
+      ...(topics.length > 0 ? { topics } : {}),
+      ...rest,
       taint: this.taint.snapshot(),
     });
+  }
+
+  /** The caller's groups as keyed hashes, computed again only when the identity or the salt changed. */
+  private groupHashes(salt: string): string[] {
+    const groups = this.identity?.groups ?? [];
+    const cached = this.hashedGroups;
+    if (cached?.groups === groups && cached.salt === salt) return cached.hashes;
+    this.hashedGroups = { groups, salt, hashes: hashGroups(groups, salt) };
+    return this.hashedGroups.hashes;
+  }
+
+  /** The salt groups and topics are hashed with; none without a file sink or the variable. */
+  private salt(): string | undefined {
+    if (this.groupSalt === null) this.groupSalt = groupSaltFor(this.config.audit);
+    return this.groupSalt;
   }
 
   /**
@@ -416,13 +461,13 @@ export class Gateway {
     });
     if (!decision || decision.ruleId === already) return { force: false };
     const reason = `it is about ${topics.join(", ")} (policy rule ${decision.ruleId})`;
-    const base = { tool: source, server: upstream.name, upstream: upstream.name, labels: [...labels], ruleId: decision.ruleId };
+    const base = { tool: source, server: upstream.name, upstream: upstream.name, labels: [...labels], ruleId: decision.ruleId, stage: "topic", topics };
     switch (decision.action) {
       case "deny":
-        this.log({ ...base, type: "blocked", reason: `withheld: ${reason}` });
+        this.log({ ...base, type: "blocked", action: "block", reason: `withheld: ${reason}` });
         return { withheld: reason, force: false };
       case "warn":
-        this.log({ ...base, type: "warn", reason });
+        this.log({ ...base, type: "warn", action: "warn", reason });
         return { force: false };
       case "mask":
         return { force: true, ...(decision.maskFields ? { maskFields: decision.maskFields } : {}) };
@@ -430,7 +475,7 @@ export class Gateway {
         const outcome = this.approver
           ? await this.approver({ tool: source, upstream: upstream.name, args, reason: `the answer ${reason}`, phase: "result", ...(this.sessionId ? { sessionId: this.sessionId } : {}), ...(deferred ? { deferred } : {}) })
           : "unavailable";
-        this.log({ ...base, type: "approval", reason: `${outcome}: ${reason}` });
+        this.log({ ...base, type: "approval", action: "approve", reason: `${outcome}: ${reason}` });
         return outcome === "approved" ? { force: false } : { withheld: `${reason}; not approved (${outcome})`, force: false };
       }
       default:
@@ -580,7 +625,9 @@ export class Gateway {
       },
     });
     try {
-      const result = await withCallSpan(span, () => this.handleCall(name, args, options.deferred));
+      // Detected once per call: the policy stage reuses them while the config is the same
+      const scope = { callId: randomUUID(), topics: { topics: this.config.topics, rules: this.config.rules, ids: this.topicsOf(args) } };
+      const result = await withCallSpan(span, () => this.callScope.run(scope, () => this.handleCall(name, args, options.deferred)));
       if (result.isError) span.setAttribute("error.type", "tool_error");
       return result;
     } catch (err) {
@@ -617,6 +664,8 @@ export class Gateway {
       this.log({
         ...base,
         type: locked ? "blocked" : "warn",
+        stage: "anomaly",
+        action: locked ? "block" : "warn",
         ruleId: `anomaly:${anomaly.kind}`,
         reason: locked ?? anomaly.reason,
       });
@@ -683,6 +732,7 @@ export class Gateway {
       args,
       ...(route.poisoned ? { poisoned: route.poisoned } : {}),
       ...(deferred?.retry ? { retry: true } : {}),
+      ...(this.callScope.getStore() ? { topics: this.callScope.getStore()!.topics } : {}),
       config: this.config,
     });
     let next = steps.next();
@@ -711,7 +761,7 @@ export class Gateway {
     const forwardArgs = decision.forwardArgs!;
 
     // 6. Forward
-    this.log({ ...base, type: "tool_call", ruleId: decision.policy!.ruleId, input: args });
+    this.log({ ...base, type: "tool_call", ruleId: decision.policy!.ruleId, action: "forward", input: args });
     const parent = activeCallSpan();
     const upstreamSpan = tracer().startSpan(
       `tools/call ${route.name}`,
@@ -750,11 +800,11 @@ export class Gateway {
         const second = await secondOpinion(this.config.judge!, judge, [content, result.structuredContent ?? null], "tool result", ruleReason, this.resultAction, scan.action);
         judged = second.judge;
         // A borderline finding the judge cleared (mayClear) stays on record
-        if (second.action === "allow" && scan.action === "warn") this.log({ ...base, type: "warn", output: content, reason: second.reason, judge: second.judge });
+        if (second.action === "allow" && scan.action === "warn") this.log({ ...base, type: "warn", stage: "result", action: "warn", output: content, reason: second.reason, judge: second.judge });
         scan = second.action === "allow" ? { action: "allow" } : { action: second.action, reason: second.reason };
       }
       if (scan.action === "block") {
-        this.log({ ...base, type: "blocked", output: content, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
+        this.log({ ...base, type: "blocked", stage: "result", action: "block", output: content, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
         countRefusal();
         void recordEvent({
           server: "security-proxy",
@@ -767,7 +817,7 @@ export class Gateway {
         return errorResult(`Tool result blocked: ${scan.reason}`);
       }
       if (scan.action === "warn") {
-        this.log({ ...base, type: "warn", output: content, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
+        this.log({ ...base, type: "warn", stage: "result", action: "warn", output: content, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
         content = [{ type: "text", text: `${PREFIX} Warning: ${scan.reason}` }, ...content];
       }
     }
@@ -780,12 +830,12 @@ export class Gateway {
       if (/\S/.test(text)) {
         const outcome = await checkSafety(safety, safetyJudge, text, "tool result");
         if (outcome.action === "block") {
-          this.log({ ...base, type: "blocked", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          this.log({ ...base, type: "blocked", stage: "result", action: "block", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
           countRefusal();
           return errorResult(`Tool result blocked: ${outcome.reason}`);
         }
         if (outcome.action === "warn") {
-          this.log({ ...base, type: "warn", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          this.log({ ...base, type: "warn", stage: "result", action: "warn", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
           content = [{ type: "text", text: `${PREFIX} Warning: ${outcome.reason}` }, ...content];
         }
       }

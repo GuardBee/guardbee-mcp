@@ -83,6 +83,8 @@ export class PolicySync {
     this.apply(checked.policy);
     this.etag = res.headers.get("etag");
     this.version = typeof body?.data?.version === "number" ? body.data.version : null;
+    if (this.version === null) delete this.config.policyVersion;
+    else this.config.policyVersion = this.version;
     this.log(`policy: applied v${this.version ?? "?"} from the dashboard`);
     return "updated";
   }

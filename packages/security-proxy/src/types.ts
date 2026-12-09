@@ -73,6 +73,13 @@ export type AuditConfig = {
    * legacy JSON config, false for guardbee-proxy.yaml.
    */
   includePayloads?: boolean;
+  /**
+   * Write the fields the policy simulator replays a call with: policyHash,
+   * callId, stage, groups and the others in audit/simulation.ts. Default
+   * true; false for a log that will never be simulated, which makes each
+   * event shorter and quicker to write.
+   */
+  simulationFields?: boolean;
   /** Also send every event, batched, to the GuardBee dashboard. */
   dashboard?: DashboardSinkConfig;
   /** And to SIEMs: Splunk HEC, Elasticsearch/OpenSearch, syslog (RFC 5424 / CEF). */
@@ -237,6 +244,30 @@ export type AuditEvent = {
   classifier?: { model: string; score?: number; latencyMs: number; error?: string };
   /** The safety model's verdict on an LLM gateway prompt or answer (contentSafety config): harm categories, never the text. */
   safety?: { model: string; version?: string; where: "prompt" | "answer" | "tool result"; categories: string[]; confidence?: number; latencyMs?: number; cached?: boolean; error?: string };
+  /**
+   * The next fields exist so the policy simulator can decide a logged call again.
+   * All are optional: a log written without them reads the same.
+   */
+  /** SHA-256 of the policy in force when the event was written; changes when the policy is reloaded. */
+  policyHash?: string;
+  /** The dashboard's version of that policy; absent for a local file. */
+  policyVersion?: number;
+  /** Ties the events of one tool call together. Gateway only; hooks run one process per event. */
+  callId?: string;
+  /** The check that wrote the event: exposure, poisoning, anomaly, injection, pin, drift, policy, toxic-flow, tokens, egress, quota, result, topic. */
+  stage?: string;
+  /** What that check did: allow, warn, approve, block or forward. */
+  action?: string;
+  /** The caller's groups as keyed hashes, never the names; see audit/simulation.ts. */
+  groups?: string[];
+  /** The topics found in what was checked, as keyed hashes of their ids, never the ids or the content; see audit/simulation.ts. */
+  topics?: string[];
+  /** Names the salt groups and topics were hashed with, without revealing it; absent when there was none. */
+  saltId?: string;
+  /** A random id per gateway process: tells apart processes that wrote to one log without a session id. */
+  processId?: string;
+  /** The event's number among those its process wrote, from 1. */
+  seq?: number;
   /** Hash chain: each event carries the previous event's hash. Set by AuditLogger. */
   prevHash?: string;
   hash?: string;

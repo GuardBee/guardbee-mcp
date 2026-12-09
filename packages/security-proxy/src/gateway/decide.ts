@@ -64,12 +64,21 @@ export interface CallInput {
   poisoned?: string;
   /** A later round of a 2026-07-28 approval: the anomaly checks already counted this call. */
   retry?: boolean;
+  /** The topics of the arguments, detected once for the whole call; used while the config's topics and rules are the ones they were detected under. */
+  topics?: CallTopics;
   /**
    * Read at the moment each stage runs, never copied up front: the gateway
    * passes its live config, which a dashboard policy update may change while
    * a call waits for an approval.
    */
   config: DecisionConfig;
+}
+
+/** Topic ids found in a call's arguments, with the topic list and rules they were found under. */
+export interface CallTopics {
+  topics: DecisionConfig["topics"];
+  rules: DecisionConfig["rules"];
+  ids: string[];
 }
 
 /** Who calls and what the session's earlier results brought in. */
@@ -243,16 +252,18 @@ export function credentialsIn(value: unknown): string[] {
 /** The policy rules on a call's arguments: first match wins, `defaults.action` when none does. */
 export function policyStage(
   config: Pick<DecisionConfig, "rules" | "defaults" | "topics">,
-  call: Pick<CallInput, "tool" | "upstream" | "labels" | "args">,
+  call: Pick<CallInput, "tool" | "upstream" | "labels" | "args" | "topics">,
   session: SessionState,
 ): PolicyDecision {
+  // A dashboard update may have replaced the topics or rules since they were detected
+  const known = call.topics && call.topics.topics === config.topics && call.topics.rules === config.rules ? call.topics.ids : undefined;
   return evaluatePolicy(config.rules, config.defaults.action, {
     tool: call.tool,
     upstream: call.upstream,
     labels: call.labels,
     tainted: TaintTracker.restore(session.taint).tainted,
     args: call.args,
-    topics: topicsIn(config, call.args),
+    topics: known ?? topicsIn(config, call.args),
     ...(session.identity ? { user: session.identity.user, groups: session.identity.groups } : {}),
   });
 }
@@ -306,14 +317,14 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
   const log = (event: DecisionEvent): DecisionStep => ({ kind: "log", event });
   /** Refused by the gateway: logged as blocked, reported to telemetry. */
   function* block(stage: CallStage, reason: string, extra: Partial<DecisionEvent> = {}, counts = true): Steps<CallDecision> {
-    yield log({ ...base, type: "blocked", input: args, reason, ...extra });
+    yield log({ ...base, type: "blocked", stage, action: "block", input: args, reason, ...extra });
     return decision({ action: "block", stage, ...(extra.ruleId !== undefined ? { ruleId: extra.ruleId } : {}), reason, message: `Tool call blocked: ${reason}`, countsAsRefusal: counts, reportsFailure: true });
   }
   /** null when approved; otherwise the decision that stops the call. */
   function* approval(stage: ApprovalRecord["stage"], reason: string, extra: { ruleId?: string } = {}): Steps<CallDecision | null> {
     const outcome = (yield { kind: "approval", stage, reason, ...(extra.ruleId !== undefined ? { ruleId: extra.ruleId } : {}) }) as ApprovalOutcome;
     approvals.push({ stage, reason, ...(extra.ruleId !== undefined ? { ruleId: extra.ruleId } : {}), outcome });
-    yield log({ ...base, type: "approval", input: args, reason: `${outcome}: ${reason}`, ...extra });
+    yield log({ ...base, type: "approval", stage, action: "approve", input: args, reason: `${outcome}: ${reason}`, ...extra });
     if (outcome === "approved") return null;
     const message =
       outcome === "unavailable"
@@ -335,7 +346,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
     for (const found of anomaly.found) {
       const ruleId = `anomaly:${found.kind}`;
       if (anomaly.blocking) return yield* block("anomaly", found.reason, { ruleId }, false);
-      if (found.fresh) yield log({ ...base, type: "warn", ruleId, input: args, reason: found.reason });
+      if (found.fresh) yield log({ ...base, type: "warn", stage: "anomaly", action: "warn", ruleId, input: args, reason: found.reason });
     }
   }
 
@@ -361,7 +372,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
       const judgeConfig = input.config.judge;
       const second = judgeConfig ? applyJudgeReading(judgeConfig, (yield { kind: "judge", text: stringsIn(args).join("\n") }) as JudgeReading, scan.reason, mode) : undefined;
       if (second?.action === "block") return yield* block("injection", second.reason, { ruleId: "judge:injection", judge: second.judge, ...(classified ? { classifier: classified } : {}) });
-      yield log({ ...base, type: "warn", input: args, reason: second?.reason ?? scan.reason, ...(second ? { judge: second.judge } : {}), ...(classified ? { classifier: classified } : {}) });
+      yield log({ ...base, type: "warn", stage: "injection", action: "warn", input: args, reason: second?.reason ?? scan.reason, ...(second ? { judge: second.judge } : {}), ...(classified ? { classifier: classified } : {}) });
     }
   }
 
@@ -385,9 +396,9 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
     if (drift.status === "drifted") {
       const action = input.config.interceptors.definitionDrift?.action ?? input.config.interceptors.promptInjection?.action ?? "block";
       if (action === "block") return yield* block("drift", drift.reason);
-      yield log({ ...base, type: "warn", input: args, reason: drift.reason });
+      yield log({ ...base, type: "warn", stage: "drift", action: "warn", input: args, reason: drift.reason });
     } else if (drift.status === "failed") {
-      yield log({ ...base, type: "warn", reason: `definition re-check failed: ${drift.error}` });
+      yield log({ ...base, type: "warn", stage: "drift", action: "warn", reason: `definition re-check failed: ${drift.error}` });
     }
   }
 
@@ -396,7 +407,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
   policy = policyStage(input.config, input, session);
   const rule = policy.ruleId ?? "defaults.action";
   if (policy.action === "deny") return yield* block("policy", `denied by policy rule ${rule}`, { ruleId: policy.ruleId });
-  if (policy.action === "warn") yield log({ ...base, type: "warn", ruleId: policy.ruleId, input: args, reason: `policy rule ${rule}` });
+  if (policy.action === "warn") yield log({ ...base, type: "warn", stage: "policy", action: "warn", ruleId: policy.ruleId, input: args, reason: `policy rule ${rule}` });
   if (policy.action === "approve") {
     const refused = yield* approval("policy", `policy rule ${rule} requires approval`, { ruleId: policy.ruleId });
     if (refused) return refused;
@@ -409,15 +420,15 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
     toxicFlow = toxicFlowStage(input.config, tool, labels, now.taint, now.carried ?? null);
     const reason = toxicFlow.reason ?? "";
     if (toxicFlow.action === "block") {
-      yield log({ ...base, type: "toxic_flow", input: args, reason: `${reason} — blocked (taint.mode=strict)` });
+      yield log({ ...base, type: "toxic_flow", stage: "toxic-flow", action: "block", input: args, reason: `${reason} — blocked (taint.mode=strict)` });
       return decision({ action: "block", stage: "toxic-flow", reason, message: `Tool call blocked: ${reason}. Start a new session to use this tool, or relabel it in the proxy config.`, countsAsRefusal: true });
     }
     if (toxicFlow.action === "approve") {
-      yield log({ ...base, type: "toxic_flow", input: args, reason: `${reason} — asking for approval (taint.mode=approve)` });
+      yield log({ ...base, type: "toxic_flow", stage: "toxic-flow", action: "approve", input: args, reason: `${reason} — asking for approval (taint.mode=approve)` });
       const refused = yield* approval("toxic-flow", reason);
       if (refused) return refused;
     } else if (toxicFlow.action === "warn") {
-      yield log({ ...base, type: "toxic_flow", input: args, reason: `${reason} — allowed (taint.mode=warn)` });
+      yield log({ ...base, type: "toxic_flow", stage: "toxic-flow", action: "warn", input: args, reason: `${reason} — allowed (taint.mode=warn)` });
     }
   }
 
@@ -426,7 +437,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
   const tokens = (yield { kind: "tokens" }) as TokenReading;
   if (tokens.detokenized) {
     if (labels.includes("egress") && !input.config.interceptors.piiMasking?.detokenizeForEgress) {
-      yield log({ ...base, type: "warn", reason: "PII tokens passed on as-is: the tool can send data out (piiMasking.detokenizeForEgress is off)" });
+      yield log({ ...base, type: "warn", stage: "tokens", action: "warn", reason: "PII tokens passed on as-is: the tool can send data out (piiMasking.detokenizeForEgress is off)" });
     } else {
       forwardArgs = tokens.detokenized;
     }
@@ -444,7 +455,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
       if ((egressSecrets?.action ?? input.config.interceptors.promptInjection?.action ?? "block") === "block") {
         return yield* block("egress", reason, { ruleId: "egress:credential", input: masked });
       }
-      yield log({ ...base, type: "warn", ruleId: "egress:credential", input: masked, reason });
+      yield log({ ...base, type: "warn", stage: "egress", action: "warn", ruleId: "egress:credential", input: masked, reason });
     }
   }
 

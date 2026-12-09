@@ -120,7 +120,7 @@ describe("decide: decideCallWith", () => {
   it("denies by rule and by default, naming the stage, rule and message", () => {
     const denied = decideCallWith(call({}, { rules: [{ id: "no-mail", match: { upstream: "mail" }, action: "deny" }] }), { session: CLEAN });
     expect(denied.decision).toMatchObject({ action: "block", stage: "policy", ruleId: "no-mail", reason: "denied by policy rule no-mail", message: "Tool call blocked: denied by policy rule no-mail", countsAsRefusal: true, reportsFailure: true });
-    expect(denied.events).toEqual([{ tool: "mail__send", server: "mail", upstream: "mail", labels: [], type: "blocked", input: { to: "a@example.org" }, reason: "denied by policy rule no-mail", ruleId: "no-mail" }]);
+    expect(denied.events).toEqual([{ tool: "mail__send", server: "mail", upstream: "mail", labels: [], type: "blocked", stage: "policy", action: "block", input: { to: "a@example.org" }, reason: "denied by policy rule no-mail", ruleId: "no-mail" }]);
     const byDefault = decideCallWith(call({}, { defaults: { action: "deny" } }), { session: CLEAN }).decision;
     expect(byDefault).toMatchObject({ stage: "policy", reason: "denied by policy rule defaults.action" });
     expect(byDefault.ruleId).toBeUndefined();
