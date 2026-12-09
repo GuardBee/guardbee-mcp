@@ -96,7 +96,7 @@ Kopyalanmaya hazır proxy politikaları (minimal, KVKK, kodlama ajanı, LLM geç
 | [`packages/ner`](packages/ner) | `@guardbee/ner` | (isteğe bağlı) Maskeleme için Türkçe kişi adlarını bulan yerel BERTurk NER — CPU'da ONNX Runtime, çevrimdışı, süreç içinde veya sidecar olarak |
 | [`packages/security-engineer`](packages/security-engineer) | `@guardbee/mcp-security-engineer` | GuardBee AI Security Engineer bulgularını kodlama ajanınızla kendi reponuzda düzeltin, ardından düzeltmeyi canlı sitede doğrulayın |
 | [`packages/secret-scanner`](packages/secret-scanner) | `@guardbee/mcp-secret-scanner` | Dosyalarda sızmış secret/API key taraması |
-| [`packages/security-proxy`](packages/security-proxy) | `@guardbee/mcp-security-proxy` | MCP güvenlik gateway'i: birden fazla MCP server'ı tek politikanın arkasına koyar; toxic-flow (lethal trifecta) engelleme, onay, PII maskeleme ve hash zincirli audit log |
+| [`packages/security-proxy`](packages/security-proxy) | `@guardbee/mcp-security-proxy` | MCP güvenlik gateway'i: birden fazla MCP server'ı tek politikanın arkasına koyar; toxic-flow (lethal trifecta) engelleme, onay, PII maskeleme, hash zincirli audit log ve bu log üzerinde politika simülasyonu |
 | [`packages/security-suite`](packages/security-suite) | `@guardbee/security-suite` | Aşağıdaki tüm tarayıcı ve denetçiler tek kurulumla: seçtiğiniz grupları sunan tek MCP sunucusu ve herhangi bir paketi çalıştıran CLI |
 | [`packages/ssl-inspector`](packages/ssl-inspector) | `@guardbee/mcp-ssl-inspector` | TLS sertifika/cipher/protokol denetimi |
 | [`packages/vulnerability-scanner`](packages/vulnerability-scanner) | `@guardbee/mcp-vulnerability-scanner` | GuardBee tarama tetikleme, bulgu sorgulama, AI destekli düzeltme önerisi |

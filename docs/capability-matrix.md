@@ -27,6 +27,8 @@ The proxy is the runtime control point. A server it does not sit in front of is 
 | Shared quotas and budgets across replicas (Redis) | n/a | Yes |
 | LLM API gateway (OpenAI, Anthropic) and A2A gateway | No | Yes |
 
+**Testing a policy change.** `guardbee-proxy simulate` replays the audit log under a candidate policy and reports what it would change, marking each change exact or possible by what the log holds; see [policy-simulation.md](policy-simulation.md). It replays gateway and `guardbee-hook` logs, both transports. Checks on tool results, masked data and model calls are not replayed.
+
 **Outside the proxy.** A coding agent's own tools (shell, file reads and writes, web fetch) are not MCP calls: `guardbee-hook` covers them for Claude Code, Cursor, Codex, Gemini CLI and Windsurf. An agent or user that connects to an upstream directly, without the proxy, is not seen by it: `@guardbee/mcp-config-auditor discover` finds MCP servers configured on a machine and compares them with an allowlist (OWASP MCP09, Shadow MCP), one machine at a time.
 
 ## Detection by mode
@@ -51,12 +53,14 @@ Tool poisoning, PII and secrets are rule- and checksum-based in every mode; thei
 | Person names (NER) | Yes (`@guardbee/ner`, BERTurk) | No | No |
 | OCR for images and scanned PDFs | Yes | Yes | Tesseract languages you install |
 | Reports (`guardbee-proxy report`) | Yes | Yes | No |
+| Policy simulation reports (`guardbee-proxy simulate`) | No | Yes | No |
 
 ## Operating systems
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
 | Proxy, scanners, `guardbee-hook` | Yes | Yes | Yes |
+| Policy simulation (`guardbee-proxy simulate`) | Yes | Yes | Yes |
 | `init` client paths (Claude Desktop, Cursor, Claude Code) | Yes | Yes | Yes |
 | Sandbox | `sandbox-exec`, `docker`, `podman` | `bwrap`, `docker`, `podman` | `docker`, `podman` only |
 | Shadow MCP discovery (`mcp-config-auditor discover`) | Yes | Yes | Yes |
