@@ -8,11 +8,14 @@ guardbee:
     - npx -y @guardbee/mcp-owasp-scan@0 scan . --fail-on=high
     - npx -y @guardbee/mcp-secret-scanner@1 scan . --history --fail-on=high
     - npx -y @guardbee/mcp-dependency-auditor@0 audit . --fail-on=critical
-    # MCP servers frozen in guardbee-lock.json. Starts a server at its locked version to
-    # compare its tools, only when its configuration and artifact match the lock. A local
-    # script is not part of that match, so use --live=off on merge requests from forks.
-    # Set only the variables a server needs. Delete the line if the repo has no lock.
-    - npx -y @guardbee/security-suite@0 lock verify --live=auto
+    # MCP servers frozen in guardbee-lock.json. A merge request writes the configuration
+    # and the lock, so on merge requests no server is started: --live=off. On the default
+    # branch and on a schedule --live=auto starts each locked server at its locked version
+    # to compare its tools. Set only the variables a server needs, and protect them so
+    # merge request pipelines do not get them. Delete these lines if the repo has no lock.
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then LIVE=off; else LIVE=auto; fi
+      npx -y @guardbee/security-suite@0 lock verify "--live=$LIVE"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

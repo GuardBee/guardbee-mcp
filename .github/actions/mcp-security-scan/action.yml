@@ -22,7 +22,7 @@ inputs:
     required: false
     default: "true"
   lock-verify:
-    description: Also run `guardbee lock verify` against the MCP lockfile in the workspace root. It starts a locked server to compare its tools only when its configuration and artifact still match the lock, but a local script that changed is not part of that match. Leave it off for pull requests from forks.
+    description: Also run `guardbee lock verify` against the MCP lockfile in the workspace root. It starts a locked server to compare its tools only when its configuration and artifact still match the lock. On a pull request the entry must also be the same in the lock of the base branch and a local command is not started. When the base branch was not fetched, nothing is started on a pull request.
     required: false
     default: "false"
   lock-file:
