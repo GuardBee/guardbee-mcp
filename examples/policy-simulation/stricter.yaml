@@ -1,0 +1,20 @@
+# A tightening of guardbee-proxy.yaml: a lethal trifecta is blocked instead of
+# logged, and exporting every contact needs a person's approval.
+labels:
+  crm__read_ticket: [untrusted]
+  crm__get_customer: [sensitive]
+  crm__search_customers: [sensitive]
+  crm__export_contacts: [sensitive]
+  crm__send_email: [egress]
+  crm__delete_customer: [destructive]
+rules:
+  - id: no-deletes
+    match: { tool: crm__delete_customer }
+    action: deny
+  - id: no-personal-mail
+    match: { tool: crm__send_email, args: { to: "*@gmail.com" } }
+    action: deny
+  - id: approve-exports
+    match: { tool: crm__export_contacts }
+    action: approve
+taint: { mode: strict }

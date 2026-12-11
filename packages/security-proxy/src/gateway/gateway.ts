@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "async_hooks";
+import { randomUUID } from "crypto";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import type {
   CallToolResult,
@@ -10,19 +12,11 @@ import type {
   Tool,
 } from "@modelcontextprotocol/server";
 import {
-  detectTopics,
   stringsIn,
   maskPiiInValue,
-  MODEL_PII,
-  MODEL_PII_REPLACEMENT,
-  SPECIAL_CATEGORIES,
-  SPECIAL_CATEGORY_REPLACEMENT,
   OPT_IN_PII,
   PiiPatternTimeoutError,
   type OrgPatternEvent,
-  PERSONAL_DATA_CATEGORIES,
-  PII_PATTERNS,
-  scanForPromptInjection,
   scanToolCatalog,
   scanToolResult,
   type CatalogFinding,
@@ -32,6 +26,7 @@ import { recordEvent } from "@guardbee/mcp-telemetry";
 import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { activeCallSpan, tracer, withCallSpan } from "../tracing.js";
 import type { AuditLogger } from "../audit/logger.js";
+import { groupSaltFor, hashGroups, hashTopics, PolicyFingerprint, saltId, withoutSimulationFields, writerStamp, writesSimulationFields } from "../audit/simulation.js";
 import { ToolDefinitionPin, type ToolRecord } from "../interceptors/definition-drift.js";
 import { describeChange, type PinChange, type PinStore } from "./pin-store.js";
 import type { AuditEvent } from "../types.js";
@@ -39,15 +34,16 @@ import { orgPatternsFor, piiScopesFor, type PiiScopes } from "./pii-scope.js";
 import { AnomalyDetector, type AnomalyConfig } from "./anomaly.js";
 import { ApprovalRequired, approvalKey, type ApprovalRequest, type Approver, type DeferredApprovals } from "./approval.js";
 import type { GatewayConfig } from "./config.js";
-import { judgeFor, secondOpinion } from "./judge.js";
-import { classifierFor, classifyInjection } from "./classifier.js";
+import { judgeFor, readJudge, secondOpinion } from "./judge.js";
+import { classifierFor, classifyInjection, readClassifier } from "./classifier.js";
 import { checkSafety, safetyJudgeFor } from "../llm/safety.js";
 import { callerStorage, currentCaller, type CallerScope } from "./caller-context.js";
 import { CONNECT_TOOL } from "./authenticated-upstream.js";
 import { maskFields } from "./fields.js";
 import { labelTool, type Label } from "./labels.js";
 import { DataFingerprints } from "./fingerprints.js";
-import { evaluatePolicy, evaluateTopicRules, globToRegExp } from "./policy.js";
+import { evaluateTopicRules } from "./policy.js";
+import { credentialsIn, decideCall, isHidden, PERSONAL_DATA, PII_PLACEHOLDERS, topicsIn, type CallTopics, type DecisionStep, type DriftReading, type StepAnswer } from "./decide.js";
 import { QuotaStore } from "./quota.js";
 import { TaintTracker } from "./taint.js";
 import { NerError, nerDetectorFor, scanNames } from "./ner.js";
@@ -70,9 +66,6 @@ export interface CallerIdentity {
   /** The caller's inbound access token, for upstreams with auth.mode token-exchange. Never logged or forwarded. */
   token?: string;
 }
-
-/** Pattern names that are personal data; every other PII pattern is a credential and counts as "secret". */
-const PERSONAL_DATA = new Set<string>([...PERSONAL_DATA_CATEGORIES, ...MODEL_PII, ...SPECIAL_CATEGORIES]);
 
 /** The error with personal data and credentials masked in its message (and stack); same object and class, so codes survive. */
 function maskErrorMessage(err: unknown): unknown {
@@ -99,7 +92,6 @@ function blobOf(item: { type?: string }): { data: string; label: string } | null
   }
   return null;
 }
-const PLACEHOLDER = new Map<string, string>([...PII_PATTERNS.map((p) => [p.name, p.replacement] as const), ...Object.entries(MODEL_PII_REPLACEMENT), ...Object.entries(SPECIAL_CATEGORY_REPLACEMENT)]);
 
 type PiiHits = Record<string, number>;
 
@@ -133,7 +125,8 @@ function errorResult(text: string): CallToolResult {
  * definition drift → policy rules (incl. approval) → toxic-flow check →
  * detokenize → credentials leaving → quotas → upstream → result injection scan → PII masking / tokenizing →
  * field masking → taint update. Sampling requests the server sends during the
- * call are answered through sample().
+ * call are answered through sample(). The checks up to the quotas are decided
+ * by the side-effect-free core in decide.ts; the gateway answers its steps.
  */
 export class Gateway {
   readonly taint = new TaintTracker();
@@ -163,6 +156,12 @@ export class Gateway {
   private readonly sampler?: Sampler;
   /** Shared by every session of the process over HTTP; this session's own over stdio. */
   private readonly quotas: QuotaStore;
+  private readonly fingerprint: PolicyFingerprint;
+  /** The tool call being handled: its id and the topics its arguments are about, for every event it writes. */
+  private readonly callScope = new AsyncLocalStorage<{ callId: string; topics: CallTopics; hashed?: string[] }>();
+  private groupSalt: string | undefined | null = null;
+  /** The caller's groups as hashed for the last event: the same until the identity or the salt changes. */
+  private hashedGroups: { groups: readonly string[]; salt: string; hashes: string[] } | undefined;
 
   /**
    * One Gateway per agent session: taint, PII tokens and pins are per session.
@@ -177,6 +176,7 @@ export class Gateway {
   ) {
     this.pinStore = options.pinStore;
     this.quotas = options.quotas ?? new QuotaStore(options.now);
+    this.fingerprint = new PolicyFingerprint(config);
     this.sessionId = options.sessionId;
     this.identity = options.identity;
     this.sampler = options.sampler;
@@ -230,9 +230,7 @@ export class Gateway {
 
   /** Left out of tools/list and refused: not in `tools.expose` (when set), or in `tools.hide`. */
   private hidden(name: string): boolean {
-    const { expose, hide } = this.config.tools;
-    const matches = (glob: string) => globToRegExp(glob).test(name);
-    return (expose !== undefined && !expose.some(matches)) || hide.some(matches);
+    return isHidden(this.config.tools, name);
   }
 
   private exposed(upstream: Upstream, name: string): string {
@@ -256,13 +254,48 @@ export class Gateway {
       });
       if (event.type === "blocked" || event.type === "toxic_flow") span.setAttribute(`guardbee.${event.type}`, true);
     }
-    this.audit.log({
+    const { topics: own, ...rest } = event;
+    const common = {
       ts: new Date().toISOString(),
       ...(this.sessionId ? { sessionId: this.sessionId } : {}),
       ...(this.identity ? { user: this.identity.user } : {}),
-      ...event,
+    };
+    if (!writesSimulationFields(this.config.audit)) {
+      this.audit.log({ ...common, ...withoutSimulationFields(rest), taint: this.taint.snapshot() });
+      return;
+    }
+    const call = this.callScope.getStore();
+    const salt = this.salt();
+    const groups = salt ? this.groupHashes(salt) : [];
+    // An event that names its own topics, as a check on a result does, keeps them; the others carry the call's, hashed once per call
+    const topics = !salt ? [] : own ? hashTopics(own, salt) : call ? (call.hashed ??= hashTopics(call.topics.ids, salt)) : [];
+    this.audit.log({
+      ...common,
+      policyHash: this.fingerprint.current,
+      ...(this.config.policyVersion !== undefined ? { policyVersion: this.config.policyVersion } : {}),
+      ...writerStamp(this.audit),
+      ...(salt ? { saltId: saltId(salt) } : {}),
+      ...(call ? { callId: call.callId } : {}),
+      ...(groups.length > 0 ? { groups } : {}),
+      ...(topics.length > 0 ? { topics } : {}),
+      ...rest,
       taint: this.taint.snapshot(),
     });
+  }
+
+  /** The caller's groups as keyed hashes, computed again only when the identity or the salt changed. */
+  private groupHashes(salt: string): string[] {
+    const groups = this.identity?.groups ?? [];
+    const cached = this.hashedGroups;
+    if (cached?.groups === groups && cached.salt === salt) return cached.hashes;
+    this.hashedGroups = { groups, salt, hashes: hashGroups(groups, salt) };
+    return this.hashedGroups.hashes;
+  }
+
+  /** The salt groups and topics are hashed with; none without a file sink or the variable. */
+  private salt(): string | undefined {
+    if (this.groupSalt === null) this.groupSalt = groupSaltFor(this.config.audit);
+    return this.groupSalt;
   }
 
   /**
@@ -288,16 +321,6 @@ export class Gateway {
 
   private get poisoningAction(): "block" | "warn" {
     return this.interceptors.toolPoisoning?.action ?? this.interceptors.promptInjection?.action ?? "block";
-  }
-
-  /** Credential pattern names in a value (personal data is left to PII masking). */
-  private credentialsIn(value: unknown): string[] {
-    const names = new Set<string>();
-    maskPiiInValue(value, (name) => {
-      if (!PERSONAL_DATA.has(name)) names.add(name);
-      return "";
-    });
-    return [...names];
   }
 
   private get driftEnabled(): boolean {
@@ -409,9 +432,7 @@ export class Gateway {
 
   /** Ids of the topics a value is about; skipped while no rule names a topic. */
   private topicsOf(value: unknown): string[] {
-    const topics = this.config.topics ?? [];
-    if (topics.length === 0 || !this.config.rules.some((rule) => rule.match.topic !== undefined)) return [];
-    return detectTopics(value, topics).map((hit) => hit.id);
+    return topicsIn(this.config, value);
   }
 
   /**
@@ -440,13 +461,13 @@ export class Gateway {
     });
     if (!decision || decision.ruleId === already) return { force: false };
     const reason = `it is about ${topics.join(", ")} (policy rule ${decision.ruleId})`;
-    const base = { tool: source, server: upstream.name, upstream: upstream.name, labels: [...labels], ruleId: decision.ruleId };
+    const base = { tool: source, server: upstream.name, upstream: upstream.name, labels: [...labels], ruleId: decision.ruleId, stage: "topic", topics };
     switch (decision.action) {
       case "deny":
-        this.log({ ...base, type: "blocked", reason: `withheld: ${reason}` });
+        this.log({ ...base, type: "blocked", action: "block", reason: `withheld: ${reason}` });
         return { withheld: reason, force: false };
       case "warn":
-        this.log({ ...base, type: "warn", reason });
+        this.log({ ...base, type: "warn", action: "warn", reason });
         return { force: false };
       case "mask":
         return { force: true, ...(decision.maskFields ? { maskFields: decision.maskFields } : {}) };
@@ -454,7 +475,7 @@ export class Gateway {
         const outcome = this.approver
           ? await this.approver({ tool: source, upstream: upstream.name, args, reason: `the answer ${reason}`, phase: "result", ...(this.sessionId ? { sessionId: this.sessionId } : {}), ...(deferred ? { deferred } : {}) })
           : "unavailable";
-        this.log({ ...base, type: "approval", reason: `${outcome}: ${reason}` });
+        this.log({ ...base, type: "approval", action: "approve", reason: `${outcome}: ${reason}` });
         return outcome === "approved" ? { force: false } : { withheld: `${reason}; not approved (${outcome})`, force: false };
       }
       default:
@@ -497,7 +518,7 @@ export class Gateway {
           const category = custom ? name : PERSONAL_DATA.has(name) ? name : "secret";
           hits[category] = (hits[category] ?? 0) + 1;
           if (custom) return undefined;
-          return scopes.mask.has(name) ? (PLACEHOLDER.get(name) ?? "[REDACTED]") : match;
+          return scopes.mask.has(name) ? (PII_PLACEHOLDERS.get(name) ?? "[REDACTED]") : match;
         }, scopes.detect, org, names),
       ) as T;
       const piiFound = Object.keys(hits).length > 0;
@@ -604,7 +625,9 @@ export class Gateway {
       },
     });
     try {
-      const result = await withCallSpan(span, () => this.handleCall(name, args, options.deferred));
+      // Detected once per call: the policy stage reuses them while the config is the same
+      const scope = { callId: randomUUID(), topics: { topics: this.config.topics, rules: this.config.rules, ids: this.topicsOf(args) } };
+      const result = await withCallSpan(span, () => this.callScope.run(scope, () => this.handleCall(name, args, options.deferred)));
       if (result.isError) span.setAttribute("error.type", "tool_error");
       return result;
     } catch (err) {
@@ -641,196 +664,104 @@ export class Gateway {
       this.log({
         ...base,
         type: locked ? "blocked" : "warn",
+        stage: "anomaly",
+        action: locked ? "block" : "warn",
         ruleId: `anomaly:${anomaly.kind}`,
         reason: locked ?? anomaly.reason,
       });
     };
-    const block = (reason: string, extra: Partial<AuditEvent> = {}, counts = true): CallToolResult => {
-      this.log({ ...base, type: "blocked", input: args, reason, ...extra });
-      if (counts) countRefusal();
-      void recordEvent({
-        server: "security-proxy",
-        tool: name,
-        params: args,
-        success: false,
-        durationMs: Date.now() - started,
-        error: `blocked: ${reason}`,
-      });
-      return errorResult(`Tool call blocked: ${reason}`);
+    // 0–5c. The decision core runs every check before the call goes out; the gateway answers its steps live
+    let request: ApprovalRequest | undefined;
+    let unpinned: PinChange | undefined;
+    const answer = (step: DecisionStep): StepAnswer | Promise<StepAnswer> => {
+      switch (step.kind) {
+        case "log":
+          this.log(step.event);
+          return undefined;
+        case "anomaly": {
+          const detector = this.anomaly!;
+          if (detector.locked) return { locked: detector.locked, found: [], blocking: detector.blocking };
+          return { locked: null, found: step.count ? detector.observeCall(name, labels, args) : [], blocking: detector.blocking };
+        }
+        case "classifier":
+          return readClassifier(this.config.classifier!, classifierFor(this.config.classifier, "arguments")!, step.text);
+        case "judge":
+          return readJudge(this.config.judge!, judgeFor(this.config.judge)!, step.text, "tool argument");
+        case "pin": {
+          const change = this.unpinned.get(upstream.name)?.get(route.name);
+          if (!change || change.kind === "removed" || !this.pinStore) return null;
+          unpinned = change;
+          return { kind: change.kind, summary: describeChange(change) };
+        }
+        case "approval":
+          request = { tool: name, upstream: upstream.name, args, reason: step.reason, phase: "call", ...(this.sessionId ? { sessionId: this.sessionId } : {}), ...(deferred ? { deferred } : {}) };
+          return this.approver ? this.approver(request) : "unavailable";
+        case "pin-approved": {
+          const change = unpinned as Exclude<PinChange, { kind: "removed" }>;
+          this.pinStore!.approve(upstream.name, [change.current]);
+          this.unpinned.get(upstream.name)?.delete(route.name);
+          // The session pinned the approved definition the agent was shown; it now holds the new one
+          this.pinFor(upstream).repin(change.current as ToolRecord & { name: string });
+          return undefined;
+        }
+        case "drift":
+          if (step.onlyIfChanged && !this.stale.has(upstream.name)) return { status: "skipped" };
+          return this.recheckDefinition(upstream, route.name);
+        case "session": {
+          // The evidence: sensitive data this session saw, now in the arguments (tokens count as their values)
+          const carried = step.carried ? { carried: this.fingerprints.find(this.vault.detokenize(args)) } : {};
+          return { taint: this.taint.toJSON(), ...(this.identity ? { identity: { user: this.identity.user, groups: this.identity.groups } } : {}), ...carried };
+        }
+        case "tokens":
+          return { detokenized: this.vault.holdsTokens(args) ? this.vault.detokenize(args) : null };
+        case "quota":
+          return this.quotas.take(this.config.quotas, {
+            tool: name,
+            upstream: upstream.name,
+            labels,
+            ...(this.sessionId ? { sessionId: this.sessionId } : {}),
+            ...(this.identity ? { user: this.identity.user, groups: this.identity.groups } : {}),
+          });
+      }
     };
-    /** null = approved, go on; otherwise the result to return. */
-    const askApproval = async (reason: string, extra: Partial<AuditEvent> = {}): Promise<CallToolResult | null> => {
-      const request: ApprovalRequest = { tool: name, upstream: upstream.name, args, reason, phase: "call", ...(this.sessionId ? { sessionId: this.sessionId } : {}), ...(deferred ? { deferred } : {}) };
-      const outcome = this.approver ? await this.approver(request) : "unavailable";
-      this.log({ ...base, type: "approval", input: args, reason: `${outcome}: ${reason}`, ...extra });
-      // Asked in the call's answer; the client sends the call again with it
-      if (outcome === "input-required") throw new ApprovalRequired(request, approvalKey(request));
-      if (outcome === "approved") return null;
-      // A client that cannot show the prompt is not probing the policy.
-      if (outcome !== "unavailable") countRefusal();
-      if (outcome === "unavailable") {
-        return errorResult(
-          `Tool call blocked: it needs a person's approval, but this client cannot show an approval prompt (MCP elicitation). ${reason}`,
-        );
-      }
-      return errorResult(`Tool call not approved (${outcome}): ${reason}`);
-    };
-
-    // 0. A hidden tool is not there for the agent; asking for it anyway counts as probing
-    if (this.hidden(name)) return block(`"${name}" is not exposed by this gateway (tools.expose / tools.hide)`);
-    if (route.poisoned) return block(`${route.poisoned} — the tool is held back`);
-
-    // Session behaviour: a locked session, a burst, a sweep of sensitive reads
-    if (this.anomaly) {
-      if (this.anomaly.locked) return block(this.anomaly.locked, { ruleId: "anomaly:repeated_blocks" }, false);
-      // A 2026-07-28 approval round sends the same call again: count it once
-      for (const anomaly of deferred?.retry ? [] : this.anomaly.observeCall(name, labels, args)) {
-        const ruleId = `anomaly:${anomaly.kind}`;
-        if (this.anomaly.blocking) return block(anomaly.reason, { ruleId }, false);
-        if (anomaly.fresh) this.log({ ...base, type: "warn", ruleId, input: args, reason: anomaly.reason });
-      }
-    }
-
-    // 1. Prompt injection in the arguments
-    if (this.interceptors.promptInjection?.enabled !== false) {
-      const mode = this.interceptors.promptInjection?.action ?? "block";
-      let scan = scanForPromptInjection(args, mode);
-      if (scan.action === "block") return block(scan.reason);
-      // The classifier (when configured): a fast first pass over what the rules let through
-      const classifier = classifierFor(this.config.classifier, "arguments");
-      let classified: AuditEvent["classifier"];
-      if (classifier) {
-        const result = await classifyInjection(this.config.classifier!, classifier, args, scan, mode);
-        if (result.audit) classified = result.audit;
-        scan = result.scan;
-        if (scan.action === "block") return block(scan.reason, { ruleId: "classifier:injection", ...(classified ? { classifier: classified } : {}) });
-      }
-      if (scan.action === "warn") {
-        // Borderline: the judge (when configured) gives a second opinion
-        const judge = judgeFor(this.config.judge);
-        const second = judge ? await secondOpinion(this.config.judge!, judge, args, "tool argument", scan.reason, mode) : undefined;
-        if (second?.action === "block") return block(second.reason, { ruleId: "judge:injection", judge: second.judge, ...(classified ? { classifier: classified } : {}) });
-        this.log({ ...base, type: "warn", input: args, reason: second?.reason ?? scan.reason, ...(second ? { judge: second.judge } : {}), ...(classified ? { classifier: classified } : {}) });
-      }
-    }
-
-    // 1b. A definition that changed since it was approved (persistent pins)
-    const unpinned = this.unpinned.get(upstream.name)?.get(route.name);
-    if (unpinned && unpinned.kind !== "removed" && this.pinStore) {
-      const reason = `${describeChange(unpinned)}\n(MCP03:2025; or run: guardbee-proxy pins approve ${upstream.name} ${route.name})`;
-      if (this.pinAction === "block") return block(reason.replace(/\n/g, " "), { ruleId: `pin:${unpinned.kind}` });
-      const refused = await askApproval(reason, { ruleId: `pin:${unpinned.kind}` });
-      if (refused) return refused;
-      // The approval event above is the record; from now on this definition is the pinned one
-      this.pinStore.approve(upstream.name, [unpinned.current]);
-      this.unpinned.get(upstream.name)?.delete(route.name);
-      // The session pinned the approved definition the agent was shown; it now holds the new one
-      this.pinFor(upstream).repin(unpinned.current as ToolRecord & { name: string });
-    }
-
-    // 2. The live definition must still match the session pin
-    const recheck = this.interceptors.definitionDrift?.recheck ?? "every-call";
-    // The connect placeholder of a per-user upstream is not a pinned definition
-    if (this.driftEnabled && route.name !== CONNECT_TOOL && (recheck === "every-call" || this.stale.has(upstream.name))) {
-      try {
-        const live = (await upstream.listTools()) as ToolRecord[];
-        const pin = this.pinFor(upstream);
-        pin.ensurePinned(live);
-        const drift = pin.drifted(route.name, live);
-        if (drift && this.driftAction === "block") return block(drift.reason);
-        if (drift) this.log({ ...base, type: "warn", input: args, reason: drift.reason });
-      } catch (err) {
-        this.log({ ...base, type: "warn", reason: `definition re-check failed: ${err instanceof Error ? err.message : String(err)}` });
-      }
-    }
-
-    // 3. Policy rules
-    const decision = evaluatePolicy(this.config.rules, this.config.defaults.action, {
+    const steps = decideCall({
       tool: name,
+      upstreamTool: route.name,
       upstream: upstream.name,
       labels,
-      tainted: this.taint.tainted,
       args,
-      topics: this.topicsOf(args),
-      ...(this.identity ? { user: this.identity.user, groups: this.identity.groups } : {}),
+      ...(route.poisoned ? { poisoned: route.poisoned } : {}),
+      ...(deferred?.retry ? { retry: true } : {}),
+      ...(this.callScope.getStore() ? { topics: this.callScope.getStore()!.topics } : {}),
+      config: this.config,
     });
-    const rule = decision.ruleId ?? "defaults.action";
-    if (decision.action === "deny") return block(`denied by policy rule ${rule}`, { ruleId: decision.ruleId });
-    if (decision.action === "warn") {
-      this.log({ ...base, type: "warn", ruleId: decision.ruleId, input: args, reason: `policy rule ${rule}` });
+    let next = steps.next();
+    while (!next.done) {
+      // Only the steps that wait for a model, a person, the network or the counters let other calls run in between
+      const reply = answer(next.value);
+      next = steps.next(reply instanceof Promise ? await reply : reply);
     }
-    if (decision.action === "approve") {
-      const refused = await askApproval(`policy rule ${rule} requires approval`, { ruleId: decision.ruleId });
-      if (refused) return refused;
-    }
-
-    // 4. Toxic flow: untrusted + sensitive already in context, and this call can send data out
-    const taintMode = this.config.taint.mode;
-    // The evidence: sensitive data this session saw, now in the arguments (tokens count as their values)
-    const carried = taintMode !== "off" && labels.includes("egress") ? this.fingerprints.find(this.vault.detokenize(args)) : null;
-    const toxic =
-      this.config.taint.basis === "data"
-        ? labels.includes("egress") && this.taint.sawUntrusted && carried !== null
-        : this.taint.completesTrifecta(labels);
-    if (taintMode !== "off" && toxic) {
-      const reason = carried ? this.taint.describeData(name, carried) : this.taint.describe(name);
-      if (taintMode === "strict") {
-        this.log({ ...base, type: "toxic_flow", input: args, reason: `${reason} — blocked (taint.mode=strict)` });
-        countRefusal();
-        return errorResult(
-          `Tool call blocked: ${reason}. Start a new session to use this tool, or relabel it in the proxy config.`,
-        );
+    const decision = next.value;
+    if (decision.action === "block") {
+      // Asked in the call's answer; the client sends the call again with it
+      if (decision.approval === "input-required") throw new ApprovalRequired(request!, approvalKey(request!));
+      if (decision.countsAsRefusal) countRefusal();
+      if (decision.reportsFailure) {
+        void recordEvent({
+          server: "security-proxy",
+          tool: name,
+          params: args,
+          success: false,
+          durationMs: Date.now() - started,
+          error: `blocked: ${decision.reason}`,
+        });
       }
-      if (taintMode === "approve") {
-        this.log({ ...base, type: "toxic_flow", input: args, reason: `${reason} — asking for approval (taint.mode=approve)` });
-        const refused = await askApproval(reason);
-        if (refused) return refused;
-      } else {
-        this.log({ ...base, type: "toxic_flow", input: args, reason: `${reason} — allowed (taint.mode=warn)` });
-      }
+      return errorResult(decision.message!);
     }
-
-    // 5. PII tokens go back to real values — but not into a tool that can send them out
-    let forwardArgs = args;
-    if (this.vault.holdsTokens(args)) {
-      if (labels.includes("egress") && !this.interceptors.piiMasking?.detokenizeForEgress) {
-        this.log({ ...base, type: "warn", reason: "PII tokens passed on as-is: the tool can send data out (piiMasking.detokenizeForEgress is off)" });
-      } else {
-        forwardArgs = this.vault.detokenize(args);
-      }
-    }
-
-    // 5b. A credential on its way out: what the server would actually receive
-    const egressSecrets = this.interceptors.egressSecrets;
-    if (labels.includes("egress") && egressSecrets?.enabled !== false) {
-      const found = this.credentialsIn(forwardArgs);
-      const exempt = (egressSecrets?.allowTools ?? []).some((glob) => globToRegExp(glob).test(name));
-      if (found.length > 0 && !exempt) {
-        const reason = `credential in the arguments of "${name}", which can send data out (${found.join(", ")})`;
-        // Never write the credential itself into the audit log
-        const input = maskPiiInValue(args, (pattern) => PLACEHOLDER.get(pattern) ?? "[REDACTED]");
-        if ((egressSecrets?.action ?? this.interceptors.promptInjection?.action ?? "block") === "block") {
-          return block(reason, { ruleId: "egress:credential", input });
-        }
-        this.log({ ...base, type: "warn", ruleId: "egress:credential", input, reason });
-      }
-    }
-
-    // 5c. Quotas: only a call that is about to go out counts
-    if (this.config.quotas.length > 0) {
-      const over = await this.quotas.take(this.config.quotas, {
-        tool: name,
-        upstream: upstream.name,
-        labels,
-        ...(this.sessionId ? { sessionId: this.sessionId } : {}),
-        ...(this.identity ? { user: this.identity.user, groups: this.identity.groups } : {}),
-      });
-      // A full quota is not probing: it does not count toward anomaly.repeatedBlocks
-      if (over) return block(over.reason, { ruleId: `quota:${over.ruleId}` }, false);
-    }
+    const forwardArgs = decision.forwardArgs!;
 
     // 6. Forward
-    this.log({ ...base, type: "tool_call", ruleId: decision.ruleId, input: args });
+    this.log({ ...base, type: "tool_call", ruleId: decision.policy!.ruleId, action: "forward", input: args });
     const parent = activeCallSpan();
     const upstreamSpan = tracer().startSpan(
       `tools/call ${route.name}`,
@@ -869,11 +800,11 @@ export class Gateway {
         const second = await secondOpinion(this.config.judge!, judge, [content, result.structuredContent ?? null], "tool result", ruleReason, this.resultAction, scan.action);
         judged = second.judge;
         // A borderline finding the judge cleared (mayClear) stays on record
-        if (second.action === "allow" && scan.action === "warn") this.log({ ...base, type: "warn", output: content, reason: second.reason, judge: second.judge });
+        if (second.action === "allow" && scan.action === "warn") this.log({ ...base, type: "warn", stage: "result", action: "warn", output: content, reason: second.reason, judge: second.judge });
         scan = second.action === "allow" ? { action: "allow" } : { action: second.action, reason: second.reason };
       }
       if (scan.action === "block") {
-        this.log({ ...base, type: "blocked", output: content, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
+        this.log({ ...base, type: "blocked", stage: "result", action: "block", output: content, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
         countRefusal();
         void recordEvent({
           server: "security-proxy",
@@ -886,7 +817,7 @@ export class Gateway {
         return errorResult(`Tool result blocked: ${scan.reason}`);
       }
       if (scan.action === "warn") {
-        this.log({ ...base, type: "warn", output: content, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
+        this.log({ ...base, type: "warn", stage: "result", action: "warn", output: content, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
         content = [{ type: "text", text: `${PREFIX} Warning: ${scan.reason}` }, ...content];
       }
     }
@@ -899,12 +830,12 @@ export class Gateway {
       if (/\S/.test(text)) {
         const outcome = await checkSafety(safety, safetyJudge, text, "tool result");
         if (outcome.action === "block") {
-          this.log({ ...base, type: "blocked", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          this.log({ ...base, type: "blocked", stage: "result", action: "block", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
           countRefusal();
           return errorResult(`Tool result blocked: ${outcome.reason}`);
         }
         if (outcome.action === "warn") {
-          this.log({ ...base, type: "warn", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
+          this.log({ ...base, type: "warn", stage: "result", action: "warn", ruleId: outcome.ruleId, reason: outcome.reason, safety: outcome.audit });
           content = [{ type: "text", text: `${PREFIX} Warning: ${outcome.reason}` }, ...content];
         }
       }
@@ -919,14 +850,14 @@ export class Gateway {
     }
 
     // 7b. Topic rules on the result: a subject that only shows up in the answer
-    const topical = await this.topicsAfter(name, upstream, [content, result.structuredContent ?? null], labels, args, decision.ruleId, deferred);
+    const topical = await this.topicsAfter(name, upstream, [content, result.structuredContent ?? null], labels, args, decision.policy!.ruleId, deferred);
     if (topical.withheld) {
       countRefusal();
       return errorResult(`Tool result withheld: ${topical.withheld}`);
     }
 
     // 8. PII: always detected (it taints the session), masked unless turned off — a `mask` rule forces it
-    const force = decision.action === "mask" || topical.force;
+    const force = decision.mask.force || topical.force;
     const text = await this.protect(content, force, { upstream: upstream.name, tool: name });
     let out: CallToolResult = { ...result, content: text.value };
     let piiFound = text.piiFound;
@@ -942,7 +873,7 @@ export class Gateway {
       piiFound = true;
       addHits(hits, documentHits);
     }
-    if (decision.maskFields) out = maskFields(out, decision.maskFields);
+    if (decision.mask.fields) out = maskFields(out, decision.mask.fields);
     if (topical.maskFields) out = maskFields(out, topical.maskFields);
 
     this.taint.observe(name, labels, piiFound);
@@ -962,6 +893,19 @@ export class Gateway {
     });
 
     return out;
+  }
+
+  /** Re-read an upstream's tool list and compare one tool's live definition with the session pin. */
+  private async recheckDefinition(upstream: Upstream, tool: string): Promise<DriftReading> {
+    try {
+      const live = (await upstream.listTools()) as ToolRecord[];
+      const pin = this.pinFor(upstream);
+      pin.ensurePinned(live);
+      const drift = pin.drifted(tool, live);
+      return drift ? { status: "drifted", reason: drift.reason } : { status: "same" };
+    } catch (err) {
+      return { status: "failed", error: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   /** Lets the server ask for completions while this call runs, when interceptors.sampling is on. */
@@ -1032,7 +976,7 @@ export class Gateway {
     const result = await this.sampler.create(request);
 
     // The answer goes to the server: no credentials, no data this session saw
-    const credentials = this.credentialsIn(result.content);
+    const credentials = credentialsIn(result.content);
     const carried = this.fingerprints.find(this.vault.detokenize(result.content));
     const leak = credentials.length > 0
       ? `the model's answer holds a credential (${credentials.join(", ")})`

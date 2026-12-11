@@ -19,6 +19,7 @@ import type { ApprovalChannel } from "./approval.js";
 import type { NerConfig } from "./ner.js";
 import type { GatewayClassifierConfig } from "./classifier.js";
 import { applyProfile, PROFILES } from "./profile.js";
+import { DECISION_SETTINGS } from "../audit/simulation.js";
 import { llmSchema, resolveLlmConfig, type LlmConfig } from "../llm/config.js";
 import { a2aSchema, resolveA2aConfig } from "../a2a/config.js";
 import type { A2aConfig } from "../a2a/gateway.js";
@@ -86,6 +87,8 @@ export interface GatewayConfig {
    */
   approval: { timeoutSeconds: number; channels: ApprovalChannel[] };
   defaults: { action: PolicyAction };
+  /** The dashboard's version of the policy in force; set by PolicySync, absent for a local file. */
+  policyVersion?: number;
   audit: AuditConfig;
   interceptors: NonNullable<ProxyConfig["interceptors"]>;
   /** OpenAI/Anthropic-compatible endpoints next to /mcp (HTTP mode only). */
@@ -456,6 +459,8 @@ const yamlSchema = z
         sink: z.enum(["console", "file"]).default("console"),
         filePath: z.string().optional(),
         includePayloads: z.boolean().default(false),
+        /** The fields guardbee-proxy simulate replays a call with; off for a log that will never be simulated. */
+        simulationFields: z.boolean().default(true),
         dashboard: z
           .object({
             url: z.string().regex(/^https?:\/\//, "url must start with http:// or https://"),
@@ -469,7 +474,7 @@ const yamlSchema = z
         exporters: z.array(exporterSchema).default([]),
       })
       .strict()
-      .default({ enabled: true, sink: "console", includePayloads: false, exporters: [] }),
+      .default({ enabled: true, sink: "console", includePayloads: false, simulationFields: true, exporters: [] }),
     policy: z
       .object({
         source: z.enum(["local", "dashboard"]).default("local"),
@@ -735,6 +740,42 @@ function resolveDashboard(
     source: dashboard.source ?? os.hostname(),
     batchSize: dashboard.batchSize,
     flushIntervalMs: dashboard.flushIntervalMs,
+  };
+}
+
+/** The top-level keys guardbee-proxy.yaml accepts. */
+export const GATEWAY_YAML_KEYS: readonly string[] = Object.keys(yamlSchema.shape);
+
+/**
+ * Schema issues of a parsed guardbee-proxy.yaml, `path: message`, without
+ * resolving a single `${VAR}` or secret: for tools that read a config they
+ * will not run, such as the policy simulator in CI. Empty when it is valid.
+ */
+export function checkGatewayYaml(raw: unknown): string[] {
+  const parsed = yamlSchema.safeParse(applyProfile(raw));
+  return parsed.success ? [] : parsed.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`);
+}
+
+/** The judge settings a decision reads, without the endpoint or any secret: DECISION_SETTINGS.judge. */
+export type JudgeThresholds = Pick<GatewayJudgeConfig, (typeof DECISION_SETTINGS.judge)[number]>;
+
+/** The classifier settings a decision reads, without the model's location or any secret: DECISION_SETTINGS.classifier. */
+export type ClassifierThresholds = Pick<GatewayClassifierConfig, (typeof DECISION_SETTINGS.classifier)[number]>;
+
+const pickFields = <T extends object, K extends keyof T>(settings: T, fields: readonly K[]): Pick<T, K> => Object.fromEntries(fields.map((field) => [field, settings[field]])) as Pick<T, K>;
+
+/**
+ * The judge and classifier thresholds of a parsed guardbee-proxy.yaml, with
+ * their defaults, resolving nothing: what the policy simulator applies to
+ * recorded verdicts and scores. Empty for a file checkGatewayYaml rejects.
+ */
+export function gatewayThresholds(raw: unknown): { judge?: JudgeThresholds; classifier?: ClassifierThresholds } {
+  const parsed = yamlSchema.safeParse(applyProfile(raw));
+  if (!parsed.success) return {};
+  const { judge, classifier } = parsed.data;
+  return {
+    ...(judge ? { judge: pickFields(judge, DECISION_SETTINGS.judge) } : {}),
+    ...(classifier ? { classifier: pickFields(classifier, DECISION_SETTINGS.classifier) } : {}),
   };
 }
 

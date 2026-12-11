@@ -120,6 +120,27 @@ export class AuditLogger {
 const PERSONAL = new Set<string>([...PERSONAL_DATA_CATEGORIES, ...MODEL_PII, ...SPECIAL_CATEGORIES]);
 const CREDENTIAL_PLACEHOLDER = new Map(PII_PATTERNS.map((p) => [p.name, p.replacement] as const));
 
+const CREDENTIAL_PLACEHOLDERS = [...new Set([...CREDENTIAL_PLACEHOLDER.entries()].filter(([name]) => !PERSONAL.has(name)).map(([, replacement]) => replacement)), "[REDACTED]"];
+
+/**
+ * Whether a logged payload had a credential masked out of it: its strings
+ * hold a placeholder the logger writes for one. Such arguments are not the
+ * ones the gateway decided on, so a rule cannot be matched on them again.
+ */
+export function holdsMaskedCredential(value: unknown): boolean {
+  let found = false;
+  const visit = (node: unknown, depth: number): void => {
+    if (found) return;
+    // Too deep to look through: taken as masked, which only costs certainty
+    if (depth > 64) found = true;
+    else if (typeof node === "string") found = CREDENTIAL_PLACEHOLDERS.some((placeholder) => node.includes(placeholder));
+    else if (Array.isArray(node)) for (const item of node) visit(item, depth + 1);
+    else if (node && typeof node === "object") for (const [key, item] of Object.entries(node)) visit(key, depth + 1), visit(item, depth + 1);
+  };
+  visit(value, 0);
+  return found;
+}
+
 /** Provider keys, private keys, tokens and passwords in URLs replaced; personal data left for the log's owner. */
 function maskCredentials<T>(value: T): T {
   return maskPiiInValue(value, (name, match) => (PERSONAL.has(name) ? match : (CREDENTIAL_PLACEHOLDER.get(name) ?? "[REDACTED]"))) as T;
@@ -129,29 +150,63 @@ export type ChainVerification =
   | { ok: true; events: number }
   | { ok: false; line: number; reason: string };
 
+/**
+ * Checks a hash chain one line at a time, for a log too large to hold in
+ * memory. Feed it every line in order; the first break is kept and later
+ * lines are no longer checked.
+ */
+export class AuditChainVerifier {
+  private expectedPrev = GENESIS;
+  private events = 0;
+  private broken: { line: number; reason: string } | null = null;
+
+  /** Check one line; returns the parsed event, or undefined when the line is not a JSON object. Blank lines are skipped. */
+  push(line: string, lineNo: number): AuditEvent | undefined {
+    if (line.trim() === "") return undefined;
+    let event: unknown;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      this.broken ??= { line: lineNo, reason: "not valid JSON" };
+      return undefined;
+    }
+    if (typeof event !== "object" || event === null || Array.isArray(event)) {
+      this.broken ??= { line: lineNo, reason: "not an audit event" };
+      return undefined;
+    }
+    if (this.broken) return event as AuditEvent;
+    const { hash, ...unhashed } = event as AuditEvent;
+    if (unhashed.prevHash !== this.expectedPrev) {
+      this.broken = { line: lineNo, reason: "prevHash does not match the previous event (a line was removed or reordered)" };
+    } else if (hash !== chainHash(unhashed)) {
+      this.broken = { line: lineNo, reason: "hash does not match the event contents (the line was edited)" };
+    } else {
+      this.expectedPrev = hash;
+      this.events++;
+    }
+    return event as AuditEvent;
+  }
+
+  get ok(): boolean {
+    return this.broken === null;
+  }
+
+  /** The hash of the last event checked; what the next event's prevHash must be. */
+  get lastHash(): string {
+    return this.expectedPrev;
+  }
+
+  get result(): ChainVerification {
+    return this.broken ? { ok: false, ...this.broken } : { ok: true, events: this.events };
+  }
+}
+
 /** Recompute the hash chain of a JSONL audit log. A deleted, inserted or edited line breaks it. */
 export function verifyAuditChain(jsonl: string): ChainVerification {
-  const lines = jsonl.split("\n");
-  let expectedPrev = GENESIS;
-  let events = 0;
-  for (const [index, line] of lines.entries()) {
-    if (line.trim() === "") continue;
-    const lineNo = index + 1;
-    let event: AuditEvent;
-    try {
-      event = JSON.parse(line) as AuditEvent;
-    } catch {
-      return { ok: false, line: lineNo, reason: "not valid JSON" };
-    }
-    const { hash, ...unhashed } = event;
-    if (unhashed.prevHash !== expectedPrev) {
-      return { ok: false, line: lineNo, reason: "prevHash does not match the previous event (a line was removed or reordered)" };
-    }
-    if (hash !== chainHash(unhashed)) {
-      return { ok: false, line: lineNo, reason: "hash does not match the event contents (the line was edited)" };
-    }
-    expectedPrev = hash;
-    events++;
+  const verifier = new AuditChainVerifier();
+  for (const [index, line] of jsonl.split("\n").entries()) {
+    verifier.push(line, index + 1);
+    if (!verifier.ok) break;
   }
-  return { ok: true, events };
+  return verifier.result;
 }

@@ -6,6 +6,10 @@ Copy, adjust the paths and server names, and go.
 
 An agent calls a stand-in CRM MCP server through the published proxy: personal data in a record is masked, a ticket carrying a prompt injection is blocked, and an e-mail after reading untrusted and sensitive content is refused as a lethal trifecta. `cd examples/demo && npm install && npm start`. [`demo.tape`](demo/demo.tape) records the README's GIF with [vhs](https://github.com/charmbracelet/vhs).
 
+## Policy simulation (`policy-simulation/`)
+
+A real gateway writes an audit log while four agent sessions use a stand-in CRM, then `guardbee-proxy simulate` replays it under a tightened and a loosened candidate policy: the first passes the default CI gate, the second fails it with the deletes it would let through. From a clone: `pnpm build`, then `node examples/policy-simulation/run.mjs`. See its [README](policy-simulation/README.md) and [docs/policy-simulation.md](../docs/policy-simulation.md).
+
 ## Proxy policies (`proxy/`)
 
 Every file here is checked by the proxy's tests, so it stays valid. Check yours with `npx -y @guardbee/mcp-security-proxy@^1 validate --config <file>`.
@@ -40,3 +44,4 @@ For Claude Code and Cursor's built-in tools (shell, file reads, web fetch), add 
 |---|---|
 | [`github-actions.yml`](ci/github-actions.yml) | OWASP MCP Top 10 scan, secrets in git history, dependency CVEs; SARIF to GitHub code scanning |
 | [`gitlab-ci.yml`](ci/gitlab-ci.yml) | The same three checks on merge requests and the default branch |
+| [`policy-simulation.yml`](ci/policy-simulation.yml) | `guardbee-proxy simulate` on a pull request that changes the gateway policy: the report in the run summary, the job failing when the change opens something up |

@@ -15,6 +15,8 @@ import { connectUpstream } from "./gateway/upstream.js";
 import { buildReport, signReport, verifyReport } from "./report/report.js";
 import { COMPLIANCE_FRAMEWORK_IDS, isMcpGrade, loadMcpIndex, type ComplianceFrameworkId, type McpGrade } from "@guardbee/guard-core";
 import { extractSigned, renderHtml, renderMarkdown, type Lang } from "./report/render.js";
+import { SIMULATE_EXIT_CODES, simulateCommand } from "./simulate/command.js";
+import { CHANGE_KINDS, DEFAULT_FAIL_ON } from "./simulate/diff.js";
 
 const CLIENTS: ClientName[] = ["claude-desktop", "cursor", "claude-code"];
 
@@ -226,6 +228,14 @@ Usage:
                                                    Signed OWASP / MITRE ATLAS report from an audit log
   guardbee-proxy verify-report <report> [--pubkey ed25519.pub.pem]
                                                    Check a report's signature
+  guardbee-proxy simulate <audit.jsonl> --policy <candidate> [--baseline <file> | --baseline recorded]
+                 [--days 30 | --from <date> --to <date>] [--session|--user|--tool <glob>]
+                 [--fail-on ${DEFAULT_FAIL_ON.join(",")}] [--strict] [--min-coverage <0..1>] [--require-chain]
+                 [--assume-approval approved|declined|unknown] [--group-salt-file <file>]
+                 [--format text|md|json] [--out <file>] [--examples 5] [--show-mismatches] [--now <date>]
+                                                   Replay an audit log under a candidate policy and show what it would change.
+                                                   --fail-on: ${CHANGE_KINDS.join(", ")}, masking or any.
+                                                   ${SIMULATE_EXIT_CODES}
   guardbee-proxy --help | --version
 
 Config: --config, else GUARDBEE_PROXY_CONFIG, else ./guardbee-proxy.yaml (.yml); with none, the -- form or PROXY_COMMAND.
@@ -301,6 +311,10 @@ async function main() {
   if (command === "init") return void (await init(rest));
   if (command === "report") return report(rest);
   if (command === "verify-report") return verifyReportCommand(rest);
+  if (command === "simulate") {
+    process.exitCode = await simulateCommand(rest);
+    return;
+  }
   if (command === "validate") {
     const config = loadGatewayConfig();
     // Sandboxes depend on this host (runtime installed, paths present): report what would stop one from starting

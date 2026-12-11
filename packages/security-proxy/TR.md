@@ -30,6 +30,7 @@ Claude ──► MCP Security Proxy ──► Herhangi bir MCP Sunucu
 - **PII Maskeleme** — TC kimlik no, VKN, IBAN, kart ve telefon numaraları (checksum doğrulamalı), e-posta, 22 sağlayıcı anahtar formatı, özel anahtarlar ve bağlantı dizeleri yanıtlarda maskelenir
 - **Block / Warn Modu** — Her interceptor bağımsız olarak engelleyici veya uyarı modunda çalışabilir
 - **Audit Log** — Console veya dosyaya yazılan yapılandırılabilir log
+- **Politika simülasyonu** — `guardbee-proxy simulate` audit log'u aday bir politikayla yeniden oynatır ve neyin değişeceğini kesin ya da olası diye raporlar; CI kapısı olarak çalışır
 - **Gateway modu** — birden fazla MCP sunucusu tek proxy'nin arkasında, tek YAML politikası (allow / deny / mask / warn)
 - **Toxic-flow engelleme** — lethal trifecta'yı sunucular arasında izler ve onu tamamlayacak egress çağrısını engeller
 - **İçerik güvenliği** — kendi çalıştırdığınız bir güvenlik modeli (Ollama'da Llama Guard ya da herhangi bir yerel model) zararlı prompt'ları reddeder, zararlı yanıtları akışın ortasında durdurur; her zarar kategorisi için ayrı eylem
@@ -276,6 +277,16 @@ Rapor, kanonik JSON'unun SHA-256'sını ve dönemdeki son audit olayının hash'
 
 - **Uyumluluk çerçeveleri (`--framework eu-ai-act | iso42001 | soc2 | nist-ai-rmf`):** raporun içine, gateway'in desteklediği gereksinimleri atıflarıyla (EU AI Act maddesi, ISO/IEC 42001 Ek A kontrolü, SOC 2 Trust Services kriteri, NIST AI RMF alt kategorisi) ve dönemdeki kanıtlarıyla (eşlenen kategorilerdeki bulgular; kayıt tutma için hash zincirli log, insan gözetimi için onaylar, tedarikçi kontrolleri için pin ve provenance kontrolleri…) listeleyen bir bölüm ekler. Bölüm imzalı raporun parçasıdır. Tablolar GuardBee'nin metinleri yorumlamasıdır, `@guardbee/guard-core`'da (`COMPLIANCE_FRAMEWORKS`) sürümlenir (`mappingVersion`): bir değerlendirme için kanıttır, sertifika değildir.
 - **AIBOM:** `guardbee-proxy aibom --config guardbee-proxy.yaml --out aibom.cdx.json`, gateway'in arkasındaki MCP sunucularını (package URL, sabitlenmişse sürüm, provenance durumu ve kaynak repo, sandbox ayarları), her sunucunun tool'larını (ad, açıklama, sabitlenmiş SHA-256, hint'ler) ve LLM rotalarını (`machine-learning-model`) **CycloneDX 1.6** olarak yazar. Config'i, pin dosyasını ve provenance önbelleğini okur, istek yapmaz; ortam değerleri, header'lar ve anahtarlar asla içinde olmaz. Çıktı resmi CycloneDX 1.6 şemasına göre geçerlidir (test edilir).
+
+## Politika Simülasyonu
+
+`guardbee-proxy simulate`, audit log'u aday bir politikayla yeniden oynatır ve politika yayına girmeden neyi değiştireceğini gösterir: yeni engellenen ya da yeni izin verilen çağrılar, eklenen ya da kalkan onaylar, maskeleme ve uyarılar. Gateway'in kendi karar kodunu çalıştırır, sunucu, model ya da kişi çağırmaz, hiçbir sır okumaz; bu yüzden CI'da çalışır.
+
+```bash
+guardbee-proxy simulate ./guardbee-audit.jsonl --policy aday.yaml --baseline guardbee-proxy.yaml --days 14
+```
+
+Log bir kuralın ihtiyaç duyduğu girdiyi taşımıyorsa değişiklik tahmin edilmez, "olası" diye raporlanır. Çıkış kodları: 0 geçti, 1 kapı başarısız, 2 girdi hatası, 3 kapsam `--min-coverage` altında ya da belirlenemeyen çağrı var. Raporlar İngilizcedir. Ayrıntılar, gerçek bir rapor ve sınırlar için [docs/policy-simulation.md](../../docs/policy-simulation.md) ve [README](README.md#policy-simulation).
 
 ## Gözlemlenebilirlik (OpenTelemetry)
 
