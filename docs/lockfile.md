@@ -460,6 +460,8 @@ The trusted lock is chosen in this order:
 2. In a pull request run, the base revision the CI names. On GitHub Actions that is `origin/<GITHUB_BASE_REF>`, read as `refs/remotes/origin/<branch>`. On GitLab it is `CI_MERGE_REQUEST_DIFF_BASE_SHA`, else `origin/<CI_MERGE_REQUEST_TARGET_BRANCH_NAME>`.
 3. In any other run, such as a push to the default branch, a schedule or a run on your machine, the lock of the checkout, as before.
 
+A lock read at a git revision is the file at the lock's own path there. Only its directory is resolved through symbolic links, so a pull request that turns `guardbee-lock.json` into a link to another file does not change which file of the base revision is read. A lock file that is a symbolic link at the base revision is not read: with `--base-ref` that is exit code 2, and in a pull request run nothing is started.
+
 A run counts as a pull request run when one of these is set: `GITHUB_EVENT_NAME` to a `pull_request` event or `merge_group`, `CI_PIPELINE_SOURCE` to `merge_request_event` or `external_pull_request_event`, `BUILD_REASON` to `PullRequest`, or one of `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_IID`, `CI_EXTERNAL_PULL_REQUEST_IID`, `SYSTEM_PULLREQUEST_PULLREQUESTID`, `BITBUCKET_PR_ID`, `CIRCLE_PULL_REQUEST`, `BUILDKITE_PULL_REQUEST`, `TRAVIS_PULL_REQUEST` or `CHANGE_ID` to a value other than `false`.
 
 Under a trusted lock, a server that passed every other check is started only when both hold:

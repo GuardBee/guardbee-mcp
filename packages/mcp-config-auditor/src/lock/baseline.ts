@@ -93,10 +93,13 @@ function realPath(path: string): string {
 
 /**
  * The lock file at `ref`, read with git from the repository that holds the
- * project: the same path as `lockPath`, relative to the top level. Undefined
- * when the revision has no such file. Throws when the revision is not in the
- * local repository, as in a shallow clone that did not fetch it, or when the
- * file there is not a lock this code reads.
+ * project: the same path as `lockPath`, relative to the top level. Only the
+ * directory of `lockPath` is resolved through symbolic links, so a lock file
+ * that the change replaced with a link cannot choose which file of the base
+ * revision is trusted. Undefined when the revision has no such file. Throws
+ * when the revision is not in the local repository, as in a shallow clone
+ * that did not fetch it, when the path there is a symbolic link or not a
+ * file, or when the file there is not a lock this code reads.
  */
 export function readLockAtRef(root: string, lockPath: string, ref: string, git: GitRunner = runGit): LockFile | undefined {
   // A revision that starts with "-" would be read as an option; a colon would name a path of another revision
@@ -113,13 +116,19 @@ export function readLockAtRef(root: string, lockPath: string, ref: string, git: 
   } catch {
     throw new Error(`${ref} is not in the local repository; fetch it first, a shallow clone has only the commit it checked out`);
   }
-  const path = toPosixPath(relative(realPath(top), realPath(lockPath)));
+  const path = toPosixPath(relative(realPath(top), join(realPath(dirname(resolve(lockPath))), basename(lockPath))));
   if (path === "" || path.startsWith("../") || isAbsolute(path)) throw new Error(`${lockPath} is not inside the repository at ${top}`);
+  let entry: string;
   try {
-    git(top, ["cat-file", "-e", `${commit}:${path}`]);
-  } catch {
-    return undefined;
+    entry = git(top, ["ls-tree", "--full-tree", commit, "--", path]).trim();
+  } catch (err) {
+    throw new Error(`cannot read ${path} at ${ref}: ${gitMessage(err)}`);
   }
+  if (entry === "") return undefined;
+  // `<mode> <type> <object>\t<path>`: 120000 is a symbolic link, 160000 a submodule, 040000 a directory
+  const mode = entry.split(" ", 1)[0];
+  if (mode === "120000") throw new Error(`${path} is a symbolic link at ${ref}, so it does not name the lock file to trust`);
+  if (mode !== "100644" && mode !== "100755") throw new Error(`${path} is not a file at ${ref}`);
   let text: string;
   try {
     text = git(top, ["cat-file", "blob", `${commit}:${path}`]);

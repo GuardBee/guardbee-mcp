@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { execFileSync } from "child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "fs";
 import { createHash } from "crypto";
 import { tmpdir } from "os";
 import { join } from "path";
 import type { connectAndList } from "@guardbee/mcp-rug-pull-detector";
 import { lockTools } from "@guardbee/guard-core";
-import { checkoutRefusal, pullRequestBase, pullRequestContext, type Baseline } from "../lock/baseline.js";
+import { checkoutRefusal, pullRequestBase, pullRequestContext, readLockAtRef, type Baseline } from "../lock/baseline.js";
 import { buildLock, writeLockFile, type BuildLockOptions } from "../lock/build.js";
 import { runLockCommand } from "../lock/command.js";
 import { verifyExitCode } from "../lock/output.js";
@@ -335,6 +335,36 @@ describe("lock verify --base-ref", () => {
     const result = await verify(root, { list, baseRef: "origin/main" });
     expect(started).toEqual([]);
     expect(result.servers[0]!.liveSkipped).toBe("the lock file does not exist at origin/main, so the server is new");
+  });
+
+  it("reads the lock file's own path at the revision when the change replaced it with a symbolic link", async () => {
+    const root = project();
+    await lockAs(root, { notes: notes("1.0.0") });
+    mkdirSync(join(root, "fixtures"));
+    await lockAs(root, { notes: notes("1.0.0"), other: notes("1.1.0") });
+    copyFileSync(join(root, "guardbee-lock.json"), join(root, "fixtures", "other-lock.json"));
+    await lockAs(root, { notes: notes("1.0.0") });
+    commitBase(root);
+    unlinkSync(join(root, "guardbee-lock.json"));
+    symlinkSync(join("fixtures", "other-lock.json"), join(root, "guardbee-lock.json"));
+    const trusted = readLockAtRef(root, join(root, "guardbee-lock.json"), "origin/main");
+    expect(Object.keys(trusted!.servers)).toEqual([".mcp.json#notes"]);
+  });
+
+  it("refuses a lock file that is a symbolic link at the revision", async () => {
+    const root = project();
+    await lockAs(root, { notes: notes("1.0.0") });
+    mkdirSync(join(root, "fixtures"));
+    copyFileSync(join(root, "guardbee-lock.json"), join(root, "fixtures", "some-lock.json"));
+    unlinkSync(join(root, "guardbee-lock.json"));
+    symlinkSync(join("fixtures", "some-lock.json"), join(root, "guardbee-lock.json"));
+    commitBase(root);
+    expect(() => readLockAtRef(root, join(root, "guardbee-lock.json"), "origin/main")).toThrow("guardbee-lock.json is a symbolic link at origin/main, so it does not name the lock file to trust");
+    const { list, started } = counting();
+    await expect(verify(root, { list, baseRef: "origin/main" })).rejects.toThrow("--base-ref: guardbee-lock.json is a symbolic link at origin/main");
+    const result = await verify(root, { list, env: PULL_REQUEST });
+    expect(started).toEqual([]);
+    expect(result.notices).toEqual([expect.stringContaining("guardbee-lock.json is a symbolic link at refs/remotes/origin/main")]);
   });
 
   it("uses the merge base GitLab names in a merge request pipeline", async () => {
