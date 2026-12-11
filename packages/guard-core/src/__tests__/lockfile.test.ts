@@ -463,8 +463,37 @@ describe("lockedServerConfig", () => {
       expect(out.removed.find((item) => item.name === "API_TOKEN")!.plain).toBe(true);
     });
 
-    it("refuses a live start for a redacted secret only in a behavior-defining variable", () => {
+    it("refuses a live start for a redacted secret in a behavior-defining variable, or one that is not one plain token", () => {
       expect(refusal({ command: "node", args: ["s.js"], env: { API_TOKEN: "fake-token-value-0001" } })).toBeUndefined();
+      expect(refusal({ command: "node", args: ["s.js"], env: { DB_PASS: "hunter2" } })).toBeUndefined();
+      expect(refusal({ command: "node", args: ["s.js"], env: { API_TOKEN_HELPER: "node /opt/helper.js" } })).toBe(
+        "the environment variable API_TOKEN_HELPER holds a redacted value that is not one plain token, so a change to it would not show in the digest",
+      );
+      expect(refusal({ command: "node", args: ["s.js"], env: { NOTE: "API_KEY=abc;touch$IFS/x" } })).toMatch(/NOTE holds a redacted value that is not one plain token/);
+    });
+
+    it("holds back short values under common secret names, split at _ and -", () => {
+      const secretNames = [
+        "DB_PASS", "MYSQL_PWD", "ENCRYPTION_KEY", "ACCESS_KEY", "STRIPE_KEY", "REDIS_AUTH", "KEY", "app-key", "SIM_PIN", "HASH_SALT",
+        "APP_SECRET", "APP_SECRETS_FILE", "GH_TOKENS", "TOKEN_ID", "AZURE_CREDENTIALS", "GCP_CREDS", "DB_PASSWORD", "SSH_PASSPHRASE", "JWT", "BEARER_VALUE",
+        "SESSION", "SESSION_ID", "SESSIONID", "COOKIE", "COOKIE_JAR", "apiKey", "PRIVATE_KEY",
+      ];
+      for (const name of secretNames) {
+        const out = envDigestValues({ [name]: "pw1" });
+        expect(out.values[name], name).toBe("[redacted]");
+        expect(out.removed, name).toEqual([{ name, plain: true }]);
+        expect(envDigest({ [name]: "pw1" }), name).toBe(envDigest({ [name]: "pw2" }));
+      }
+      for (const name of ["KEYBOARD_LAYOUT", "KEY_ID", "MONKEY_MODE", "PASSPORT_COUNTRY", "AUTHOR_NAME", "PINNED_VERSION", "LOG_SESSION", "SALTSTACK_MASTER", "LOG_LEVEL"]) {
+        expect(envDigestValues({ [name]: "pw1" }).values[name], name).toBe("pw1");
+      }
+    });
+
+    it("keeps a reference, a URL without its user info and a path under a secret name", () => {
+      const out = envDigestValues({ DB_PASS: "${DB_PASS}", REDIS_AUTH: "https://user:pw@cache.example/0", GOOGLE_APPLICATION_CREDENTIALS: "/etc/gcp/key.json", ENCRYPTION_KEY: "${KEYS}/main.key" });
+      expect(out.values).toEqual({ DB_PASS: "${DB_PASS}", ENCRYPTION_KEY: "${KEYS}/main.key", GOOGLE_APPLICATION_CREDENTIALS: "/etc/gcp/key.json", REDIS_AUTH: "https://[redacted]@cache.example/0" });
+      expect(envDigest({ GOOGLE_APPLICATION_CREDENTIALS: "/etc/gcp/key.json" })).not.toBe(envDigest({ GOOGLE_APPLICATION_CREDENTIALS: "/tmp/other.json" }));
+      expect(refusal({ command: "node", args: ["s.js"], env: { GOOGLE_APPLICATION_CREDENTIALS: "/etc/gcp/key.json" } })).toBeUndefined();
     });
   });
 

@@ -349,7 +349,12 @@ function envUrl(raw: string): { text: string; plain: boolean[] } {
 /** The environment of a configuration as a digest holds it, and what was partly or wholly removed from it. */
 export interface EnvDigest {
   values: Record<string, string>;
-  /** One entry per variable whose value went into `values` redacted, sorted by name: a change to what was removed does not show in a digest. `plain` is true when each removed value is one plain token. */
+  /**
+   * One entry per variable whose value went into `values` redacted, sorted by
+   * name: a change to what was removed does not show in a digest. `plain` is
+   * true when each removed value is one plain token; a live start is refused
+   * when it is not, as for an argument.
+   */
   removed: { name: string; plain: boolean }[];
 }
 
@@ -379,11 +384,48 @@ export function envDigestValues(env: Readonly<Record<string, string>>): EnvDiges
   return { values: Object.fromEntries(kept), removed };
 }
 
-/** A secret for the digest: a token format, or any value under a secret name, short ones too, since the hash of a short secret gives it away. A URL is cut by `envUrl` instead. */
+/** Name parts that mark a secret wherever they stand, as the start of the part: `DB_PASSWORD`, `GH_TOKENS`, `AWS_SECRET_ACCESS_KEY`. */
+const SECRET_PARTS = ["secret", "token", "credential", "creds", "password", "passwd", "passphrase", "apikey", "privatekey", "jwt", "bearer"];
+/** Name parts that mark a secret as the last part of the name: `ENCRYPTION_KEY`, `DB_PASS`, `MYSQL_PWD`, `REDIS_AUTH`, `HASH_SALT`. */
+const SECRET_LAST_PARTS = ["key", "pass", "pwd", "auth", "salt", "pin"];
+/** Name parts that mark a secret as the start of the first part of the name: `SESSION_ID`, `COOKIE_JAR`. */
+const SECRET_FIRST_PARTS = ["session", "cookie"];
+
+/**
+ * Whether the value of the environment variable `name` is held back from the
+ * digest as a secret. The name is split into parts at `_`, `-` and `.`, case
+ * ignored, so `KEYBOARD_LAYOUT` is not a secret name and `ENCRYPTION_KEY` is.
+ * It is one when a part starts with one of `SECRET_PARTS`, when the last part
+ * is one of `SECRET_LAST_PARTS`, when the first part starts with one of
+ * `SECRET_FIRST_PARTS`, or when it holds `api_key`, `secret`, `token`,
+ * `password`, `passwd`, `credential` or `private_key` anywhere, as
+ * `sensitiveEnvValue` reads names. docs/lockfile.md states the same rule.
+ */
+export function digestSecretName(name: string): boolean {
+  if (SENSITIVE_KEY.test(name)) return true;
+  const parts = name.toLowerCase().split(/[_.-]+/).filter((part) => part !== "");
+  if (parts.length === 0) return false;
+  return (
+    parts.some((part) => SECRET_PARTS.some((secret) => part.startsWith(secret))) ||
+    SECRET_LAST_PARTS.includes(parts[parts.length - 1]!) ||
+    SECRET_FIRST_PARTS.some((secret) => parts[0]!.startsWith(secret))
+  );
+}
+
+/** A path on the host: absolute, from the home directory, relative with `./` or `../`, or after a `${VAR}`. It names where a secret is, and is not one. */
+const PATH_VALUE = /^(?:\/|~[\\/]|\.\.?[\\/]|[A-Za-z]:[\\/]|\$\{[^}]+\}[\\/])\S*$/;
+
+/**
+ * A secret for the digest: a token format, or any value under a secret name,
+ * short ones too, since the hash of a short secret gives it away. A URL is
+ * cut by `envUrl` instead, and a path without spaces, such as the key file
+ * in `GOOGLE_APPLICATION_CREDENTIALS`, goes in as written.
+ */
 function digestSecret(name: string, value: string): boolean {
-  if (sensitiveEnvValue(name, value)) return true;
   const trimmed = value.trim();
-  return SENSITIVE_KEY.test(name) && trimmed !== "" && !PLACEHOLDER.test(trimmed) && !/^https?:\/\//i.test(trimmed);
+  if (trimmed === "" || PLACEHOLDER.test(trimmed)) return false;
+  if (looksLikeSecret(trimmed)) return true;
+  return digestSecretName(name) && !/^https?:\/\//i.test(trimmed) && !PATH_VALUE.test(trimmed);
 }
 
 function compareNames(a: string, b: string): number {

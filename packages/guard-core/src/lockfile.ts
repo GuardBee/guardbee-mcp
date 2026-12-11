@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { sep } from "node:path";
 import { z } from "zod";
-import { behaviorEnvName, envDigestValues, redactFieldValue, redactLaunchArgs, sanitizeUrl } from "./config-redaction.js";
+import { behaviorEnvName, envDigestValues, redactFieldValue, redactLaunchArgs, sanitizeUrl, type EnvDigest } from "./config-redaction.js";
 import { describeDefinitionChange, type DefinitionKind } from "./definition-change.js";
 import { commandBase, parseLaunch, type ProvenanceResult, type ProvenanceStatus } from "./provenance.js";
 import {
@@ -340,12 +340,13 @@ function unpinnedPackage(command: string, args: readonly string[]): string | und
  * redacted argument that is not one plain token standing alone, any
  * redacted value in a launch that runs its arguments as shell or inline
  * code, a behavior-defining variable whose value was redacted, an
+ * environment value that was redacted and is not one plain token, an
  * environment read from a file by an entry field or by `docker run
  * --env-file`, a redacted value in another field of the
  * entry that is not one plain token, and a package launch the lock cannot
  * pin, as `unpinnedPackage` tells.
  */
-function liveRefusal(command: string | undefined, args: ReturnType<typeof redactLaunchArgs>, envRedacted: readonly string[], extra: Readonly<Record<string, unknown>>, extraPlain: readonly boolean[]): string | undefined {
+function liveRefusal(command: string | undefined, args: ReturnType<typeof redactLaunchArgs>, envRemoved: EnvDigest["removed"], extra: Readonly<Record<string, unknown>>, extraPlain: readonly boolean[]): string | undefined {
   if (command !== undefined && args.removed.length > 0) {
     const code = inlineCode(command, args.args);
     if (code) return `it passes a redacted value to a shell or to inline code, ${code}, so a change to that value would not show in the digest`;
@@ -355,8 +356,13 @@ function liveRefusal(command: string | undefined, args: ReturnType<typeof redact
   if (args.removed.some((value) => !value.plain)) {
     return "a redacted value in its arguments is not one plain token, so a change to that value would not show in the digest";
   }
-  if (envRedacted.length > 0) {
-    return `the behavior-defining environment variable ${envRedacted.join(", ")} holds a redacted value, so a change to it would not show in the digest`;
+  const behavior = envRemoved.map((item) => item.name).filter(behaviorEnvName);
+  if (behavior.length > 0) {
+    return `the behavior-defining environment variable ${behavior.join(", ")} holds a redacted value, so a change to it would not show in the digest`;
+  }
+  const notPlain = envRemoved.filter((item) => !item.plain).map((item) => item.name);
+  if (notPlain.length > 0) {
+    return `the environment variable ${notPlain.join(", ")} holds a redacted value that is not one plain token, so a change to it would not show in the digest`;
   }
   const envFile = Object.keys(extra).find((name) => ENV_FILE.test(name));
   if (envFile !== undefined) return `it reads environment variables from ${envFile}, a file whose content the digest does not see`;
@@ -409,7 +415,7 @@ export function lockedServerConfig(server: ServerLaunchConfig): LockedServerConf
     ...(input.url !== undefined ? { url: input.url } : {}),
     digest: lockConfigDigest({ ...input, env: envDigest.values, extra: extra.value as Record<string, unknown> }),
   };
-  const refusal = transport === "stdio" ? liveRefusal(stdio, args, envDigest.removed.map((item) => item.name).filter(behaviorEnvName), server.extra ?? {}, extra.plain) : undefined;
+  const refusal = transport === "stdio" ? liveRefusal(stdio, args, envDigest.removed, server.extra ?? {}, extra.plain) : undefined;
   return { transport, config, ...(refusal !== undefined ? { liveRefusal: refusal } : {}) };
 }
 
