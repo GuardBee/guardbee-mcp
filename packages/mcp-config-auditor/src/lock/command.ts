@@ -35,13 +35,13 @@ tool, prompt and resource template definitions in guardbee-lock.json.
 lock verify checks the configuration against that file without an MCP client.
 
 The trusted lock is the lock file whose entries decide which servers lock
-verify starts. It is the file --base-lock names, a path taken relative to the working directory,
-or guardbee-lock.json at the git revision --base-ref names, such as
-origin/main. Without either option, in a pull request run it is the lock at
-the base revision the CI names: on GitLab the merge base commit in
-CI_MERGE_REQUEST_DIFF_BASE_SHA when it is set, else the target branch as
-fetched to origin/<branch>, which is also what GitHub Actions uses. In any
-other run it is the checkout's own lock.
+verify starts. It is the file --base-lock names, a path taken relative to
+the working directory, or guardbee-lock.json at the git revision --base-ref
+names, such as origin/main. Without either option, in a pull request run it
+is the lock at the base revision the CI names: on GitLab the merge base
+commit in CI_MERGE_REQUEST_DIFF_BASE_SHA when it is set, else the target
+branch as fetched to origin/<branch>, which is also what GitHub Actions
+uses. In any other run it is the checkout's own lock.
 
 lock verify starts a locked server to compare its definitions only when its
 entry matches the trusted lock. Under a base lock, given or found in a pull
