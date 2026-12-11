@@ -54,6 +54,7 @@ export interface BuildLockOptions extends ProjectOptions, RegistryOptions {
   env?: NodeJS.ProcessEnv;
   /** The listing client; tests pass their own. */
   list?: LiveOptions["list"];
+  /** Loads the listing client's package; tests pass one that fails, as when it is not installed. */
   loadListing?: LiveOptions["loadListing"];
 }
 
@@ -369,7 +370,7 @@ export async function buildLock(options: BuildLockOptions = {}): Promise<BuildLo
   }
   if (problems.length > 0) {
     const total = selected?.length ?? ids.size;
-    // A signature that could not be checked that could not be loaded is a check that could not run, exit 2, as in lock verify
+    // A signature check that could not run, because the Sigstore packages are missing or do not load on this Node.js, is exit 2, as in lock verify
     const unchecked = sigstoreLoadFailure() !== undefined && problems.some((problem) => problem.includes(SIGNATURE_CHECK_PREFIX));
     throw new LockCommandError(`${problems.length} of ${total} server${total === 1 ? "" : "s"} could not be locked; nothing was written`, unchecked ? 2 : 1, problems);
   }

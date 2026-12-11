@@ -325,7 +325,7 @@ A lock file that holds a `live.reason` other than the codes above is refused. Ru
 
 ### Secrets
 
-Nothing from `env` or `headers` is written, only names. Arguments and URLs are redacted first, and the config digest is computed from the redacted values, because the hash of a short secret gives it away. The environment values that go into the digest are those that steer what runs, never a value that looks like a secret. Before writing, `guardbee lock` scans the whole text for the provider key formats of the GuardBee secret rules and for the exact values the configuration passes as secrets. A match stops the run with exit code 1 and writes nothing. The message names the server and the field, never the value.
+Nothing from `env` or `headers` is written, only names. Arguments and URLs are redacted first, and the config digest is computed from the redacted values, because the hash of a short secret gives it away. The value of every environment variable goes into the digest, with secrets redacted, see [`config`](#server-entry). Before writing, `guardbee lock` scans the whole text for the provider key formats of the GuardBee secret rules and for the exact values the configuration passes as secrets. A match stops the run with exit code 1 and writes nothing. The message names the server and the field, never the value.
 
 Tool descriptions come from the server and go through the same scan, and so do the other listed definitions. A server whose listing holds a secret, or a definition named `__proto__`, does not stop the run: it is locked without its listing, as `unsafe-listing`, with a warning, and the other servers are locked in full. With `--live=on` the same case is an error. The gateway and `lock verify` treat such an entry as one that was never listed.
 
@@ -464,9 +464,9 @@ A lock read at a git revision is the file at the lock's own path there. Only its
 
 A run counts as a pull request run when one of these is set: `GITHUB_EVENT_NAME` to a `pull_request` event or `merge_group`, `CI_PIPELINE_SOURCE` to `merge_request_event` or `external_pull_request_event`, `BUILD_REASON` to `PullRequest`, or one of `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_IID`, `CI_EXTERNAL_PULL_REQUEST_IID`, `SYSTEM_PULLREQUEST_PULLREQUESTID`, `BITBUCKET_PR_ID`, `CIRCLE_PULL_REQUEST`, `BUILDKITE_PULL_REQUEST`, `TRAVIS_PULL_REQUEST` or `CHANGE_ID` to a value other than `false`.
 
-Under a trusted lock, a server that passed every other check is started only when both hold:
+Under a trusted lock, a server that passed every other check is started only when all of these hold:
 
-- The trusted lock has an entry with the same id, and that entry has the same transport, configuration digest and artifact: the package name, the locked version, the spec and the integrity value, or the image digest. A server that is new, or whose command, arguments, behavior-defining variables, URL, version or integrity changed together with the lock, is not started.
+- The trusted lock has an entry with the same id, and that entry has the same transport, configuration digest and artifact: the package name, the locked version, the spec and the integrity value, or the image digest. A server that is new, or whose command, arguments, environment values, URL, version or integrity changed together with the lock, is not started.
 - It is not a local command. The lock does not pin the files a local command runs, such as `server.js`, and the pull request may have changed them.
 - It reads no file of the checkout that its configuration names. The checkout is the project root and the top level of the git repository that holds it. A container is not started when it mounts a relative path, such as `-v ./plugins:/plugins`, `--volume=.:/workspace` or `--mount type=bind,source=.`, or when another option of `docker run` or `podman run` holds a relative path, such as `--security-opt seccomp=./profile.json`. No server is started when its command is a relative path, or when its command, an argument or an environment value names a path in the checkout once its `${VAR}` references are read, such as `--config ${GITHUB_WORKSPACE}/srv.config.js` or `-v ${GITHUB_WORKSPACE}:/workspace`.
 
@@ -644,7 +644,7 @@ With `--format=sarif` and with `--sarif-out` the output is SARIF 2.1.0. `ruleId`
 |---|---|
 | 0 | No finding at or above `--fail-on`. |
 | 1 | At least one finding at or above `--fail-on`. |
-| 2 | A check could not run. A usage error, a missing, unreadable or invalid lock, a lockfileVersion this guardbee does not read, an unreadable configuration, a registry that could not be reached, a package signature that could not be checked because Node.js is older than 20.17 or the Sigstore packages are not installed, or a live listing that could not run because `@guardbee/mcp-rug-pull-detector` is not installed. See [Optional packages](#optional-packages). |
+| 2 | A check could not run. A usage error, a missing, unreadable or invalid lock, a lockfileVersion this guardbee does not read, an unreadable configuration, a registry that could not be reached, a package signature that could not be checked because Node.js is older than 20.17 or the Sigstore packages are not installed, a live listing that could not run because `@guardbee/mcp-rug-pull-detector` is not installed, or a `--base-ref` or `--base-lock` that cannot be read. See [Optional packages](#optional-packages). |
 
 An unreachable registry exits with 2 and not with 1, so CI can tell "drift" from "could not check". Both fail the job. When a check could not run, the exit code is 2 even if there are findings as well.
 
@@ -675,9 +675,10 @@ steps:
 
   # Starts no server on a pull request. Starts the locked servers on the
   # default branch and on a schedule; pass only the secrets they need.
+  # startsWith also matches pull_request_target, which runs with secrets.
   - name: MCP lockfile
     env:
-      LIVE: ${{ github.event_name == 'pull_request' && 'off' || 'auto' }}
+      LIVE: ${{ startsWith(github.event_name, 'pull_request') && 'off' || 'auto' }}
     run: npx -y @guardbee/security-suite@0 lock verify "--live=${LIVE}" --sarif-out=lock.sarif
 
   - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
@@ -687,11 +688,11 @@ steps:
       category: guardbee-lock
 ```
 
-To compare definitions on a pull request too, fetch the tip of the base branch and name it. A server is then started only when its entry is the same in the base branch's lock, and never when it is a local command:
+To compare definitions on a pull request too, fetch the tip of the base branch and name it. A server is then started only when its entry is the same in the base branch's lock, and never when it is a local command or reads a file of the checkout that its configuration names:
 
 ```yaml
   - name: Fetch the base branch's lock
-    if: github.event_name == 'pull_request'
+    if: startsWith(github.event_name, 'pull_request')
     run: git fetch --no-tags --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
 
   - name: MCP lockfile
@@ -825,7 +826,7 @@ The attacker is the author of a pull request, or whoever controls a registry acc
 
 `lock verify --live=auto` runs commands from your configuration to list the tools. In a pull request that file, and the lock file, are written by the author of the pull request. The check is safer than it was, and still not a sandbox:
 
-- A server whose configuration digest differs from the lock is not started. A pull request that changes the command, the arguments, the URL, `NODE_OPTIONS`, `PATH` or another [behavior-defining variable](#behavior-defining-variables) fails with `lock/config-changed` and `lock/live-refused`, and nothing it names runs.
+- A server whose configuration digest differs from the lock is not started. A pull request that changes the command, the arguments, the URL or the value of any environment variable that is not a secret, such as `NODE_OPTIONS` or `PATH`, fails with `lock/config-changed` and `lock/live-refused`, and nothing it names runs.
 - A server whose configuration hides a value from the digest that could change what runs is not started, even when the digest matches. See [Values the digest does not see](#values-the-digest-does-not-see).
 - A server is not started when the registry today serves another integrity value or provenance for its locked version than the lock holds, or when that could not be checked. A spec that floats to a newer version is no reason on its own: the server is started at the locked version, and the drift is reported as `lock/version-drift`.
 - An npm or PyPI package starts in a new, empty temporary directory, which is removed afterwards. The registry is fixed to the one it was checked on, `--registry` or `--pypi-index`, and no user, global or project configuration file is read: `npm_config_registry`, `npm_config_userconfig` and `npm_config_globalconfig`, `PIP_CONFIG_FILE`, `PIP_INDEX_URL`, `UV_NO_CONFIG` and `UV_DEFAULT_INDEX` are set over the server's environment. A `node_modules`, `.npmrc`, `pip.conf` or `uv.toml` in the pull request does not change what it installs. A local command and an image start in the project root, since their files are there. Under a trusted lock a server that reads a file of the checkout through a container mount, a container option or a path in its configuration is not started, see [The trusted lock](#the-trusted-lock). A package launch that is not a registry package is never started, see [Values the digest does not see](#values-the-digest-does-not-see).

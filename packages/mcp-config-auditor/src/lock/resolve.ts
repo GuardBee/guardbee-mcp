@@ -11,6 +11,7 @@ import {
   type LockedProvenance,
   type ProvenanceResult,
 } from "@guardbee/guard-core";
+import { isModuleNotFound, missingSigstoreMessage, SIGNATURE_CHECK_PREFIX } from "./optional.js";
 
 /** Where and how registries are asked. Every field has a default for real use; tests pass their own. */
 export interface RegistryOptions {
@@ -31,8 +32,6 @@ export interface RegistryOptions {
 export function launchTarget(command: string | undefined, args: readonly string[]): LaunchTarget | undefined {
   return command ? parseLaunch(command, args) : undefined;
 }
-
-import { isModuleNotFound, missingSigstoreMessage, SIGNATURE_CHECK_PREFIX } from "./optional.js";
 
 let defaultVerifier: BundleVerifier | undefined;
 /** Why the Sigstore packages could not load, once they failed to. */

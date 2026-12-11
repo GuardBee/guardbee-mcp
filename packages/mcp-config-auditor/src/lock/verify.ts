@@ -36,6 +36,7 @@ export interface VerifyLockOptions extends ProjectOptions, RegistryOptions, Base
   env?: NodeJS.ProcessEnv;
   /** The listing client; tests pass their own. */
   list?: LiveOptions["list"];
+  /** Loads the listing client's package; tests pass one that fails, as when it is not installed. */
   loadListing?: LiveOptions["loadListing"];
   /** How git is run to read the lock at a base revision; tests pass their own. */
   git?: GitRunner;
@@ -155,7 +156,8 @@ function liveObservation(listing: Awaited<ReturnType<typeof listServer>>, locked
   };
 }
 
-const servers = (count: number) => `${count} server${count === 1 ? "" : "s"}`;
+/** `count` with "server" in the matching number, such as `1 server` or `0 servers`. */
+const serverCount = (count: number) => `${count} server${count === 1 ? "" : "s"}`;
 
 /** What the run tells about the trusted baseline: which lock the live listing was held to, or why nothing was started. */
 function baselineNotice(baseline: Baseline, started: number, skipped: number): string[] {
@@ -165,7 +167,7 @@ function baselineNotice(baseline: Baseline, started: number, skipped: number): s
       `This run builds a pull request, ${baseline.context}, and no trusted lock was found to compare with: ${baseline.reason}. No server was started for its live listing; the static checks ran for every server. Fetch the base branch and pass --base-ref, or use --live=off on pull requests.`,
     ];
   }
-  return [`Live listing started only servers whose entry is the same in the lock at ${baseline.label}: ${servers(started)} started, ${servers(skipped)} not started.`];
+  return [`Live listing started only servers whose entry is the same in the lock at ${baseline.label}: ${serverCount(started)} started, ${serverCount(skipped)} not started.`];
 }
 
 /**

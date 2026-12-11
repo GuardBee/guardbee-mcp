@@ -44,12 +44,13 @@ jobs:
       # A pull request writes the configuration and the lock, so on pull requests no server
       # is started: --live=off. On a push to main and on the schedule --live=auto starts each
       # locked server at its locked version to compare its tools. Pass only the secrets a
-      # server needs to list its tools, and only to those runs.
+      # server needs to list its tools, and only to those runs. startsWith also matches
+      # pull_request_target, which runs with the repository's secrets.
       # Delete this step and the upload below if the repo has no guardbee-lock.json.
       - name: MCP lockfile
         if: always()
         env:
-          LIVE: ${{ github.event_name == 'pull_request' && 'off' || 'auto' }}
+          LIVE: ${{ startsWith(github.event_name, 'pull_request') && 'off' || 'auto' }}
         run: npx -y @guardbee/security-suite@0 lock verify "--live=${LIVE}" --sarif-out=lock.sarif
 
       - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1

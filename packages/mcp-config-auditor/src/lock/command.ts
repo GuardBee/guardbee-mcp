@@ -34,23 +34,32 @@ records its integrity, provenance and, when it can start the server, its
 tool, prompt and resource template definitions in guardbee-lock.json.
 lock verify checks the configuration against that file without an MCP client.
 
+The trusted lock is the lock file whose entries decide which servers lock
+verify starts. It is the file --base-lock names, a path taken relative to the working directory,
+or guardbee-lock.json at the git revision --base-ref names, such as
+origin/main. Without either option, in a pull request run it is the lock at
+the base revision the CI names: on GitLab the merge base commit in
+CI_MERGE_REQUEST_DIFF_BASE_SHA when it is set, else the target branch as
+fetched to origin/<branch>, which is also what GitHub Actions uses. In any
+other run it is the checkout's own lock.
+
 lock verify starts a locked server to compare its definitions only when its
-entry matches the trusted lock. --base-ref reads guardbee-lock.json at a git
-revision, such as origin/main, and --base-lock reads a lock file from the
-working directory: a server is then started only when its entry is the same
-there and it is not a local command. In a GitHub pull request or a GitLab
-merge request the base branch is used when it was fetched as origin/<branch>;
-when no trusted lock can be read there, no server is started. --live=auto
-notes a server that was not started, --live=require fails it. Use --live=off
-on pull requests and --live=auto on the default branch or on a schedule.
+entry matches the trusted lock. Under a base lock, given or found in a pull
+request run, a server is also not started when it is a local command or
+reads a file of the checkout that its configuration names. A pull request
+run with no trusted lock starts no server. --live=auto notes a server that
+was not started, --live=require fails it. Use --live=off on pull requests and
+--live=auto on the default branch or on a schedule.
 Signature checks need Node.js 20.17 or 22.9 and later and the optional
 @sigstore packages; without them a package with an attestation cannot be
 checked and the command exits 2. Live listing needs the optional
 @guardbee/mcp-rug-pull-detector package, or --live=off.
 
 Exit codes: 0 ok, 1 a server could not be locked or verify found drift at
---fail-on, default high; 2 a usage error, an unreadable file or lock, or, for
-lock verify, a registry that could not be reached.
+--fail-on, default high; 2 a usage error, an unreadable file or lock, a
+missing optional package, a signature check that could not run, or, for lock
+verify, a registry that could not be reached or a --base-ref or --base-lock
+that cannot be read.
 `;
 
 class UsageError extends Error {}
