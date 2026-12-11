@@ -12,6 +12,7 @@ import {
   pinLaunchEnv,
   pinnedArgument,
   pypiAttestationToBundle,
+  trimTrailingSlashes,
   resolveNpmVersion,
   type BundleVerifier,
   type LaunchTarget,
@@ -254,6 +255,20 @@ describe("pinnedArgument", () => {
     expect(pinned).toEqual(["-y", "-p", "@scope/pkg@2.3.4", "pkg-bin", "--port", "1"]);
     expect(args[2]).toBe("@scope/pkg@^2");
     expect(pinLaunchArgs(["run", "--rm", "mcp/fetch"], parseLaunch("docker", ["run", "--rm", "mcp/fetch"])!, digest)).toEqual(["run", "--rm", `mcp/fetch@${digest}`]);
+  });
+
+  it("trims trailing slashes without a regex", () => {
+    expect(trimTrailingSlashes("https://pypi.test/")).toBe("https://pypi.test");
+    expect(trimTrailingSlashes("https://pypi.test///")).toBe("https://pypi.test");
+    expect(trimTrailingSlashes("https://pypi.test/simple")).toBe("https://pypi.test/simple");
+    expect(trimTrailingSlashes("https://pypi.test/a/b")).toBe("https://pypi.test/a/b");
+    expect(trimTrailingSlashes("/")).toBe("");
+    expect(trimTrailingSlashes("")).toBe("");
+    const many = `https://pypi.test${"/".repeat(200_000)}`;
+    const started = Date.now();
+    expect(trimTrailingSlashes(many)).toBe("https://pypi.test");
+    expect(pinLaunchEnv(parseLaunch("uvx", ["mcp-server-fetch"])!, { pypiIndex: many }).UV_INDEX_URL).toBe("https://pypi.test/simple");
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it("fixes the registry and turns off the config files of the package manager", () => {

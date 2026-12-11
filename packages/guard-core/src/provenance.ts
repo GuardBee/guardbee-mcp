@@ -147,6 +147,13 @@ export interface LaunchRegistries {
   pypiIndex?: string;
 }
 
+/** Drops every trailing slash. Trim with a loop to keep this linear. */
+export function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 /**
  * Environment variables that make the package manager of a launch install
  * from the registry its artifact was checked on, with no configuration file
@@ -164,7 +171,7 @@ export function pinLaunchEnv(target: LaunchTarget, registries: LaunchRegistries 
     return Object.fromEntries(Object.entries(pinned).flatMap(([key, value]) => [[`npm_config_${key}`, value], [`NPM_CONFIG_${key.toUpperCase()}`, value]]));
   }
   if (target.ecosystem === "pypi") {
-    const simple = `${(registries.pypiIndex ?? "https://pypi.org").replace(/\/+$/, "")}/simple`;
+    const simple = `${trimTrailingSlashes(registries.pypiIndex ?? "https://pypi.org")}/simple`;
     return { PIP_CONFIG_FILE: devNull, PIP_INDEX_URL: simple, UV_NO_CONFIG: "1", UV_DEFAULT_INDEX: simple, UV_INDEX_URL: simple };
   }
   return {};
