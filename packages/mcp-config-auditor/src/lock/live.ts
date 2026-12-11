@@ -40,7 +40,7 @@ const REFERENCE = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}/g;
  * Replaces `${VAR}` and VS Code's `${env:VAR}` with the variable's value, as
  * clients do when they start a server. Returns the names that are not set.
  */
-function expand(value: string, env: NodeJS.ProcessEnv, missing: Set<string>): string {
+export function expand(value: string, env: NodeJS.ProcessEnv, missing: Set<string>): string {
   return value.replace(REFERENCE, (whole, name: string) => {
     const resolved = env[name];
     if (resolved === undefined) {

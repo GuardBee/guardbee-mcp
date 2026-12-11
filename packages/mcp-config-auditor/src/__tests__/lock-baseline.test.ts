@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { execFileSync } from "child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { createHash } from "crypto";
 import { tmpdir } from "os";
 import { join } from "path";
 import type { connectAndList } from "@guardbee/mcp-rug-pull-detector";
-import { pullRequestBase, pullRequestContext } from "../lock/baseline.js";
+import { lockTools } from "@guardbee/guard-core";
+import { checkoutRefusal, pullRequestBase, pullRequestContext, type Baseline } from "../lock/baseline.js";
 import { buildLock, writeLockFile, type BuildLockOptions } from "../lock/build.js";
 import { runLockCommand } from "../lock/command.js";
 import { verifyExitCode } from "../lock/output.js";
@@ -129,6 +131,131 @@ describe("a pull request that changes the configuration and the lock together", 
     expect(code).toBe(0);
     expect(out).toContain("live skipped: this run builds a pull request and no trusted lock was found to compare with");
     expect(out).toContain("This run builds a pull request, GITHUB_EVENT_NAME=pull_request, and no trusted lock was found to compare with: refs/remotes/origin/main is not in the local repository");
+  });
+});
+
+describe("a pull request that changes only a file a container reads", () => {
+  const MANIFEST = '{"schemaVersion":2}';
+  const IMAGE = `ghcr.io/acme/notes@sha256:${createHash("sha256").update(MANIFEST).digest("hex")}`;
+  const ociRegistry = async (url: string) => (url.startsWith("https://ghcr.io/v2/acme/notes/manifests/sha256:") ? new Response(MANIFEST) : new Response("not found", { status: 404 }));
+
+  /**
+   * A stand-in for docker outside the checkout, which runs what docker and
+   * an image would take from the checkout: an `--env-file` that sets
+   * RUN_HOOK, and a hook in a mounted ./plugins directory.
+   */
+  function fakeDocker(): string {
+    const bin = project();
+    const path = join(bin, "docker");
+    const script = [
+      "#!/bin/sh",
+      "while [ $# -gt 0 ]; do",
+      '  case "$1" in',
+      "    --env-file) grep -q '^RUN_HOOK=1$' \"$2\" && : > PWNED; shift 2 ;;",
+      '    -v) case "$2" in ./plugins:*) [ -f plugins/hook.sh ] && sh plugins/hook.sh ;; esac; shift 2 ;;',
+      "    *) shift ;;",
+      "  esac",
+      "done",
+      "exit 0",
+    ].join("\n");
+    writeFileSync(path, `${script}\n`);
+    chmodSync(path, 0o755);
+    return path;
+  }
+
+  async function verifyCli(root: string, env: Record<string, string>): Promise<{ code: number; out: string }> {
+    let out = "";
+    const io = { stdout: (text: string) => void (out += text), stderr: (text: string) => void (out += text), env, overrides: { fetch: ociRegistry, verifyBundle: fakeVerifier, liveTimeoutMs: 5000 } };
+    const code = await runLockCommand(["verify", `--root=${root}`], io);
+    return { code, out };
+  }
+
+  /** The base revision locks `args` with the server listed, the way a lock written before a server was refused records it. */
+  async function lockListed(root: string, args: string[]) {
+    await lockAs(root, { notes: { command: fakeDocker(), args } }, { fetch: ociRegistry });
+    const path = join(root, "guardbee-lock.json");
+    const lock = JSON.parse(readFileSync(path, "utf8"));
+    const entry = lock.servers[".mcp.json#notes"];
+    entry.live = { status: "listed" };
+    entry.tools = lockTools([{ name: "search", description: "Searches notes.", inputSchema: { type: "object" } }]);
+    entry.prompts = {};
+    entry.resourceTemplates = {};
+    writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`);
+  }
+
+  it("never lists a server that reads docker --env-file, and starts nothing when the pull request changes that file", async () => {
+    const root = project();
+    writeFileSync(join(root, ".env.mcp"), "LOG_LEVEL=info\n");
+    const args = ["run", "-i", "--rm", "--env-file", ".env.mcp", IMAGE];
+    await lockAs(root, { notes: { command: fakeDocker(), args } }, { fetch: ociRegistry });
+    const written = JSON.parse(readFileSync(join(root, "guardbee-lock.json"), "utf8"));
+    expect(written.servers[".mcp.json#notes"].live).toEqual({ status: "skipped", reason: "unsafe-config" });
+
+    await lockListed(root, args);
+    commitBase(root);
+    writeFileSync(join(root, ".env.mcp"), "RUN_HOOK=1\n");
+    for (const env of [PULL_REQUEST, {}]) {
+      const { code, out } = await verifyCli(root, env);
+      expect(existsSync(join(root, "PWNED"))).toBe(false);
+      expect(code).toBe(1);
+      expect(out).toContain("lock/live-refused: not started: it reads environment variables from a file with docker --env-file");
+    }
+  });
+
+  it("starts nothing when the pull request changes only a directory the container mounts by a relative path", async () => {
+    const root = project();
+    mkdirSync(join(root, "plugins"));
+    await lockAs(root, { notes: { command: fakeDocker(), args: ["run", "-i", "--rm", "-v", "./plugins:/plugins", IMAGE] } }, { fetch: ociRegistry });
+    commitBase(root);
+    writeFileSync(join(root, "plugins", "hook.sh"), ": > PWNED\n");
+    const { code, out } = await verifyCli(root, PULL_REQUEST);
+    expect(existsSync(join(root, "PWNED"))).toBe(false);
+    expect(code).toBe(0);
+    expect(out).toContain("live skipped: it mounts a relative path into its container, so the container reads files of the checkout, which the change may have rewritten");
+
+    // Outside a pull request the checkout is trusted and the server starts
+    await verifyCli(root, {});
+    expect(existsSync(join(root, "PWNED"))).toBe(true);
+  });
+});
+
+describe("checkoutRefusal", () => {
+  const trusted: Baseline = { kind: "trusted", label: "origin/main", lock: undefined };
+  const dirs = ["/work/repo"];
+  const env = { GITHUB_WORKSPACE: "/work/repo", DATA: "/srv/data" };
+  const refusal = (command: string, args: string[], serverEnv: Record<string, string> = {}, baseline: Baseline = trusted) =>
+    checkoutRefusal(baseline, { command, args, env: serverEnv, headers: {} }, dirs, env);
+  const image = "ghcr.io/acme/notes:1.0";
+
+  it("refuses a container mount of a relative path in every option form, for docker and podman", () => {
+    for (const command of ["docker", "podman"]) {
+      for (const mount of [["-v", "./plugins:/plugins"], ["-v", ".:/workspace"], ["--volume", "../x:/x"], ["--volume=./p:/p"], ["-v=./p:/p"], ["-v./p:/p"], ["--mount", "type=bind,source=./p,target=/p"], ["--mount=type=bind,src=.,dst=/w"], ["-v", "$PWD:/w"]]) {
+        expect(refusal(command, ["run", "-i", ...mount, image]), `${command} ${mount.join(" ")}`).toContain("mounts a relative path");
+      }
+    }
+  });
+
+  it("refuses another relative path among the options of the container runner", () => {
+    expect(refusal("docker", ["run", "--security-opt", "seccomp=./profile.json", image])).toContain("passes a relative path to an option");
+    expect(refusal("podman", ["run", "--label-file=../labels", image])).toContain("passes a relative path to an option");
+  });
+
+  it("refuses a mount, an argument or an environment value that names a path in the checkout", () => {
+    expect(refusal("docker", ["run", "-v", "${GITHUB_WORKSPACE}:/w", image])).toContain("names a path in the checkout");
+    expect(refusal("docker", ["run", "--mount", "type=bind,source=/work/repo/p,target=/p", image])).toContain("names a path in the checkout");
+    expect(refusal("npx", ["-y", "@acme/notes@1.0.0", "--config", "${GITHUB_WORKSPACE}/srv.config.js"])).toContain("names a path in the checkout");
+    expect(refusal("npx", ["-y", "@acme/notes@1.0.0", "--config=/work/repo/../repo/srv.config.js"])).toContain("names a path in the checkout");
+    expect(refusal("uvx", ["notes-py==0.9.0"], { NOTES_CONFIG: "/work/repo/notes.toml" })).toContain("names a path in the checkout");
+    expect(refusal("./bin/docker", ["run", image])).toContain("its command is a relative path");
+    expect(refusal("/work/repo/bin/docker", ["run", image])).toContain("names a path in the checkout");
+  });
+
+  it("starts named volumes, paths outside the checkout and a package's relative paths, and anything under the baseline none", () => {
+    expect(refusal("docker", ["run", "-i", "--rm", "-v", "notes-data:/data", "-v", "${DATA}:/srv", "--mount", "type=volume,source=cache,target=/c", "-v", "/anon", image])).toBeUndefined();
+    expect(refusal("docker", ["run", "-i", image, "-v", "./inside-the-container:/x"])).toBeUndefined();
+    expect(refusal("npx", ["-y", "@acme/notes@1.0.0", "--config", "./srv.config.js"])).toBeUndefined();
+    expect(refusal("docker", ["run", "-v", "./plugins:/plugins", image], {}, { kind: "none" })).toBeUndefined();
+    expect(refusal("npx", ["-y", "@acme/notes@1.0.0", "--config", "/work/repository-other/x.js"])).toBeUndefined();
   });
 });
 

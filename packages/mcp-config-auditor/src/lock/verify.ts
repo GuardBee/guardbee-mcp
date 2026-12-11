@@ -14,7 +14,7 @@ import {
 } from "@guardbee/guard-core";
 import { discoverForLock, launchRegistries, LockCommandError, lockedRecord, projectPaths, readExistingLock, type ProjectOptions } from "./build.js";
 import { launchSecrets, listServer, scrub, type LiveOptions } from "./live.js";
-import { baselineRefusal, resolveBaseline, type Baseline, type BaselineOptions, type GitRunner } from "./baseline.js";
+import { baselineRefusal, checkoutDirectories, checkoutRefusal, resolveBaseline, type Baseline, type BaselineOptions, type GitRunner } from "./baseline.js";
 import { artifactLabel, artifactVersion, checkTarget, launchTarget, type RegistryOptions } from "./resolve.js";
 import type { DiscoveredServer } from "./sources.js";
 
@@ -176,10 +176,10 @@ function baselineNotice(baseline: Baseline, started: number, skipped: number): s
  * A server whose configuration or artifact differs from the lock, or could
  * not be checked, is not started: `lock/live-refused`. Neither is one the
  * trusted baseline does not let start: in a pull request the lock at the
- * base revision, see `resolveBaseline` and `baselineRefusal`. Throws
- * `LockCommandError`, exit code 2, when the lock, the configuration or a
- * trusted lock given by `baseRef` or `baseLock` cannot be read. A check that
- * could not run is listed in `errors`.
+ * base revision, see `resolveBaseline`, `baselineRefusal` and
+ * `checkoutRefusal`. Throws `LockCommandError`, exit code 2, when the lock,
+ * the configuration or a trusted lock given by `baseRef` or `baseLock`
+ * cannot be read. A check that could not run is listed in `errors`.
  */
 export async function verifyLock(options: VerifyLockOptions = {}): Promise<VerifyLockResult> {
   const paths = projectPaths(options);
@@ -195,6 +195,7 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
   const env = options.env ?? process.env;
   const live = options.offline ? "off" : (options.live ?? "auto");
   const baseline: Baseline = live === "off" ? { kind: "none" } : resolveBaseline(paths, options, env, options.git);
+  const checkout = baseline.kind === "none" ? [] : checkoutDirectories(paths.root, options.git);
   const skipped: string[] = [];
   let started = 0;
 
@@ -227,7 +228,7 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
     let liveSkipped: string | undefined;
     if (locked.live.status === "listed" && live !== "off") {
       const refused = refusal(locked, observation, check.registry, record.liveRefusal);
-      const gated = refused ? undefined : baselineRefusal(baseline, id, locked);
+      const gated = refused ? undefined : (baselineRefusal(baseline, id, locked) ?? checkoutRefusal(baseline, server.launch, checkout, env));
       if (refused) {
         observation.live = { status: "refused", reason: refused };
         liveState = "refused";

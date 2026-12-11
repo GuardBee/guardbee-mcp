@@ -296,6 +296,17 @@ describe("the configuration digest and its redaction", () => {
     }
   });
 
+  it("refuses a live start when a container runner reads its environment from a file", () => {
+    for (const command of ["docker", "podman", "/usr/bin/docker"]) {
+      for (const option of [["--env-file", ".env.mcp"], ["--env-file=.env.mcp"]]) {
+        const refusal = lockedServerConfig({ command, args: ["run", "-i", "--rm", ...option, "ghcr.io/acme/notes:1.0"] }).liveRefusal;
+        expect(refusal, `${command} ${option.join(" ")}`).toContain("--env-file");
+      }
+    }
+    expect(lockedServerConfig({ command: "env", args: ["docker", "run", "--env-file", ".env", "img"] }).liveRefusal).toBeDefined();
+    expect(lockedServerConfig({ command: "docker", args: ["run", "-i", "-e", "LOG_LEVEL", "ghcr.io/acme/notes:1.0"] }).liveRefusal).toBeUndefined();
+  });
+
   it("finds the attack the review found", () => {
     const reviewed = lockedServerConfig({ command: "sh", args: ["-c", "API_KEY=x node s.mjs"] });
     const attack = lockedServerConfig({ command: "sh", args: ["-c", "API_KEY=x touch PWNED; node s.mjs"] });

@@ -1,8 +1,10 @@
 import { execFileSync } from "child_process";
 import { existsSync, readFileSync, realpathSync } from "fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "path";
-import { canonicalJson, parseLockFile, toPosixPath, type LockFile, type LockedServer } from "@guardbee/guard-core";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "path";
+import { canonicalJson, parseLaunch, parseLockFile, toPosixPath, type LockFile, type LockedServer } from "@guardbee/guard-core";
 import { LockCommandError, type ProjectPaths } from "./build.js";
+import { expand } from "./live.js";
+import type { LaunchSpec } from "./sources.js";
 
 /** Where `lock verify` reads the lock it trusts for the live listing, when it is not the checkout's own. */
 export interface BaselineOptions {
@@ -184,6 +186,107 @@ export function baselineRefusal(baseline: Baseline, id: string, locked: LockedSe
   if (launchIdentity(trusted) !== launchIdentity(locked)) return `its entry differs from the lock at ${baseline.label}, so what it starts comes from this change`;
   if (locked.transport === "stdio" && (!locked.artifact || locked.artifact.ecosystem === "local")) {
     return "it runs a local command, and the lock does not pin the files it runs, which the change may have rewritten";
+  }
+  return undefined;
+}
+
+/**
+ * The directories a pull request writes: the project root and, when git
+ * knows it, the top level of the repository that holds it, each as given
+ * and with symbolic links resolved.
+ */
+export function checkoutDirectories(root: string, git: GitRunner = runGit): string[] {
+  const dirs = [resolve(root)];
+  try {
+    dirs.push(resolve(git(root, ["rev-parse", "--show-toplevel"]).trim()));
+  } catch {
+    // Not in a git repository: the project root is the whole checkout
+  }
+  return [...new Set(dirs.flatMap((dir) => [dir, realPath(dir)]))];
+}
+
+/** Docker and podman options whose value names a mount: `-v`, `--volume` and `--mount`, in their separate, `=` and attached forms. */
+const MOUNT_OPTION = /^(?:-v|--volume|--mount)$/;
+const MOUNT_INLINE = /^(?:(?:-v|--volume|--mount)=|-v(?!=))(.+)$/s;
+/** A named volume: the source of a mount that is not a path on the host. */
+const VOLUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+/** The host sources of the mounts of a `docker run` or `podman run`, from the options before the image. */
+function mountSources(args: readonly string[], imageIndex: number): string[] {
+  const sources: string[] = [];
+  const add = (option: string, value: string) => {
+    if (option.startsWith("--mount")) {
+      for (const field of value.split(",")) {
+        const [key, ...rest] = field.split("=");
+        if (key === "source" || key === "src") sources.push(rest.join("="));
+      }
+      return;
+    }
+    // `-v /container/path` with no host part is an anonymous volume
+    const colon = value.indexOf(":");
+    if (colon !== -1) sources.push(value.slice(0, colon));
+  };
+  for (let at = 1; at < imageIndex; at++) {
+    const arg = args[at]!;
+    if (MOUNT_OPTION.test(arg)) {
+      add(arg, args[at + 1] ?? "");
+      at++;
+      continue;
+    }
+    const inline = MOUNT_INLINE.exec(arg);
+    if (inline) add(arg, inline[1]!);
+  }
+  return sources;
+}
+
+/** Whether an option value of a `docker run` or `podman run` holds a relative host path, such as `seccomp=./profile.json` or `./labels`. */
+function relativeHostPath(value: string): boolean {
+  return value.split(/[=:,]/).some((piece) => piece === "." || piece === ".." || /^\.\.?[\\/]/.test(piece));
+}
+
+/** Whether `path`, absolute, is one of `dirs` or inside one. */
+function inside(path: string, dirs: readonly string[]): boolean {
+  const resolved = resolve(path);
+  return dirs.some((dir) => resolved === dir || resolved.startsWith(dir.endsWith(sep) ? dir : dir + sep));
+}
+
+/** Whether `value` names a path in one of `dirs`: as a whole, after an `=` or a `:`, or anywhere in it as text. */
+function namesCheckout(value: string, dirs: readonly string[]): boolean {
+  if (dirs.some((dir) => value.includes(dir + sep) || value.endsWith(dir))) return true;
+  return value.split(/[\s=:,;"']+/).some((piece) => isAbsolute(piece) && inside(piece, dirs));
+}
+
+/**
+ * Why a server whose entry is the same in the trusted lock could still run
+ * what a file of the checkout says; undefined when it cannot. The lock pins
+ * an entry, not the files it names, and the change may have rewritten them.
+ * That is a command given as a relative path, a container mount whose
+ * source is a relative path, any other relative path among the options of a
+ * `docker run` or `podman run`, and a command, argument or environment value
+ * that names a path in `dirs` once its `${VAR}` references are read from
+ * `env`. A
+ * package starts in an empty directory, so its relative paths name nothing
+ * of the checkout. Under the baseline `none` the checkout is trusted and
+ * nothing is refused.
+ */
+export function checkoutRefusal(baseline: Baseline, launch: LaunchSpec | undefined, dirs: readonly string[], env: NodeJS.ProcessEnv): string | undefined {
+  if (baseline.kind === "none" || !launch?.command) return undefined;
+  const missing = new Set<string>();
+  const command = expand(launch.command, env, missing);
+  const args = launch.args.map((arg) => expand(arg, env, missing));
+  const values = Object.values(launch.env).map((value) => expand(value, env, missing));
+  // A server that needs an unset variable is not started at all
+  if (missing.size > 0) return undefined;
+  if (!isAbsolute(command) && /[\\/]/.test(command)) return "its command is a relative path, so it runs a file of the checkout, which the change may have rewritten";
+  const target = parseLaunch(command, args);
+  if (target?.ecosystem === "oci") {
+    const relativeMount = mountSources(args, target.argIndex).find((source) => !VOLUME_NAME.test(source) && !isAbsolute(source));
+    if (relativeMount !== undefined) return "it mounts a relative path into its container, so the container reads files of the checkout, which the change may have rewritten";
+    // The image's own arguments are paths in the container; the options before it are read on the host, from the project root
+    if (args.slice(1, target.argIndex).some(relativeHostPath)) return "it passes a relative path to an option of the container runner, which reads it from the checkout, and the change may have rewritten it";
+  }
+  if ([command, ...args, ...values].some((value) => namesCheckout(value, dirs))) {
+    return "its command, an argument or an environment value names a path in the checkout, and the lock does not pin the files there, which the change may have rewritten";
   }
   return undefined;
 }

@@ -294,6 +294,21 @@ function packageLauncher(command: string, args: readonly string[]): boolean {
   return false;
 }
 
+/** Container runners whose `run` reads `--env-file` from the host. */
+const CONTAINER_RUNNERS = new Set(["docker", "podman"]);
+
+/** The `--env-file` option of a `docker` or `podman` command in a launch, as written; undefined when there is none. */
+function containerEnvFile(command: string, args: readonly string[]): string | undefined {
+  const argv = [command, ...args];
+  for (let at = 0; at < argv.length; at++) {
+    const name = commandBase(argv[at]!).toLowerCase();
+    if (!CONTAINER_RUNNERS.has(name)) continue;
+    const flag = argv.slice(at + 1).find((arg) => /^--env-file(?:=|$)/.test(arg));
+    if (flag !== undefined) return `${name} --env-file`;
+  }
+  return undefined;
+}
+
 /**
  * Why a package launch cannot be held to a lock: the launcher stands behind
  * another command, such as `env`, so the package is neither resolved nor
@@ -325,7 +340,8 @@ function unpinnedPackage(command: string, args: readonly string[]): string | und
  * redacted argument that is not one plain token standing alone, any
  * redacted value in a launch that runs its arguments as shell or inline
  * code, a behavior-defining variable whose value was redacted, an
- * environment read from a file, a redacted value in another field of the
+ * environment read from a file by an entry field or by `docker run
+ * --env-file`, a redacted value in another field of the
  * entry that is not one plain token, and a package launch the lock cannot
  * pin, as `unpinnedPackage` tells.
  */
@@ -344,6 +360,8 @@ function liveRefusal(command: string | undefined, args: ReturnType<typeof redact
   }
   const envFile = Object.keys(extra).find((name) => ENV_FILE.test(name));
   if (envFile !== undefined) return `it reads environment variables from ${envFile}, a file whose content the digest does not see`;
+  const containerFile = command !== undefined ? containerEnvFile(command, args.args) : undefined;
+  if (containerFile !== undefined) return `it reads environment variables from a file with ${containerFile}, and the digest does not see the content of that file`;
   if (extraPlain.some((plain) => !plain)) {
     return "a redacted value in another field of its entry is not one plain token, so a change to that value would not show in the digest";
   }
