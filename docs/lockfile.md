@@ -240,7 +240,7 @@ A server that runs a registry package has an `artifact` and a `provenance` inste
 | `command`, `args` | stdio only. The command as configured and its arguments in order, with secret values replaced by `[redacted]`. Only the value goes: the argument after a secret flag such as `--token`, the value of `--api-key=` or `API_KEY=` up to the next space or its closing quote, a provider token format and a URL password. The rest of an argument stays, so `sh -c "API_KEY=x node s.mjs"` is written as `API_KEY=[redacted] node s.mjs`. A `${VAR}` reference is kept as written. |
 | `url` | http only. The URL without credentials, query values and fragment. |
 | `envKeys`, `headerKeys` | The names, sorted, of the environment variables and HTTP headers the configuration sets. Their values are never written. |
-| `digest` | `sha256:` and the hash of the redacted values above and the transport. The command goes in as written, so `npx` and `./scripts/npx` differ. The values of the [behavior-defining variables](#behavior-defining-variables) go in too, as written, without their URL user info, query values, fragment and secrets. Of every other variable only the name goes in. These values reach the digest only: the file holds their names in `envKeys` and nothing else. Every other field of the entry goes into the digest as well, see [Other fields of an entry](#other-fields-of-an-entry). `${VAR}` is not resolved first, so the digest is the same on every machine and in the gateway. |
+| `digest` | `sha256:` and the hash of the redacted values above and the transport. The command goes in as written, so `npx` and `./scripts/npx` differ. The value of every environment variable goes in too, as written, so a variable no rule knows is covered like any other. A URL loses its user info, query values and fragment, and a secret is replaced by `[redacted]`: a provider token format, or any value under a name that holds `key`, `secret`, `token`, `password`, `passwd`, `credential` or `private key`, short ones too. A value that is only a `${VAR}` reference stays as written. The order of the variables does not matter. These values reach the digest only: the file holds their names in `envKeys` and nothing else. Every other field of the entry goes into the digest as well, see [Other fields of an entry](#other-fields-of-an-entry). `${VAR}` is not resolved first, so the digest is the same on every machine and in the gateway. |
 
 #### Other fields of an entry
 
@@ -258,7 +258,7 @@ An entry of a proxy upstream without a `gatewayDigest` is read, and its gateway 
 
 #### Behavior-defining variables
 
-These environment variables decide what runs, where it installs from or where it connects, so their values are part of the digest. `*` stands for any characters, and case does not matter:
+Every environment value is part of the digest. These variables decide what runs, where it installs from or where it connects, so a redacted value in one of them also refuses a live start, see below. `*` stands for any characters, and case does not matter:
 
 `PATH`, `LD_*`, `DYLD_*`, `GCONV_PATH`, `NODE_*`, `npm_config_*`, `NPM_CONFIG_*`, `COREPACK_*`, `PYTHON*`, `PIP_*`, `UV_*`, `DENO_*`, `BUN_*`, `GIT_*`, `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS`, `CLASSPATH`, `DOTNET_*`, `CORECLR_*`, `COMPlus_*`, `PERL5*`, `PERLLIB`, `RUBY*`, `GEM_*`, `BUNDLE_*`, `CARGO_*`, `PREFIX`, `HOME`, `USERPROFILE`, `XDG_*`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `SSL_CERT_*`, `OPENSSL_*`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `NO_PROXY`, `*_PROXY`, `*_URL`, `*_URI`, `*_HOST`, `*_ENDPOINT`, `*_BASE`
 
@@ -438,7 +438,7 @@ The same command runs as `guardbee-mcp-config-auditor lock verify`. `--root`, `-
 For every configured server, in this order:
 
 1. Coverage. A configured server that is not in the lock is a finding. A lock entry that is not configured any more is a finding too.
-2. The configuration digest, over the command as written, the behavior-defining environment values and every other field of the entry.
+2. The configuration digest, over the command as written, every environment value and every other field of the entry.
 3. The version. The configured spec is resolved on the registry today. When the result is not the locked version, the client would run something nobody reviewed.
 4. The integrity value of the locked version, fetched again from the registry.
 5. Provenance. A drop in status, and a change of repository, owner, signer or issuer.
@@ -455,7 +455,7 @@ Severity is the default. `--fail-on` decides which severities fail the run.
 | `lock/not-locked` | high | MCP04 | A configured server has no entry in the lock. |
 | `lock/stale-entry` | low | MCP04 | An entry in the lock is not configured any more. A renamed server shows as this and as `lock/not-locked`. |
 | `lock/duplicate-server` | high | MCP04 | One file defines two servers under one name, such as one under `servers` and one under `mcpServers`. Neither is checked or started, and `guardbee lock` refuses the file with exit code 1. Keep one. |
-| `lock/config-changed` | high | MCP04 | The command as written, the arguments, the URL, the values of the behavior-defining environment variables or the environment and header names differ from the locked configuration. |
+| `lock/config-changed` | high | MCP04 | The command as written, the arguments, the URL, the values of the environment variables or the environment and header names differ from the locked configuration. |
 | `lock/gateway-config-changed` | high | MCP04 | The `sandbox`, `network`, `auth`, `protocol`, `transport` or `provenance` settings of a `guardbee-proxy.yaml` upstream differ from the locked `gatewayDigest`. A change to `lockEntry` alone does not. |
 | `lock/version-drift` | high | MCP04 | The configured spec resolves to another version or digest than the locked one, or the configuration names another exact version. |
 | `lock/integrity-mismatch` | critical | MCP04 | The registry serves other files under the locked version. |
@@ -710,7 +710,7 @@ When a name matches several entries, or `lockEntry` names an entry that is not i
 | Prompt changed or added | Hidden from `prompts/list`. `prompts/get` refuses it. When the prompts cannot be listed again, `prompts/get` is refused as `lock:unchecked`. | Listed, with a warning. |
 | Tool or prompt removed | A warning. | A warning. |
 
-The configuration digest is computed from the config file as it is written, before `${VAR}` is resolved, so it is the one `guardbee lock` computed and holds no secret value. It covers what the artifact checks do not: a local command, an http URL, the arguments, the environment and its behavior-defining values.
+The configuration digest is computed from the config file as it is written, before `${VAR}` is resolved, so it is the one `guardbee lock` computed and holds no secret value. It covers what the artifact checks do not: a local command, an http URL, the arguments, the environment and its values.
 
 Under `enforce` a locked npm or PyPI package starts with its registry fixed to the one the gateway checked it on, `provenance.registry` or `provenance.pypiIndex`, and with no user or global npm config file, no `pip.conf` and no `uv.toml`: the variables `npm_config_registry`, `npm_config_userconfig` and `npm_config_globalconfig`, `PIP_CONFIG_FILE`, `PIP_INDEX_URL`, `UV_NO_CONFIG` and `UV_DEFAULT_INDEX` are set over the upstream's own environment. The gateway does not change its working directory, since a server may read files there. npm still reads the `.npmrc` of that directory for the keys these do not set, and `npx` runs a copy of the package from its `node_modules` when one is installed at the locked version. Start the gateway from a directory that a pull request cannot write to, or one without `node_modules` and `.npmrc`. Under `warn` the environment is the configured one.
 
@@ -774,7 +774,7 @@ Also not covered:
 - **Changes to the lock file itself.** The file has no signature and no hash of its own. Whoever can change it can change what it says, and can recompute a hash too. The protection is code review of every change, and a `CODEOWNERS` entry.
 - **What a server does.** A lock compares definitions and artifacts, not behavior. A server can keep its tool descriptions and still do something else, and code that you locked can be malicious. Provenance says where a package was built, not that it is safe.
 - **Dependencies of a package.** The integrity covers the tarball of the server. What it installs when it starts, for example its own dependencies, is not locked.
-- **Environment values that do not steer a launch.** Of the variables outside [the behavior-defining list](#behavior-defining-variables) only the name is in the digest, so a changed value, such as a token or a flag, is not seen. A program that reads its endpoint or its code from a variable with another name is not covered.
+- **Secrets in the environment.** A secret value is left out of the digest, so a changed token is not seen. That does not matter for a token that only authenticates, and a secret in a behavior-defining variable refuses a live start. A program that takes its endpoint or its code from a secret-looking value is not covered.
 - **Secret values.** A redacted value can change to another plain token without a finding: that is the point of leaving it out. Where such a change could alter what runs, the server is never started, see [Values the digest does not see](#values-the-digest-does-not-see).
 - **Servers that need credentials to list.** They are skipped, and their tools are not locked. An http server that needs a header is always skipped.
 - **Servers whose lists vary.** A server that returns different tools per user, per time or per run fails `lock verify` on its own. Lock it with `--live=off`, or accept the findings.

@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
 
 // A real MCP server for the lock tests. It serves a tool, a prompt and a
-// resource template. LOCK_FIXTURE selects what changes:
+// resource template. The first line of .lock-fixture-mode in the working
+// directory selects what changes, and a file is used because every env value
+// and argument is part of the configuration digest:
 //   clean    the definitions as locked
 //   rugpull  the tool description carries instructions and a workflow command
 //   schema   the tool takes one more argument
 //   secret   the tool description carries a token, built here so no file holds one
 //   crash    the process exits before it answers
-const mode = process.env.LOCK_FIXTURE ?? "clean";
+const modeFile = join(process.cwd(), ".lock-fixture-mode");
+const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8").trim() : "clean";
 if (mode === "crash") process.exit(3);
 
 const descriptions = {

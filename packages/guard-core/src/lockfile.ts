@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { sep } from "node:path";
 import { z } from "zod";
-import { behaviorEnvValues, redactFieldValue, redactLaunchArgs, sanitizeUrl } from "./config-redaction.js";
+import { behaviorEnvName, envDigestValues, redactFieldValue, redactLaunchArgs, sanitizeUrl } from "./config-redaction.js";
 import { describeDefinitionChange, type DefinitionKind } from "./definition-change.js";
 import { commandBase, parseLaunch, type ProvenanceResult, type ProvenanceStatus } from "./provenance.js";
 import {
@@ -184,7 +184,7 @@ export interface LockConfigInput {
   command?: string;
   args?: readonly string[];
   envKeys?: readonly string[];
-  /** The values of the behavior-defining variables, as `behaviorEnv` gives them. */
+  /** The values of every environment variable, as `envDigestValues` gives them. */
   env?: Readonly<Record<string, string>>;
   headerKeys?: readonly string[];
   url?: string;
@@ -195,8 +195,7 @@ export interface LockConfigInput {
 /**
  * `sha256:<hex>` of a configuration: the transport, the command as written,
  * a relative path included, the args in order, the sorted env and header
- * names, the values of the env variables that decide what runs or where it
- * connects, the URL, and every other field of the entry, as canonical JSON.
+ * names, the values of every env variable, the URL, and every other field of the entry, as canonical JSON.
  * An entry with no other field gives the digest it gave before they were
  * covered. Pass redacted values only: the hash of a low-entropy secret gives
  * the secret away.
@@ -367,8 +366,8 @@ export interface LockedServerConfig {
 /**
  * The lock's record of a configured server: transport, then the command, the
  * redacted args, env and header names and the sanitized URL with their
- * digest. Env values are never written; the digest covers those
- * `behaviorEnvValues` keeps. The config auditor and the proxy both build it
+ * digest. Env values are never written; the digest covers every
+ * value `envDigestValues` gives. The config auditor and the proxy both build it
  * here, so the same configuration gives the same digest in both.
  */
 export function lockedServerConfig(server: ServerLaunchConfig): LockedServerConfig {
@@ -376,7 +375,7 @@ export function lockedServerConfig(server: ServerLaunchConfig): LockedServerConf
   const env = server.env ?? {};
   const stdio = transport === "stdio" && server.command ? server.command : undefined;
   const args = redactLaunchArgs(stdio !== undefined ? (server.args ?? []) : []);
-  const behavior = behaviorEnvValues(env);
+  const envDigest = envDigestValues(env);
   const extra = redactFieldValue(server.extra ?? {});
   const input: LockConfigInput = {
     transport,
@@ -390,9 +389,9 @@ export function lockedServerConfig(server: ServerLaunchConfig): LockedServerConf
     envKeys: [...input.envKeys!],
     headerKeys: [...input.headerKeys!],
     ...(input.url !== undefined ? { url: input.url } : {}),
-    digest: lockConfigDigest({ ...input, env: behavior.values, extra: extra.value as Record<string, unknown> }),
+    digest: lockConfigDigest({ ...input, env: envDigest.values, extra: extra.value as Record<string, unknown> }),
   };
-  const refusal = transport === "stdio" ? liveRefusal(stdio, args, behavior.redacted, server.extra ?? {}, extra.plain) : undefined;
+  const refusal = transport === "stdio" ? liveRefusal(stdio, args, envDigest.removed.map((item) => item.name).filter(behaviorEnvName), server.extra ?? {}, extra.plain) : undefined;
   return { transport, config, ...(refusal !== undefined ? { liveRefusal: refusal } : {}) };
 }
 

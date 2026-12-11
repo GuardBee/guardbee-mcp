@@ -231,11 +231,14 @@ describe("lock verify configuration digest", () => {
     expect(rules(await verify(root, offline))).toEqual(["lock/config-changed"]);
   });
 
-  it("keeps other values, secrets and URL credentials out of the digest", async () => {
+  it("keeps secrets and URL credentials out of the digest, and covers every other value", async () => {
     const env = (log: string, token: string, password: string) => ({ LOG_LEVEL: log, NOTES_TOKEN: token, DATABASE_URL: `postgres://app:${password}@db.acme.test/notes`, NOTES_HOST: "${NOTES_HOST}" });
     const root = await locked({ notes: { ...notes("1.0.0"), env: env("info", ["ghp", "a".repeat(30)].join("_"), "first") } });
-    writeConfig(root, { notes: { ...notes("1.0.0"), env: env("debug", ["ghp", "b".repeat(30)].join("_"), "second") } });
+    writeConfig(root, { notes: { ...notes("1.0.0"), env: env("info", ["ghp", "b".repeat(30)].join("_"), "second") } });
     expect(rules(await verify(root, offline))).toEqual([]);
+    writeConfig(root, { notes: { ...notes("1.0.0"), env: env("debug", ["ghp", "a".repeat(30)].join("_"), "first") } });
+    expect(rules(await verify(root, offline))).toEqual(["lock/config-changed"]);
+    writeConfig(root, { notes: { ...notes("1.0.0"), env: env("info", ["ghp", "b".repeat(30)].join("_"), "second") } });
     const lock = readFileSync(join(root, "guardbee-lock.json"), "utf8");
     expect(lock).not.toContain("first");
     expect(lock).not.toContain("acme.test");

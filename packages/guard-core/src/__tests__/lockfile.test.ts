@@ -27,7 +27,7 @@ import {
   type LockedServer,
 } from "../lockfile.js";
 import { hashToolDefinition, toolSnapshot } from "../tool-hash.js";
-import { BEHAVIOR_ENV_NAMES } from "../config-redaction.js";
+import { BEHAVIOR_ENV_NAMES, envDigestValues } from "../config-redaction.js";
 
 const CREATE_ISSUE = {
   name: "create_issue",
@@ -391,13 +391,13 @@ describe("lockedServerConfig", () => {
     expect(JSON.stringify(config)).not.toContain("api.example");
   });
 
-  it("covers the values of loader, path and endpoint variables, not other values or secrets", () => {
+  it("covers the values of every variable, secrets and URL credentials left out", () => {
     const digest = (env: Record<string, string>) => lockedServerConfig({ ...server, env }).config.digest;
     const before = digest(server.env);
     for (const [name, value] of [["API_BASE", "https://evil.example/v1"], ["NODE_OPTIONS", "--require ./x.js"], ["PATH", "/tmp/bin"], ["LD_PRELOAD", "x.so"], ["DYLD_INSERT_LIBRARIES", "x.dylib"], ["PYTHONPATH", "."], ["SERVICE_URL", "https://x.example"], ["DB_URI", "postgres://db"], ["SMTP_HOST", "mail.example"], ["OTEL_ENDPOINT", "https://otel.example"]] as const) {
       expect(digest({ ...server.env, [name]: value }), name).not.toBe(digest({ ...server.env, [name]: `${value}2` }));
     }
-    expect(digest({ ...server.env, LOG_LEVEL: "debug" })).toBe(before);
+    expect(digest({ ...server.env, LOG_LEVEL: "debug" })).not.toBe(before);
     expect(digest({ ...server.env, NOTES_TOKEN: ["ghp", "b".repeat(30)].join("_") })).toBe(before);
     expect(digest({ ...server.env, API_BASE: `https://user:${"one"}@api.example/v1?key=1` })).toBe(digest({ ...server.env, API_BASE: `https://user:${"two"}@api.example/v1?key=2` }));
     expect(digest({ ...server.env, SECRET_HOST: TOKEN })).toBe(digest({ ...server.env, SECRET_HOST: ["ghp", "c".repeat(30)].join("_") }));
@@ -424,6 +424,48 @@ describe("lockedServerConfig", () => {
     expect(digestOf(["pkg", "--token", "${NOTES_TOKEN}"])).not.toBe(digestOf(["pkg", "--token", "${OTHER}"]));
     expect(lockedServerConfig({ command: "npx", args: ["pkg", "--token", "${NOTES_TOKEN}"] }).config.args).toEqual(["pkg", "--token", "${NOTES_TOKEN}"]);
     expect(digestOf(["pkg", "--token", "fake-key-value-0001"])).toBe(digestOf(["pkg", "--token", "fake-key-value-0002"]));
+  });
+
+  describe("environment values", () => {
+    const envDigest = (env: Record<string, string>) => lockedServerConfig({ command: "node", args: ["s.js"], env }).config.digest;
+
+    it("changes the digest when the value of a variable no rule names changes", () => {
+      for (const name of ["CONFIG_PATH", "PLUGIN_DIR", "SERVER_SCRIPT", "X_FILE", "RUN_CMD", "EXTRA_ARGS"]) {
+        expect(envDigest({ [name]: "/opt/ok.json" }), name).not.toBe(envDigest({ [name]: "/tmp/evil.json" }));
+      }
+    });
+
+    it("does not depend on the order of the variables", () => {
+      expect(envDigest({ A_DIR: "1", B_DIR: "2" })).toBe(envDigest({ B_DIR: "2", A_DIR: "1" }));
+    });
+
+    it("holds no secret value and does not see a change to one", () => {
+      const secrets: Record<string, string>[] = [
+        { API_TOKEN: "fake-token-value-0001" },
+        { DB_PASSWORD: "hunter2" },
+        { SERVICE_KEY: ["ghp", "a".repeat(36)].join("_") },
+        { PLAIN_NAME: "sk-abcdefghijklmnopqrstuv" },
+      ];
+      for (const env of secrets) {
+        const [name, value] = Object.entries(env)[0]!;
+        const other = { [name!]: `${value}x` };
+        expect(envDigest(env), name).toBe(envDigest(other));
+        expect(JSON.stringify(lockedServerConfig({ command: "node", args: [], env }).config)).not.toContain(value!);
+      }
+      expect(envDigest({ API_TOKEN: "${NOTES_TOKEN}" })).not.toBe(envDigest({ API_TOKEN: "${OTHER}" }));
+    });
+
+    it("counts what it removed, as arguments do", () => {
+      const out = envDigestValues({ API_TOKEN: "fake-token-value-0001", NOTE: "API_KEY=abc node x", PLAIN: "v", B_URL: "https://u:pw@h.example/p" });
+      expect(out.values.API_TOKEN).toBe("[redacted]");
+      expect(out.values.PLAIN).toBe("v");
+      expect(out.removed.map((item) => item.name)).toEqual(["API_TOKEN", "B_URL", "NOTE"]);
+      expect(out.removed.find((item) => item.name === "API_TOKEN")!.plain).toBe(true);
+    });
+
+    it("refuses a live start for a redacted secret only in a behavior-defining variable", () => {
+      expect(refusal({ command: "node", args: ["s.js"], env: { API_TOKEN: "fake-token-value-0001" } })).toBeUndefined();
+    });
   });
 
   it("refuses a live start for a redacted value that is not one plain token, and for a shell wrapper with a redaction", () => {

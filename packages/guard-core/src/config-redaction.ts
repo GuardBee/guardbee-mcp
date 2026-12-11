@@ -253,8 +253,9 @@ export function redactFieldValue(value: unknown, key = ""): RedactedField {
 
 /**
  * Environment variables that change what a server runs, where it installs
- * from or where it connects, so their values are part of a configuration's
- * identity: loader and search paths, the settings of npm, npx, pip, uv,
+ * from or where it connects. Every variable's value is in the digest, but a
+ * secret removed from one of these could change what runs, so a live start
+ * is refused then: loader and search paths, the settings of npm, npx, pip, uv,
  * Python, Node.js, Deno, Bun, git, the JVM, .NET, Perl, Ruby and Cargo,
  * the install prefix, the home and config directories, proxies, CA bundles
  * and the OpenSSL config, shell start-up files, and endpoints by the usual
@@ -311,7 +312,7 @@ export const BEHAVIOR_ENV_NAMES: readonly string[] = [
 
 const BEHAVIOR_ENV = new RegExp(`^(?:${BEHAVIOR_ENV_NAMES.map((name) => name.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")).join("|")})$`, "is");
 
-/** Whether an environment variable's value, not only its name, is part of a configuration digest. */
+/** Whether a variable steers a launch, so that removing a secret from its value must refuse a live start. */
 export function behaviorEnvName(name: string): boolean {
   return BEHAVIOR_ENV.test(name);
 }
@@ -345,41 +346,46 @@ function envUrl(raw: string): { text: string; plain: boolean[] } {
   return replaceSpans(raw, [...spans, ...tokenSpans(raw)]);
 }
 
-/** The behavior-defining environment of a configuration, as a digest holds it, and the names whose value was partly or wholly removed. */
-export interface BehaviorEnv {
+/** The environment of a configuration as a digest holds it, and what was partly or wholly removed from it. */
+export interface EnvDigest {
   values: Record<string, string>;
-  /** Variables whose value went into `values` redacted, sorted: a change to what was removed does not show in a digest. */
-  redacted: string[];
+  /** One entry per variable whose value went into `values` redacted, sorted by name: a change to what was removed does not show in a digest. `plain` is true when each removed value is one plain token. */
+  removed: { name: string; plain: boolean }[];
 }
 
 /**
- * The values of the behavior-defining variables in `env`, as a digest may
- * hold them: a URL without its user info, query values and fragment, a
- * value that looks like a secret as `[redacted]`, anything else as written,
- * with URL passwords and provider tokens removed. A value is not trimmed or
- * normalized. `${VAR}` references stay
- * unresolved, so the digest is the same on every machine. Other variables
- * are left out: only their names count.
+ * The values of every variable in `env`, as a digest may hold them: a URL
+ * without its user info, query values and fragment, a value that looks like
+ * a secret as `[redacted]`, anything else as written, with URL passwords and
+ * provider tokens removed. A value is not trimmed or normalized. `${VAR}`
+ * references stay unresolved, so the digest is the same on every machine.
+ * Names are sorted, so the order of `env` does not matter. No name is left
+ * out: a variable that no rule knows is covered like any other.
  */
-export function behaviorEnvValues(env: Readonly<Record<string, string>>): BehaviorEnv {
+export function envDigestValues(env: Readonly<Record<string, string>>): EnvDigest {
   const kept = new Map<string, string>();
-  const redacted: string[] = [];
-  for (const [name, value] of Object.entries(env)) {
-    if (!behaviorEnvName(name)) continue;
-    let text: string;
-    let removed: boolean;
-    if (sensitiveEnvValue(name, value) || looksLikeSecret(value)) ({ text, removed } = { text: REDACTED, removed: true });
-    else {
-      const out = URL_VALUE.test(value) ? envUrl(value) : redactText(value);
-      ({ text, removed } = { text: out.text, removed: out.plain.length > 0 });
+  const removed: { name: string; plain: boolean }[] = [];
+  for (const name of Object.keys(env).sort(compareNames)) {
+    const value = env[name]!;
+    if (digestSecret(name, value)) {
+      kept.set(name, REDACTED);
+      removed.push({ name, plain: PLAIN_VALUE.test(value) });
+      continue;
     }
-    kept.set(name, text);
-    if (removed) redacted.push(name);
+    const out = URL_VALUE.test(value) ? envUrl(value) : redactText(value);
+    kept.set(name, out.text);
+    if (out.plain.length > 0) removed.push({ name, plain: out.plain.every(Boolean) });
   }
-  return { values: Object.fromEntries(kept), redacted: redacted.sort() };
+  return { values: Object.fromEntries(kept), removed };
 }
 
-/** The values of the behavior-defining variables in `env`, as `behaviorEnvValues` gives them. */
-export function behaviorEnv(env: Readonly<Record<string, string>>): Record<string, string> {
-  return behaviorEnvValues(env).values;
+/** A secret for the digest: a token format, or any value under a secret name, short ones too, since the hash of a short secret gives it away. A URL is cut by `envUrl` instead. */
+function digestSecret(name: string, value: string): boolean {
+  if (sensitiveEnvValue(name, value)) return true;
+  const trimmed = value.trim();
+  return SENSITIVE_KEY.test(name) && trimmed !== "" && !PLACEHOLDER.test(trimmed) && !/^https?:\/\//i.test(trimmed);
+}
+
+function compareNames(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }

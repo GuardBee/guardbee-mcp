@@ -47,7 +47,7 @@ interface Segment {
 interface Shape {
   command: Segment[];
   args: Segment[][];
-  /** Name segments, then value segments; only behavior-defining values are generated, since other values are left out by design. */
+  /** Name segments, then value segments; values of any variable count. */
   env: { name: Segment[]; value: Segment[] }[];
   /** The other fields of the entry. `wrap` says how the value is written: a string, in an array, in a table, or as a JSON literal such as `true`. */
   extra: { name: Segment[]; value: Segment[]; wrap: Wrap }[];

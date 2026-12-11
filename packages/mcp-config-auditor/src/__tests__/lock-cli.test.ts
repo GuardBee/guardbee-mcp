@@ -46,7 +46,12 @@ function writeConfig(root: string, servers: Record<string, unknown>) {
 const password = ["fake", "pass", "0003"].join("-");
 const SECRETS = ["fake-key-value-0001", "fake-token-value-0002", password, "fake-query-0004", "fake-bearer-0005"];
 
-const notes = (mode = "clean") => ({ command: "node", args: [fixtureServer, "--api-key", "fake-key-value-0001"], env: { LOCK_FIXTURE: mode, NOTES_TOKEN: "fake-token-value-0002" } });
+// The fixture's mode goes to the server in a file of the project root. Every env value and argument is in the configuration digest, so a mode in the configuration would be a configuration change.
+let modeRoot = "";
+const notes = (mode = "clean") => {
+  if (modeRoot) writeFileSync(join(modeRoot, ".lock-fixture-mode"), mode);
+  return { command: "node", args: [fixtureServer, "--api-key", "fake-key-value-0001"], env: { NOTES_TOKEN: "fake-token-value-0002" } };
+};
 const docs = { url: `https://user:${password}@mcp.example.com/mcp?key=fake-query-0004`, headers: { Authorization: "Bearer fake-bearer-0005" } };
 
 describe("guardbee lock and lock verify with a live stdio server", () => {
@@ -55,6 +60,7 @@ describe("guardbee lock and lock verify with a live stdio server", () => {
 
   beforeAll(async () => {
     root = project({ notes: notes(), docs });
+    modeRoot = root;
     const locked = await run(root, []);
     expect(locked.stderr).toBe("");
     expect(locked.code).toBe(0);
