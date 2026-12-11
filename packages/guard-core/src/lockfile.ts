@@ -340,11 +340,11 @@ function unpinnedPackage(command: string, args: readonly string[]): string | und
  * redacted argument that is not one plain token standing alone, any
  * redacted value in a launch that runs its arguments as shell or inline
  * code, a behavior-defining variable whose value was redacted, an
- * environment value that was redacted and is not one plain token, an
- * environment read from a file by an entry field or by `docker run
- * --env-file`, a redacted value in another field of the
- * entry that is not one plain token, and a package launch the lock cannot
- * pin, as `unpinnedPackage` tells.
+ * environment value that was redacted and is not plain as `envDigestValues`
+ * reads it, an environment read from a file by an entry field or by `docker
+ * run --env-file`, a redacted value in another field of the entry that is
+ * not one plain token, and a package launch the lock cannot pin, as
+ * `unpinnedPackage` tells.
  */
 function liveRefusal(command: string | undefined, args: ReturnType<typeof redactLaunchArgs>, envRemoved: EnvDigest["removed"], extra: Readonly<Record<string, unknown>>, extraPlain: readonly boolean[]): string | undefined {
   if (command !== undefined && args.removed.length > 0) {

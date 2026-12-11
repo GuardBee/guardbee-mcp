@@ -55,6 +55,13 @@ const URL_VALUE = /^[a-z][a-z0-9+.-]*:\/\//i;
  * a digest that does not see the value still sees everything that runs.
  */
 const PLAIN_VALUE = /^[A-Za-z0-9_+=:@,.][A-Za-z0-9_+=:@,.-]*$/;
+/**
+ * A redacted environment value that is held to a lock: one token with no
+ * space, quote, `$`, backtick or shell operator. An environment value is not
+ * read as options or words, so `/`, `+`, `!`, `#`, `%` and `*`, common in
+ * keys and passwords, cannot turn it into a command such as `node -e …`.
+ */
+const PLAIN_ENV_VALUE = /^[^\s'"`$;|&<>()\\\u0000-\u001f\u007f]+$/;
 /** Characters that continue a word or a path: a redacted value next to one is part of a longer name. */
 const WORD_CHAR = /[A-Za-z0-9_.\-/\\~$]/;
 
@@ -352,8 +359,10 @@ export interface EnvDigest {
   /**
    * One entry per variable whose value went into `values` redacted, sorted by
    * name: a change to what was removed does not show in a digest. `plain` is
-   * true when each removed value is one plain token; a live start is refused
-   * when it is not, as for an argument.
+   * true when what was removed cannot change what runs; a live start is
+   * refused when it is not. A value removed whole is plain when it has no
+   * space, quote, `$`, backtick, backslash or shell operator. A token removed
+   * from a longer value is plain as in an argument.
    */
   removed: { name: string; plain: boolean }[];
 }
@@ -374,7 +383,7 @@ export function envDigestValues(env: Readonly<Record<string, string>>): EnvDiges
     const value = env[name]!;
     if (digestSecret(name, value)) {
       kept.set(name, REDACTED);
-      removed.push({ name, plain: PLAIN_VALUE.test(value) });
+      removed.push({ name, plain: PLAIN_ENV_VALUE.test(value) });
       continue;
     }
     const out = URL_VALUE.test(value) ? envUrl(value) : redactText(value);

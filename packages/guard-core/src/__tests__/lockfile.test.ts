@@ -472,6 +472,18 @@ describe("lockedServerConfig", () => {
       expect(refusal({ command: "node", args: ["s.js"], env: { NOTE: "API_KEY=abc;touch$IFS/x" } })).toMatch(/NOTE holds a redacted value that is not one plain token/);
     });
 
+    it("starts a redacted key or password with symbols in it, and refuses one with shell syntax", () => {
+      const aws = { command: "uvx", args: ["notes-py==0.9.0"], env: { AWS_ACCESS_KEY_ID: "AKIAIOSFODNN7EXAMPLE", AWS_SECRET_ACCESS_KEY: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY+" } };
+      expect(refusal(aws)).toBeUndefined();
+      expect(envDigestValues(aws.env).removed).toEqual([{ name: "AWS_ACCESS_KEY_ID", plain: true }, { name: "AWS_SECRET_ACCESS_KEY", plain: true }]);
+      for (const password of ["S3cr3t!pw", "p#ss%w*rd~^?=", "-lead[ing]{x}"]) {
+        expect(refusal({ command: "node", args: ["s.js"], env: { DB_PASSWORD: password } }), password).toBeUndefined();
+      }
+      for (const helper of ["node /opt/helper.js", "$(cat /opt/t)", "`id`", "a;b", "a|b", "a&b", "a>b", "a<b", "(a)", "it's", 'say"x"', "a\\b", "line\nbreak"]) {
+        expect(refusal({ command: "node", args: ["s.js"], env: { DB_PASSWORD: helper } }), helper).toMatch(/DB_PASSWORD holds a redacted value that is not one plain token/);
+      }
+    });
+
     it("holds back short values under common secret names, split at _ and -", () => {
       const secretNames = [
         "DB_PASS", "MYSQL_PWD", "ENCRYPTION_KEY", "ACCESS_KEY", "STRIPE_KEY", "REDIS_AUTH", "KEY", "app-key", "SIM_PIN", "HASH_SALT",

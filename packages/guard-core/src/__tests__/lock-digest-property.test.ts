@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { digestSecretName } from "../config-redaction.js";
 import { lockedServerConfig, type ServerLaunchConfig } from "../lockfile.js";
 
 /**
@@ -13,7 +14,10 @@ import { lockedServerConfig, type ServerLaunchConfig } from "../lockfile.js";
  * - A change to a secret value must change the digest, or make the
  *   configuration one that is never started to be checked (`liveRefusal`),
  *   or keep the value one plain token: letters, digits and `_+=:@,.-`, which
- *   can only be another secret, never another command, word or path.
+ *   can only be another secret, never another command, word or path. The
+ *   whole value of an environment variable with a secret name may also hold
+ *   any other character but whitespace, a quote, `$`, a backtick, a
+ *   backslash and `;|&<>()`: it is not read as options or words.
  *
  * Seeded, so a failure names the seed and the case that shows it.
  */
@@ -179,8 +183,12 @@ function parts(shape: Shape): Segment[][] {
  * text of the whole part, so an edit at the end of `API_KEY=` that only
  * lengthens the value after it counts as an edit of that value.
  */
-function secretEdit(before: Shape, after: Shape): { was: string; now: string } | undefined {
+function secretEdit(before: Shape, after: Shape): { was: string; now: string; envValue: boolean } | undefined {
   const old = parts(before);
+  // The index of each env value whose whole text is one secret under a secret name
+  const envValues = new Set(
+    before.env.flatMap((entry, at) => (entry.value.length === 1 && entry.value[0]!.kind === "secret" && digestSecretName(join(entry.name)) ? [1 + before.args.length + 2 * at + 1] : [])),
+  );
   const changed = parts(after);
   for (let index = 0; index < old.length; index++) {
     const was = join(old[index]!);
@@ -194,7 +202,7 @@ function secretEdit(before: Shape, after: Shape): { was: string; now: string } |
     for (const segment of old[index]!) {
       const end = at + segment.text.length;
       if (segment.kind === "secret" && prefix >= at && was.length - suffix <= end) {
-        return { was: segment.text, now: now.slice(at, now.length - (was.length - end)) };
+        return { was: segment.text, now: now.slice(at, now.length - (was.length - end)), envValue: envValues.has(index) };
       }
       at = end;
     }
@@ -227,6 +235,8 @@ function mutate(shape: Shape, next: () => number): Shape | undefined {
 
 /** One plain token, as a secret value may change between without changing what runs. */
 const PLAIN = /^[A-Za-z0-9_+=:@,.][A-Za-z0-9_+=:@,.-]*$/;
+/** The same for the whole value of an environment variable, which is not read as options or words. */
+const PLAIN_ENV = /^[^\s'"`$;|&<>()\\\u0000-\u001f\u007f]+$/;
 
 const SEEDS = [1, 256, 4242, 90210, 1337];
 const CASES = 600;
@@ -246,7 +256,8 @@ describe("the configuration digest and its redaction", () => {
         checked++;
         if (after.config.digest !== before.config.digest || after.liveRefusal !== undefined) continue;
         const edit = secretEdit(shape, changed);
-        const allowed = edit !== undefined && PLAIN.test(edit.was) && PLAIN.test(edit.now);
+        const plain = edit?.envValue ? PLAIN_ENV : PLAIN;
+        const allowed = edit !== undefined && plain.test(edit.was) && plain.test(edit.now);
         expect(allowed, `seed ${seed} case ${n}: ${JSON.stringify(config(shape))} -> ${JSON.stringify(config(changed))}`).toBe(true);
       }
       expect(checked).toBeGreaterThan(CASES * 0.9);
