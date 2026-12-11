@@ -23,6 +23,8 @@ export interface RegistryOptions {
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   /** Sigstore check of attestations; default the public-good verifier from `@guardbee/guard-core/sigstore`. */
   verifyBundle?: BundleVerifier;
+  /** Loads `@guardbee/guard-core/sigstore`; tests pass one that fails, as when the packages are not installed. */
+  loadSigstore?: () => Promise<typeof import("@guardbee/guard-core/sigstore")>;
 }
 
 /** The registry target of a stdio server, or undefined for a command with no registry artifact. */
@@ -30,27 +32,35 @@ export function launchTarget(command: string | undefined, args: readonly string[
   return command ? parseLaunch(command, args) : undefined;
 }
 
+import { isModuleNotFound, missingSigstoreMessage, SIGNATURE_CHECK_PREFIX } from "./optional.js";
+
 let defaultVerifier: BundleVerifier | undefined;
 /** Why the Sigstore packages could not load, once they failed to. */
 let sigstoreUnavailable: string | undefined;
 
 /**
- * The Sigstore verifier, loaded on the first attestation: a run that meets
- * none never loads the crypto packages, so the rest works on Node.js 18. The
- * packages need Node.js 20.17 or 22.9 and later.
+ * A verifier that loads the Sigstore packages on the first attestation: a run
+ * that meets none never loads the crypto packages, so the rest works on
+ * Node.js 18 and without the optional packages. They need Node.js 20.17 or
+ * 22.9 and later.
  */
-const lazySigstore: BundleVerifier = async (bundle, artifact) => {
-  if (!defaultVerifier) {
-    try {
-      const { sigstoreVerifier } = await import("@guardbee/guard-core/sigstore");
-      defaultVerifier = sigstoreVerifier();
-    } catch (err) {
-      sigstoreUnavailable = `signature checks need Node.js 20.17 or 22.9 and later; the Sigstore packages did not load: ${err instanceof Error ? err.message : String(err)}`;
-      throw new Error(sigstoreUnavailable);
+function lazySigstore(load: () => Promise<typeof import("@guardbee/guard-core/sigstore")>, cache: boolean): BundleVerifier {
+  return async (bundle, artifact) => {
+    let verifier = cache ? defaultVerifier : undefined;
+    if (!verifier) {
+      try {
+        verifier = (await load()).sigstoreVerifier();
+        if (cache) defaultVerifier = verifier;
+      } catch (err) {
+        sigstoreUnavailable = isModuleNotFound(err)
+          ? missingSigstoreMessage()
+          : `${SIGNATURE_CHECK_PREFIX}Node.js 20.17 or 22.9 and later; the Sigstore packages did not load: ${err instanceof Error ? err.message : String(err)}`;
+        throw new Error(sigstoreUnavailable);
+      }
     }
-  }
-  return defaultVerifier(bundle, artifact);
-};
+    return verifier(bundle, artifact);
+  };
+}
 
 /** Why the Sigstore packages did not load on this Node.js, once they failed to; a check that needs them could not run. */
 export function sigstoreLoadFailure(): string | undefined {
@@ -80,7 +90,7 @@ export async function checkTarget(target: LaunchTarget, options: RegistryOptions
 }
 
 function checkRegistry(target: LaunchTarget, options: RegistryOptions, spec?: string): Promise<ProvenanceResult> {
-  const verifyBundle = options.verifyBundle ?? lazySigstore;
+  const verifyBundle = options.verifyBundle ?? (options.loadSigstore ? lazySigstore(options.loadSigstore, false) : lazySigstore(() => import("@guardbee/guard-core/sigstore"), true));
   const fetchImpl = timedFetch(options);
   if (target.ecosystem === "npm") {
     return checkNpmProvenance(target.name, spec ?? target.spec, { verifyBundle, fetch: fetchImpl, ...(options.registry ? { registry: options.registry } : {}) });

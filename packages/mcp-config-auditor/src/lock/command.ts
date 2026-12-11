@@ -1,5 +1,6 @@
 import { writeFileSync } from "fs";
 import { relative, resolve } from "path";
+import { MissingOptionalError } from "./optional.js";
 import { buildLock, LockCommandError, writeLockFile, type BuildLockOptions, type LockLiveMode } from "./build.js";
 import { FAIL_ON, formatLockProblems, formatLockSummary, formatVerifyText, guardForCi, jsonForLog, verifyExitCode, verifyJson, verifySarif, type FailOn } from "./output.js";
 import { verifyLock, type VerifyLiveMode, type VerifyLockOptions } from "./verify.js";
@@ -31,8 +32,10 @@ lock resolves every MCP server the project configures to an exact artifact,
 records its integrity, provenance and, when it can start the server, its
 tool, prompt and resource template definitions in guardbee-lock.json.
 lock verify checks the configuration against that file without an MCP client.
-Signature checks need Node.js 20.17 or 22.9 and later; on an older Node.js a
-package with an attestation cannot be checked and the command exits 2.
+Signature checks need Node.js 20.17 or 22.9 and later and the optional
+@sigstore packages; without them a package with an attestation cannot be
+checked and the command exits 2. Live listing needs the optional
+@guardbee/mcp-rug-pull-detector package, or --live=off.
 
 Exit codes: 0 ok, 1 a server could not be locked or verify found drift at
 --fail-on, default high; 2 a usage error, an unreadable file or lock, or, for
@@ -172,6 +175,10 @@ export async function runLockCommand(args: string[], io: CommandIo): Promise<num
   } catch (err) {
     if (err instanceof UsageError) {
       io.stderr(`guardbee lock${verify ? " verify" : ""}: ${err.message}\nRun guardbee lock --help for usage.\n`);
+      return 2;
+    }
+    if (err instanceof MissingOptionalError) {
+      io.stderr(guardForCi(formatLockProblems(`guardbee lock${verify ? " verify" : ""}`, err.message, []), io.env));
       return 2;
     }
     if (err instanceof LockCommandError) {

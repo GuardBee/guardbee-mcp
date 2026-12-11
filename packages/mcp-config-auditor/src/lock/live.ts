@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { connectAndList, type LiveServerListing } from "@guardbee/mcp-rug-pull-detector";
+import type { connectAndList, LiveServerListing } from "@guardbee/mcp-rug-pull-detector";
+import { loadRugPull } from "./optional.js";
 import { pinLaunchArgs, pinLaunchEnv, type LaunchRegistries, type LaunchTarget, type LockSkipReason } from "@guardbee/guard-core";
 import type { DiscoveredServer, LaunchSpec } from "./sources.js";
 
@@ -24,6 +25,8 @@ export interface LiveOptions {
   env?: NodeJS.ProcessEnv;
   /** The listing client; tests pass their own. */
   list?: typeof connectAndList;
+  /** Loads `@guardbee/mcp-rug-pull-detector`; tests pass one that fails, as when it is not installed. */
+  loadListing?: typeof loadRugPull;
 }
 
 /** A listing, or why there is none: the code the lock records and the words a person reads, never written to the lock. */
@@ -90,7 +93,8 @@ export async function listServer(server: DiscoveredServer, target: LaunchTarget 
   const env = options.env ?? process.env;
   const secrets = launchSecrets(launch, env);
   const missing = new Set<string>();
-  const list = options.list ?? connectAndList;
+  // Loaded before the try: a missing package stops the run, it is not a server that failed to start
+  const list = options.list ?? (await (options.loadListing ?? loadRugPull)()).connectAndList;
   const listOptions = { timeoutMs: options.timeoutMs ?? 15_000, ...(options.resources ? { resources: true } : {}) };
   try {
     if (server.transport === "http") {

@@ -34,6 +34,7 @@ export interface VerifyLockOptions extends ProjectOptions, RegistryOptions {
   env?: NodeJS.ProcessEnv;
   /** The listing client; tests pass their own. */
   list?: LiveOptions["list"];
+  loadListing?: LiveOptions["loadListing"];
 }
 
 /** One server as `lock verify` saw it, for the report. */
@@ -209,6 +210,7 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
           ...(options.liveTimeoutMs ? { timeoutMs: options.liveTimeoutMs } : {}),
           ...(locked.resources ? { resources: true } : {}),
           ...(options.list ? { list: options.list } : {}),
+          ...(options.loadListing ? { loadListing: options.loadListing } : {}),
         });
         observation.live = liveObservation(listing, locked);
         liveState = listing.status === "listed" ? "listed" : "unavailable";

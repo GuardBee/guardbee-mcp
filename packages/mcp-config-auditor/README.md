@@ -81,6 +81,14 @@ npx @guardbee/mcp-config-auditor discover --allowlist=./mcp-allowlist.json --fai
 
 ### Lock the MCP servers of a project
 
+`lock` and `lock verify` use packages that are optional, so a plain install for `scan` and `discover` stays small. Install them to lock a project:
+
+```bash
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+```
+
+The four `@sigstore/*` packages check package signatures and need Node.js 20.17 or 22.9 and later. `@guardbee/mcp-rug-pull-detector` starts servers to list their tools; `--live=off` skips it. When a check needs a package that is missing, the command exits with 2 and names the package and the install command. Details are in [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md#optional-packages).
+
 `lock` freezes the servers a project configures in `guardbee-lock.json`, and `lock verify` fails CI when one of them changes. The file records, per server, the configuration without secrets, the exact package version with its registry integrity value and build provenance, and the hash of every tool, prompt and resource template the server lists at that version. Commit it and review its diffs like code.
 
 ```bash

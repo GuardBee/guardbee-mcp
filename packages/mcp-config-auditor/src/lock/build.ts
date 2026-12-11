@@ -25,6 +25,7 @@ import {
 } from "@guardbee/guard-core";
 import { discoverProjectSources, type DiscoveredServer, type DiscoveryResult } from "./sources.js";
 import { launchSecrets, listServer, scrub, type LiveOptions } from "./live.js";
+import { SIGNATURE_CHECK_PREFIX } from "./optional.js";
 import { launchTarget, resolveArtifact, sigstoreLoadFailure, type RegistryOptions } from "./resolve.js";
 
 /** `auto` lists every server it can, `on` fails when one cannot be listed, `off` starts none. */
@@ -53,6 +54,7 @@ export interface BuildLockOptions extends ProjectOptions, RegistryOptions {
   env?: NodeJS.ProcessEnv;
   /** The listing client; tests pass their own. */
   list?: LiveOptions["list"];
+  loadListing?: LiveOptions["loadListing"];
 }
 
 /** What a run did to one entry, for the summary. */
@@ -274,6 +276,7 @@ async function lockServer(server: DiscoveredServer, source: string, options: Bui
       ...(options.liveTimeoutMs ? { timeoutMs: options.liveTimeoutMs } : {}),
       ...(options.resources ? { resources: true } : {}),
       ...(options.list ? { list: options.list } : {}),
+      ...(options.loadListing ? { loadListing: options.loadListing } : {}),
     });
     if (result.status === "skipped") {
       if (mode === "on") return { problem: `${id}: could not list the server: ${result.detail}` };
@@ -366,8 +369,8 @@ export async function buildLock(options: BuildLockOptions = {}): Promise<BuildLo
   }
   if (problems.length > 0) {
     const total = selected?.length ?? ids.size;
-    // A signature that could not be checked on this Node.js is a check that could not run, exit 2, as in lock verify
-    const unchecked = sigstoreLoadFailure() !== undefined && problems.some((problem) => problem.includes("signature checks need Node.js"));
+    // A signature that could not be checked that could not be loaded is a check that could not run, exit 2, as in lock verify
+    const unchecked = sigstoreLoadFailure() !== undefined && problems.some((problem) => problem.includes(SIGNATURE_CHECK_PREFIX));
     throw new LockCommandError(`${problems.length} of ${total} server${total === 1 ? "" : "s"} could not be locked; nothing was written`, unchecked ? 2 : 1, problems);
   }
 

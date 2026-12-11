@@ -409,7 +409,7 @@ When the lock changes, the summary lists each server with its version change and
 |---|---|
 | 0 | The lock was written, or was already up to date. |
 | 1 | A server could not be resolved or listed with `--live=on`, or a secret was found, or `--require-provenance` was not met. Nothing was written. |
-| 2 | A usage error, an unreadable configuration file, a lock file that exists and cannot be read, or a package signature that could not be checked because Node.js is older than 20.17, see [Questions](#questions). |
+| 2 | A usage error, an unreadable configuration file, a lock file that exists and cannot be read, or a package signature that could not be checked because Node.js is older than 20.17 or the Sigstore packages are not installed, or the live listing is on and `@guardbee/mcp-rug-pull-detector` is not installed, see [Optional packages](#optional-packages). |
 
 ## `guardbee lock verify`
 
@@ -589,7 +589,7 @@ With `--format=sarif` and with `--sarif-out` the output is SARIF 2.1.0. `ruleId`
 |---|---|
 | 0 | No finding at or above `--fail-on`. |
 | 1 | At least one finding at or above `--fail-on`. |
-| 2 | A check could not run. A usage error, a missing, unreadable or invalid lock, a lockfileVersion this guardbee does not read, an unreadable configuration, a registry that could not be reached, or a package signature that could not be checked because Node.js is older than 20.17. |
+| 2 | A check could not run. A usage error, a missing, unreadable or invalid lock, a lockfileVersion this guardbee does not read, an unreadable configuration, a registry that could not be reached, a package signature that could not be checked because Node.js is older than 20.17 or the Sigstore packages are not installed, or a live listing that could not run because `@guardbee/mcp-rug-pull-detector` is not installed. See [Optional packages](#optional-packages). |
 
 An unreachable registry exits with 2 and not with 1, so CI can tell "drift" from "could not check". Both fail the job. When a check could not run, the exit code is 2 even if there are findings as well.
 
@@ -784,6 +784,25 @@ Also not covered:
 - **The moment of locking.** If the registry or the server was already compromised when you ran `guardbee lock`, the lock records that state. Review the first diff.
 - **Servers that start before CI.** `lock verify` is a check at one moment. Between two runs, only the gateway in `enforce` mode holds a server to the lock.
 
+## Optional packages
+
+`discover`, `scan` and the other commands of the auditor load none of the packages below. Only `lock` and `lock verify` load them, and only when a check needs them.
+
+| Package | Needed when | Without it |
+|---|---|---|
+| `@sigstore/bundle`, `@sigstore/protobuf-specs`, `@sigstore/tuf`, `@sigstore/verify` | A package has an attestation to check, in `lock` and in `lock verify`. | Exit code 2. The message names the four packages and the `npm install` command. |
+| `@guardbee/mcp-rug-pull-detector` | A server is started to list its tools, which is `--live=auto` or `--live=on` in `lock`, and any locked listing in `lock verify`. | Exit code 2. The message names the package. `--live=off` locks and verifies without it. |
+
+`lock verify` fails closed. When the lock records a signer and identity for a package and the registry still serves an attestation, the signature has to be checked, so missing Sigstore packages make the run exit with 2 and never pass it as clean. A package that has no attestation, now or in the lock, needs no Sigstore package: a lost attestation is reported as a provenance regression without them. A lock that lists no server's tools needs no listing package.
+
+Install them next to the auditor:
+
+```bash
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+```
+
+`@guardbee/security-suite` installs all of them.
+
 ## Questions
 
 **Do I commit `guardbee-lock.json`?** Yes. It is meant to be reviewed and the file is the point.
@@ -802,6 +821,6 @@ Also not covered:
 
 **Can I keep the lock elsewhere?** `--lock=<file>`, relative to the root. `lock.file` tells the gateway where it is. The paths in `sources` are relative to the lock file.
 
-**Which Node version?** The commands run on Node.js 18 and later, and `engines` says `>=18`. Checking a package signature loads the Sigstore packages, which need 20.17 or 22.9 and later. On an older Node.js a package that has an attestation cannot be checked, and `lock` and `lock verify` exit with 2 and say why. Packages without an attestation, local commands and http servers work on Node.js 18.
+**Which Node version?** The commands run on Node.js 18 and later, and `engines` says `>=18`. Checking a package signature loads the optional Sigstore packages, which need Node.js 20.17 or 22.9 and later. On an older Node.js a package that has an attestation cannot be checked, and `lock` and `lock verify` exit with 2 and say why. They exit with 2 as well when the Sigstore packages are not installed. Packages without an attestation, local commands and http servers work on Node.js 18.
 
 **Is anything sent to GuardBee?** No. The commands contact the registry, the servers you start and, for a package with attestations, the Sigstore trust root.
