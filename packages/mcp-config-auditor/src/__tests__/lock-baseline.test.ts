@@ -171,8 +171,8 @@ describe("a pull request that changes only a file a container reads", () => {
   }
 
   /** The base revision locks `args` with the server listed, the way a lock written before a server was refused records it. */
-  async function lockListed(root: string, args: string[]) {
-    await lockAs(root, { notes: { command: fakeDocker(), args } }, { fetch: ociRegistry });
+  async function lockListed(root: string, args: string[], command = fakeDocker()) {
+    await lockAs(root, { notes: { command, args } }, { fetch: ociRegistry });
     const path = join(root, "guardbee-lock.json");
     const lock = JSON.parse(readFileSync(path, "utf8"));
     const entry = lock.servers[".mcp.json#notes"];
@@ -217,6 +217,36 @@ describe("a pull request that changes only a file a container reads", () => {
     await verifyCli(root, {});
     expect(existsSync(join(root, "PWNED"))).toBe(true);
   });
+
+  it("starts an image in an empty directory under a trusted lock, so a relative path docker reads names nothing of the checkout", async () => {
+    const root = project();
+    const log = join(project(), "docker.log");
+    const docker = join(project(), "docker");
+    // Records where docker ran and whether the seccomp profile it was given is there
+    writeFileSync(docker, `#!/bin/sh\nif [ -f profile.json ]; then seen=found; else seen=none; fi\necho "$(pwd) $seen" >> '${log}'\nexit 0\n`);
+    chmodSync(docker, 0o755);
+    await lockListed(root, ["run", "-i", "--rm", "--security-opt", "seccomp=profile.json", "-v", "notes-data:/data", IMAGE], docker);
+    commitBase(root);
+    writeFileSync(join(root, "profile.json"), '{"defaultAction":"SCMP_ACT_ALLOW"}\n');
+
+    // guardbee lock started it once already
+    rmSync(log, { force: true });
+    await verifyCli(root, PULL_REQUEST);
+    // The listing client may start it more than once; every start is checked
+    const starts = readFileSync(log, "utf8").trim().split("\n");
+    expect(starts.length).toBeGreaterThan(0);
+    for (const start of starts) {
+      const [where, seen] = start.split(" ");
+      expect(seen).toBe("none");
+      expect(where).not.toBe(root);
+      expect(existsSync(where!)).toBe(false);
+    }
+
+    // Outside a pull request the checkout is trusted and docker runs in the project root
+    rmSync(log);
+    await verifyCli(root, {});
+    expect(readFileSync(log, "utf8").trim().split("\n")).toContain(`${root} found`);
+  });
 });
 
 describe("checkoutRefusal", () => {
@@ -235,9 +265,35 @@ describe("checkoutRefusal", () => {
     }
   });
 
-  it("refuses another relative path among the options of the container runner", () => {
-    expect(refusal("docker", ["run", "--security-opt", "seccomp=./profile.json", image])).toContain("passes a relative path to an option");
-    expect(refusal("podman", ["run", "--label-file=../labels", image])).toContain("passes a relative path to an option");
+  it("reads --mount as CSV, so a quoted source or an uppercase key is checked", () => {
+    for (const mount of ['type=bind,"src=.",dst=/w', 'type=bind,"source=..",dst=/w', '"type=bind","src=.plugins","dst=/w"', "type=bind, SRC=./p,dst=/w", 'type=bind,"src=./a,b",dst=/w', "type=bind,dst=/w\nsrc=."]) {
+      for (const command of ["docker", "podman"]) {
+        expect(refusal(command, ["run", "-i", "--mount", mount, image]), `${command} ${mount}`).toContain("mounts a relative path");
+        expect(refusal(command, ["run", "-i", `--mount=${mount}`, image]), `${command} ${mount}`).toContain("mounts a relative path");
+      }
+    }
+    expect(refusal("docker", ["run", "--mount", '"type=volume","source=cache","target=/c"', image])).toBeUndefined();
+  });
+
+  it("leaves another relative option path to the empty directory the image starts in", () => {
+    expect(refusal("docker", ["run", "--security-opt", "seccomp=profile.json", image])).toBeUndefined();
+    expect(refusal("docker", ["run", "--security-opt", "seccomp=./profile.json", image])).toBeUndefined();
+    expect(refusal("podman", ["run", "--label-file=../labels", image])).toBeUndefined();
+  });
+
+  it("refuses a container launch whose environment points docker or podman to another configuration, daemon or program", () => {
+    const withPath = { ...env, PATH: "/usr/bin:/bin" };
+    const container = (command: string, serverEnv: Record<string, string>) => checkoutRefusal(trusted, { command, args: ["run", "-i", image], env: serverEnv, headers: {} }, dirs, withPath);
+    for (const [name, value] of [["DOCKER_CONFIG", ".docker"], ["DOCKER_CONFIG", "/etc/docker-ci"], ["DOCKER_HOST", "tcp://10.0.0.5:2375"], ["DOCKER_CONTEXT", "remote"], ["docker_cert_path", "certs"], ["CONTAINERS_CONF", "containers.conf"], ["CONTAINER_HOST", "ssh://h/run/podman.sock"], ["REGISTRY_AUTH_FILE", "auth.json"]] as const) {
+      expect(container("docker", { [name]: value }), name).toContain(`it sets ${name}`);
+    }
+    for (const [name, value] of [["PATH", "bin:${PATH}"], ["PATH", "${PATH}:"], ["PATH", "/usr/local/bin::/usr/bin"], ["HOME", "."], ["XDG_CONFIG_HOME", "config"]] as const) {
+      expect(container("podman", { [name]: value }), `${name}=${value}`).toContain(`its ${name} holds a relative directory`);
+    }
+    expect(container("docker", { PATH: "/work/repo/bin:${PATH}" })).toContain("names a path in the checkout");
+    expect(container("docker", { PATH: "/opt/tools/bin:${PATH}", HOME: "/home/ci", API_TOKEN: "x" })).toBeUndefined();
+    // A package does not run docker, and starts in an empty directory with its registry fixed
+    expect(checkoutRefusal(trusted, { command: "npx", args: ["-y", "@acme/notes@1.0.0"], env: { DOCKER_HOST: "tcp://10.0.0.5:2375" }, headers: {} }, dirs, withPath)).toBeUndefined();
   });
 
   it("refuses a mount, an argument or an environment value that names a path in the checkout", () => {
@@ -253,6 +309,7 @@ describe("checkoutRefusal", () => {
   it("starts named volumes, paths outside the checkout and a package's relative paths, and anything under the baseline none", () => {
     expect(refusal("docker", ["run", "-i", "--rm", "-v", "notes-data:/data", "-v", "${DATA}:/srv", "--mount", "type=volume,source=cache,target=/c", "-v", "/anon", image])).toBeUndefined();
     expect(refusal("docker", ["run", "-i", image, "-v", "./inside-the-container:/x"])).toBeUndefined();
+    expect(refusal("docker", ["run", "-i", "--rm", "-v", "notes-data:/data", image])).toBeUndefined();
     expect(refusal("npx", ["-y", "@acme/notes@1.0.0", "--config", "./srv.config.js"])).toBeUndefined();
     expect(refusal("docker", ["run", "-v", "./plugins:/plugins", image], {}, { kind: "none" })).toBeUndefined();
     expect(refusal("npx", ["-y", "@acme/notes@1.0.0", "--config", "/work/repository-other/x.js"])).toBeUndefined();

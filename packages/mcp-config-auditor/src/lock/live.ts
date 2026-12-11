@@ -15,6 +15,13 @@ export interface LiveOptions {
    * `uv.toml` of the project changes what it installs.
    */
   cwd: string;
+  /**
+   * Start every stdio server in a new empty directory, a container image
+   * included, so a relative path that docker or podman reads, such as a
+   * mount source or a seccomp profile, names nothing of the project. `lock
+   * verify` sets it under a trusted lock, where the change wrote the project.
+   */
+  isolate?: boolean;
   /** The registries the package was checked on: it installs from these, with no user or project configuration. */
   registries?: LaunchRegistries;
   /** Per-request timeout in milliseconds; default 15000. */
@@ -83,9 +90,10 @@ export function scrub(text: string, secrets: readonly string[]): string {
 /**
  * Starts the server as its client would, with the package argument pinned to
  * `version` when there is one, and an npm or PyPI package in an empty
- * directory with its registry fixed by `pinLaunchEnv`, and reads its tools, prompts and resource
- * templates. A server that cannot be started or listed is `skipped` with a
- * reason code and its detail; the detail never holds a configured secret.
+ * directory with its registry fixed by `pinLaunchEnv`, any other server too
+ * under `isolate`, and reads its tools, prompts and resource templates. A
+ * server that cannot be started or listed is `skipped` with a reason code
+ * and its detail; the detail never holds a configured secret.
  */
 export async function listServer(server: DiscoveredServer, target: LaunchTarget | undefined, version: string | undefined, options: LiveOptions): Promise<LiveResult> {
   const launch = server.launch;
@@ -110,13 +118,14 @@ export async function listServer(server: DiscoveredServer, target: LaunchTarget 
     if (missing.size > 0) return skipped("needs-env", `needs environment variable ${[...missing].sort().join(", ")}`);
     const pinned = target && version ? pinLaunchArgs(args, target, version) : args;
     const command = expand(launch.command, env, missing);
-    if (!target || target.ecosystem === "oci") {
+    // An npm or PyPI package installs from the registry it was checked on
+    const registryEnv = target && target.ecosystem !== "oci" ? pinLaunchEnv(target, options.registries) : undefined;
+    if (!registryEnv && !options.isolate) {
       return { status: "listed", listing: await list({ type: "stdio", command, args: pinned, env: serverEnv, cwd: options.cwd }, listOptions) };
     }
     const empty = mkdtempSync(join(tmpdir(), "guardbee-live-"));
     try {
-      const isolated = { ...serverEnv, ...pinLaunchEnv(target, options.registries) };
-      return { status: "listed", listing: await list({ type: "stdio", command, args: pinned, env: isolated, cwd: empty }, listOptions) };
+      return { status: "listed", listing: await list({ type: "stdio", command, args: pinned, env: { ...serverEnv, ...registryEnv }, cwd: empty }, listOptions) };
     } finally {
       rmSync(empty, { recursive: true, force: true });
     }

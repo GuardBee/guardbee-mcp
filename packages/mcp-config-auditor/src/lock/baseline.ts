@@ -220,14 +220,53 @@ const MOUNT_INLINE = /^(?:(?:-v|--volume|--mount)=|-v(?!=))(.+)$/s;
 /** A named volume: the source of a mount that is not a path on the host. */
 const VOLUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
+/**
+ * The fields of a `--mount` value, read as CSV the way docker and podman
+ * read it: a field that starts with `"` ends at the next lone `"`, and `""`
+ * inside it is one quote. A line break separates fields like a comma, so
+ * every line is read, not only the first one the runner reads.
+ */
+function csvFields(value: string): string[] {
+  const fields: string[] = [];
+  let field = "";
+  let at = 0;
+  while (at <= value.length) {
+    if (value[at] === '"' && field === "") {
+      at++;
+      while (at < value.length) {
+        if (value[at] === '"') {
+          if (value[at + 1] !== '"') break;
+          at++;
+        }
+        field += value[at++];
+      }
+      // Past the closing quote; an unclosed field ends with the value
+      if (at < value.length) at++;
+      continue;
+    }
+    const char = value[at];
+    if (char === undefined || char === "," || char === "\n" || char === "\r") {
+      fields.push(field);
+      field = "";
+    } else {
+      field += char;
+    }
+    at++;
+  }
+  return fields;
+}
+
 /** The host sources of the mounts of a `docker run` or `podman run`, from the options before the image. */
 function mountSources(args: readonly string[], imageIndex: number): string[] {
   const sources: string[] = [];
   const add = (option: string, value: string) => {
     if (option.startsWith("--mount")) {
-      for (const field of value.split(",")) {
-        const [key, ...rest] = field.split("=");
-        if (key === "source" || key === "src") sources.push(rest.join("="));
+      for (const field of csvFields(value)) {
+        const equals = field.indexOf("=");
+        if (equals === -1) continue;
+        // The runners lowercase the key; spaces around it are dropped to read it the widest way
+        const key = field.slice(0, equals).trim().toLowerCase();
+        if (key === "source" || key === "src") sources.push(field.slice(equals + 1));
       }
       return;
     }
@@ -248,9 +287,20 @@ function mountSources(args: readonly string[], imageIndex: number): string[] {
   return sources;
 }
 
-/** Whether an option value of a `docker run` or `podman run` holds a relative host path, such as `seccomp=./profile.json` or `./labels`. */
-function relativeHostPath(value: string): boolean {
-  return value.split(/[=:,]/).some((piece) => piece === "." || piece === ".." || /^\.\.?[\\/]/.test(piece));
+/**
+ * Variables that make docker or podman read another configuration, use
+ * another context, or send its requests to another daemon. Their value is in
+ * the lock, but what it points to is not, so a container launch that sets
+ * one is not started.
+ */
+const RUNNER_VARIABLE = /^(?:DOCKER_(?:CONFIG|HOST|CONTEXT|CERT_PATH|TLS_VERIFY)|CONTAINERS_[A-Z0-9_]+|CONTAINER_(?:HOST|CONNECTION|SSHKEY)|REGISTRY_AUTH_FILE)$/i;
+/** Variables that hold directories the runner finds its program or its configuration in, each a list of paths. */
+const SEARCH_VARIABLE = /^(?:PATH|HOME|XDG_CONFIG_HOME|XDG_RUNTIME_DIR)$/i;
+
+/** Whether a list of directories, such as `PATH`, holds an entry that is empty or relative, which the runner reads from its working directory. */
+function relativeEntry(value: string): boolean {
+  const entries = value.split(process.platform === "win32" ? ";" : ":");
+  return entries.some((entry) => entry === "" || !isAbsolute(entry));
 }
 
 /** Whether `path`, absolute, is one of `dirs` or inside one. */
@@ -270,20 +320,20 @@ function namesCheckout(value: string, dirs: readonly string[]): boolean {
  * what a file of the checkout says; undefined when it cannot. The lock pins
  * an entry, not the files it names, and the change may have rewritten them.
  * That is a command given as a relative path, a container mount whose
- * source is a relative path, any other relative path among the options of a
- * `docker run` or `podman run`, and a command, argument or environment value
- * that names a path in `dirs` once its `${VAR}` references are read from
- * `env`. A
- * package starts in an empty directory, so its relative paths name nothing
- * of the checkout. Under the baseline `none` the checkout is trusted and
- * nothing is refused.
+ * source is a relative path, a container launch whose environment points
+ * docker or podman to another configuration or daemon or puts a relative
+ * directory in `PATH`, and a command, argument or environment value that
+ * names a path in `dirs` once its `${VAR}` references are read from `env`.
+ * A package and an image start in an empty directory, so any other relative
+ * path they are given names nothing of the checkout. Under the baseline
+ * `none` the checkout is trusted and nothing is refused.
  */
 export function checkoutRefusal(baseline: Baseline, launch: LaunchSpec | undefined, dirs: readonly string[], env: NodeJS.ProcessEnv): string | undefined {
   if (baseline.kind === "none" || !launch?.command) return undefined;
   const missing = new Set<string>();
   const command = expand(launch.command, env, missing);
   const args = launch.args.map((arg) => expand(arg, env, missing));
-  const values = Object.values(launch.env).map((value) => expand(value, env, missing));
+  const serverEnv = Object.entries(launch.env).map(([name, value]) => [name, expand(value, env, missing)] as const);
   // A server that needs an unset variable is not started at all
   if (missing.size > 0) return undefined;
   if (!isAbsolute(command) && /[\\/]/.test(command)) return "its command is a relative path, so it runs a file of the checkout, which the change may have rewritten";
@@ -291,10 +341,12 @@ export function checkoutRefusal(baseline: Baseline, launch: LaunchSpec | undefin
   if (target?.ecosystem === "oci") {
     const relativeMount = mountSources(args, target.argIndex).find((source) => !VOLUME_NAME.test(source) && !isAbsolute(source));
     if (relativeMount !== undefined) return "it mounts a relative path into its container, so the container reads files of the checkout, which the change may have rewritten";
-    // The image's own arguments are paths in the container; the options before it are read on the host, from the project root
-    if (args.slice(1, target.argIndex).some(relativeHostPath)) return "it passes a relative path to an option of the container runner, which reads it from the checkout, and the change may have rewritten it";
+    const runner = serverEnv.find(([name]) => RUNNER_VARIABLE.test(name));
+    if (runner) return `it sets ${runner[0]}, which decides the configuration or the daemon the container runner uses, and the lock does not pin what that points to`;
+    const search = serverEnv.find(([name, value]) => SEARCH_VARIABLE.test(name) && relativeEntry(value));
+    if (search) return `its ${search[0]} holds a relative directory, so the container runner would read its program or its configuration from the working directory`;
   }
-  if ([command, ...args, ...values].some((value) => namesCheckout(value, dirs))) {
+  if ([command, ...args, ...serverEnv.map(([, value]) => value)].some((value) => namesCheckout(value, dirs))) {
     return "its command, an argument or an environment value names a path in the checkout, and the lock does not pin the files there, which the change may have rewritten";
   }
   return undefined;

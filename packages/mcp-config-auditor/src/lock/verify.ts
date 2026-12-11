@@ -247,6 +247,7 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
         const target = server.launch?.command ? launchTarget(server.launch.command, server.launch.args) : undefined;
         const listing = await listServer(server, target, version, {
           cwd: paths.root,
+          ...(baseline.kind === "trusted" ? { isolate: true } : {}),
           registries: launchRegistries(options),
           env,
           ...(options.liveTimeoutMs ? { timeoutMs: options.liveTimeoutMs } : {}),
