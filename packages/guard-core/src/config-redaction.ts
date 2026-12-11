@@ -394,9 +394,9 @@ export function envDigestValues(env: Readonly<Record<string, string>>): EnvDiges
 }
 
 /** Name parts that mark a secret wherever they stand, as the start of the part: `DB_PASSWORD`, `GH_TOKENS`, `AWS_SECRET_ACCESS_KEY`. */
-const SECRET_PARTS = ["secret", "token", "credential", "creds", "password", "passwd", "passphrase", "apikey", "privatekey", "jwt", "bearer"];
-/** Name parts that mark a secret as the last part of the name: `ENCRYPTION_KEY`, `DB_PASS`, `MYSQL_PWD`, `REDIS_AUTH`, `HASH_SALT`. */
-const SECRET_LAST_PARTS = ["key", "pass", "pwd", "auth", "salt", "pin"];
+const SECRET_PARTS = ["secret", "token", "credential", "creds", "password", "passwd", "passphrase", "passcode", "apikey", "privatekey", "jwt", "bearer"];
+/** Name parts that mark a secret as the last part of the name: `ENCRYPTION_KEY`, `DB_PASS`, `MYSQL_PWD`, `SMTP_PW`, `REDIS_AUTH`, `HASH_SALT`. */
+const SECRET_LAST_PARTS = ["key", "pass", "pwd", "pw", "auth", "salt", "pin"];
 /** Name parts that mark a secret as the start of the first part of the name: `SESSION_ID`, `COOKIE_JAR`. */
 const SECRET_FIRST_PARTS = ["session", "cookie"];
 

@@ -489,6 +489,7 @@ describe("lockedServerConfig", () => {
         "DB_PASS", "MYSQL_PWD", "ENCRYPTION_KEY", "ACCESS_KEY", "STRIPE_KEY", "REDIS_AUTH", "KEY", "app-key", "SIM_PIN", "HASH_SALT",
         "APP_SECRET", "APP_SECRETS_FILE", "GH_TOKENS", "TOKEN_ID", "AZURE_CREDENTIALS", "GCP_CREDS", "DB_PASSWORD", "SSH_PASSPHRASE", "JWT", "BEARER_VALUE",
         "SESSION", "SESSION_ID", "SESSIONID", "COOKIE", "COOKIE_JAR", "apiKey", "PRIVATE_KEY",
+        "SMTP_PW", "ADMIN_PW", "MONGO_PW", "PW", "PASSCODE", "ADMIN_PASSCODE", "PASSCODES",
       ];
       for (const name of secretNames) {
         const out = envDigestValues({ [name]: "pw1" });
@@ -496,7 +497,7 @@ describe("lockedServerConfig", () => {
         expect(out.removed, name).toEqual([{ name, plain: true }]);
         expect(envDigest({ [name]: "pw1" }), name).toBe(envDigest({ [name]: "pw2" }));
       }
-      for (const name of ["KEYBOARD_LAYOUT", "KEY_ID", "MONKEY_MODE", "PASSPORT_COUNTRY", "AUTHOR_NAME", "PINNED_VERSION", "LOG_SESSION", "SALTSTACK_MASTER", "LOG_LEVEL"]) {
+      for (const name of ["KEYBOARD_LAYOUT", "KEY_ID", "MONKEY_MODE", "PASSPORT_COUNTRY", "AUTHOR_NAME", "PINNED_VERSION", "LOG_SESSION", "SALTSTACK_MASTER", "LOG_LEVEL", "PW_MODE", "PWA_ENABLED", "PWM_FREQ", "NPW", "POWER_MODE"]) {
         expect(envDigestValues({ [name]: "pw1" }).values[name], name).toBe("pw1");
       }
     });
