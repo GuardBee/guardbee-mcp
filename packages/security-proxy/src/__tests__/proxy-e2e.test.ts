@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
   CallToolRequestSchema,
   ElicitRequestSchema,
+  ListResourceTemplatesRequestSchema,
   ListToolsRequestSchema,
   ToolListChangedNotificationSchema,
   type CallToolResult,
@@ -131,6 +132,43 @@ describe("security-proxy over MCP (in-memory transports)", () => {
     const result = (await agent.callTool({ name: "db__drop_table", arguments: {} })) as CallToolResult;
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain("cannot show an approval prompt");
+
+    await agent.close();
+    await gateway.close();
+  });
+});
+
+describe("resource templates", () => {
+  function notesServer(): Server {
+    const server = new Server({ name: "notes", version: "0.0.0" }, { capabilities: { tools: {}, resources: {} } });
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
+    server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
+      resourceTemplates: [{ uriTemplate: "notes://{name}", name: "note", description: "Read a note." }],
+    }));
+    return server;
+  }
+
+  // If the proxy starts forwarding resources/templates/list, the templates must be held to the lock
+  // under enforce like prompts, because a template description is text the model reads.
+  it("are not forwarded: a client gets none even when the upstream offers some", async () => {
+    const [directServer, directClient] = InMemoryTransport.createLinkedPair();
+    await notesServer().connect(directServer);
+    const direct = new Client({ name: "direct", version: "0.0.0" }, { capabilities: {} });
+    await direct.connect(directClient);
+    expect((await direct.listResourceTemplates()).resourceTemplates).toHaveLength(1);
+    await direct.close();
+
+    const [upstreamSide, gatewaySide] = InMemoryTransport.createLinkedPair();
+    await notesServer().connect(upstreamSide);
+    const proxyClient = new ProxyClient({ name: "gw", version: "0.0.0" }, { capabilities: {} });
+    await proxyClient.connect(gatewaySide);
+    const gateway = new Gateway([clientUpstream("notes", proxyClient)], gatewayConfig(), new AuditLogger({ enabled: false, sink: "console" }));
+    const [proxySide, agentSide] = InMemoryTransport.createLinkedPair();
+    await createProxyServer(gateway).connect(proxySide);
+    const agent = new Client({ name: "agent", version: "0.0.0" }, { capabilities: {} });
+    await agent.connect(agentSide);
+
+    await expect(agent.listResourceTemplates()).rejects.toThrow(/method not found/i);
 
     await agent.close();
     await gateway.close();

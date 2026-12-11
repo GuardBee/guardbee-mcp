@@ -781,6 +781,7 @@ Also not covered:
 - **Servers outside the project.** Only the files listed above are read. Configuration in your home directory, in a client's user settings and on other machines is not. `guardbee-mcp-config-auditor discover` is for that.
 - **Legacy SSE servers.** The listing client speaks stdio and Streamable HTTP. A server that only speaks SSE is recorded as `skipped`, so its tools are not locked.
 - **Concrete resources.** Off by default, and not enforced by the gateway.
+- **Resource templates at runtime.** `lock verify` compares resource templates in CI. The proxy does not forward `resources/templates/list`, so template text does not reach the client through it and there is nothing to enforce at runtime. If the proxy starts forwarding templates, they must be held to the lock the same way as prompts. A concrete `resources/read` is not held to the lock either.
 - **The moment of locking.** If the registry or the server was already compromised when you ran `guardbee lock`, the lock records that state. Review the first diff.
 - **Servers that start before CI.** `lock verify` is a check at one moment. Between two runs, only the gateway in `enforce` mode holds a server to the lock.
 
