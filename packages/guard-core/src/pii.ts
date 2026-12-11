@@ -402,7 +402,11 @@ function maskBuiltIn(text: string, replace: PiiReplacer | undefined, include: Pi
   const original = text;
   text = maskModelSpans(text, spans, replace, include);
   // The model saw only the text as sent: a decoded run gets the regex detectors
-  if (depth < MAX_ENCODED_DEPTH) text = maskEncodedRuns(text, (decoded) => maskBuiltIn(decoded, replace, include, undefined, depth + 1));
+  if (depth < MAX_ENCODED_DEPTH) {
+    // At the last layer a run that is still encoded inside is masked whole: fail closed, as an org pattern over budget does
+    const tooDeep = depth === MAX_ENCODED_DEPTH - 1 ? { tooDeep: (run: string) => replace?.("encoded_run", run) ?? "[ENCODED]" } : {};
+    text = maskEncodedRuns(text, (decoded) => maskBuiltIn(decoded, replace, include, undefined, depth + 1), tooDeep);
+  }
   if (runs("assigned_secret", false, include)) text = maskAssignedSecrets(text, replace);
   const masked = (name: string, replacement: string, validate: PiiPattern["validate"]) => (match: string) =>
     validate && !validate(match) ? match : (replace?.(name, match) ?? replacement);
