@@ -129,6 +129,8 @@ function generator(next: () => number) {
       () => ({ name: [visible("NOTES_SECRET_URL")], value: [secret(word(16))] }),
       () => ({ name: [visible("PATH")], value: [visible("/usr/local/bin:/usr/bin")] }),
       () => ({ name: [visible("LOG_LEVEL")], value: [] }),
+      () => ({ name: [visible(pick(["CONFIG_PATH", "PLUGIN_NAME", "KEYBOARD_LAYOUT"]))], value: [visible(pick([`/etc/notes/${word(5)}.json`, word(6)]))] }),
+      () => ({ name: [visible(pick(["DB_PASS", "MYSQL_PWD", "ENCRYPTION_KEY", "REDIS_AUTH", "SESSION_ID"]))], value: [secret(word(6))] }),
     ])();
 
   /** A field of the entry other than the launch fields: a known one of some client, or a random one. */
