@@ -14,17 +14,19 @@ import {
 } from "@guardbee/guard-core";
 import { discoverForLock, launchRegistries, LockCommandError, lockedRecord, projectPaths, readExistingLock, type ProjectOptions } from "./build.js";
 import { launchSecrets, listServer, scrub, type LiveOptions } from "./live.js";
+import { baselineRefusal, resolveBaseline, type Baseline, type BaselineOptions, type GitRunner } from "./baseline.js";
 import { artifactLabel, artifactVersion, checkTarget, launchTarget, type RegistryOptions } from "./resolve.js";
 import type { DiscoveredServer } from "./sources.js";
 
 /**
  * `auto` lists the servers that were listed when locked, `off` starts none.
- * `require` is the same as `auto`: a locked server that cannot be listed is
- * high either way.
+ * A locked server that cannot be listed is high in `auto` and `require`
+ * alike. They differ for a server the trusted baseline keeps from starting:
+ * `auto` notes it, `require` reports it as `lock/live-refused`.
  */
 export type VerifyLiveMode = "auto" | "require" | "off";
 
-export interface VerifyLockOptions extends ProjectOptions, RegistryOptions {
+export interface VerifyLockOptions extends ProjectOptions, RegistryOptions, BaselineOptions {
   live?: VerifyLiveMode;
   /** No registry request and no live listing: only coverage, configuration and exact versions are checked. */
   offline?: boolean;
@@ -35,6 +37,8 @@ export interface VerifyLockOptions extends ProjectOptions, RegistryOptions {
   /** The listing client; tests pass their own. */
   list?: LiveOptions["list"];
   loadListing?: LiveOptions["loadListing"];
+  /** How git is run to read the lock at a base revision; tests pass their own. */
+  git?: GitRunner;
 }
 
 /** One server as `lock verify` saw it, for the report. */
@@ -51,8 +55,14 @@ export interface VerifiedServer {
   provenance?: string;
   /** Whether the registry was asked. */
   registry: "checked" | "not checked" | "error";
-  /** Whether the live listing ran, or was refused because the server differs from the lock. */
-  live: "listed" | "unavailable" | "refused" | "not locked" | "not checked";
+  /**
+   * Whether the live listing ran, was refused because the server differs
+   * from the lock, or was skipped because the trusted baseline does not let
+   * it start.
+   */
+  live: "listed" | "unavailable" | "refused" | "skipped" | "not locked" | "not checked";
+  /** Why the live listing was skipped, when `live` is `skipped`. */
+  liveSkipped?: string;
   /** Locked tools, and how many of them the server lists unchanged today. */
   tools?: { locked: number; unchanged?: number };
 }
@@ -145,14 +155,31 @@ function liveObservation(listing: Awaited<ReturnType<typeof listServer>>, locked
   };
 }
 
+const servers = (count: number) => `${count} server${count === 1 ? "" : "s"}`;
+
+/** What the run tells about the trusted baseline: which lock the live listing was held to, or why nothing was started. */
+function baselineNotice(baseline: Baseline, started: number, skipped: number): string[] {
+  if (baseline.kind === "none") return [];
+  if (baseline.kind === "unknown") {
+    return [
+      `This run builds a pull request, ${baseline.context}, and no trusted lock was found to compare with: ${baseline.reason}. No server was started for its live listing; the static checks ran for every server. Fetch the base branch and pass --base-ref, or use --live=off on pull requests.`,
+    ];
+  }
+  return [`Live listing started only servers whose entry is the same in the lock at ${baseline.label}: ${servers(started)} started, ${servers(skipped)} not started.`];
+}
+
 /**
  * Checks a project's MCP configuration against its lock, without an MCP
  * client: coverage, configuration, the version the configured spec selects
  * today, the integrity and provenance of the locked version, and, for entries
  * that were listed, the server's definitions started at its locked version.
  * A server whose configuration or artifact differs from the lock, or could
- * not be checked, is not started: `lock/live-refused`. Throws `LockCommandError`, exit code 2, when the lock or the configuration
- * cannot be read. A check that could not run is listed in `errors`.
+ * not be checked, is not started: `lock/live-refused`. Neither is one the
+ * trusted baseline does not let start: in a pull request the lock at the
+ * base revision, see `resolveBaseline` and `baselineRefusal`. Throws
+ * `LockCommandError`, exit code 2, when the lock, the configuration or a
+ * trusted lock given by `baseRef` or `baseLock` cannot be read. A check that
+ * could not run is listed in `errors`.
  */
 export async function verifyLock(options: VerifyLockOptions = {}): Promise<VerifyLockResult> {
   const paths = projectPaths(options);
@@ -167,6 +194,9 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
   const found = discoverForLock(paths, options.configs);
   const env = options.env ?? process.env;
   const live = options.offline ? "off" : (options.live ?? "auto");
+  const baseline: Baseline = live === "off" ? { kind: "none" } : resolveBaseline(paths, options, env, options.git);
+  const skipped: string[] = [];
+  let started = 0;
 
   const ids = found.servers.map((server) => lockServerId(paths.source(server.file), server.name));
   const configured = new Map(found.servers.map((server, index) => [ids[index]!, server]));
@@ -194,12 +224,21 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
     if (server.gatewayDigest !== undefined && locked.gatewayDigest === undefined) unchecked.push(id);
 
     let liveState: VerifiedServer["live"] = locked.live.status === "listed" ? "not checked" : "not locked";
+    let liveSkipped: string | undefined;
     if (locked.live.status === "listed" && live !== "off") {
       const refused = refusal(locked, observation, check.registry, record.liveRefusal);
+      const gated = refused ? undefined : baselineRefusal(baseline, id, locked);
       if (refused) {
         observation.live = { status: "refused", reason: refused };
         liveState = "refused";
+      } else if (gated) {
+        // Under require a server that is not listed fails the run; under auto it is noted, as a server that changed in a pull request is expected
+        if (live === "require") observation.live = { status: "refused", reason: gated };
+        liveState = "skipped";
+        liveSkipped = gated;
+        skipped.push(id);
       } else {
+        started++;
         const artifact = locked.artifact;
         const version = artifact?.ecosystem === "oci" ? artifact.digest : artifact && artifact.ecosystem !== "local" ? artifact.version : undefined;
         const target = server.launch?.command ? launchTarget(server.launch.command, server.launch.args) : undefined;
@@ -229,6 +268,7 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
       ...(locked.provenance ? { provenance: locked.provenance.status } : {}),
       registry: check.registry,
       live: liveState,
+      ...(liveSkipped !== undefined ? { liveSkipped } : {}),
       ...(locked.tools ? { tools: { locked: lockedTools.length, ...(liveState === "listed" ? { unchanged: lockedTools.filter((name) => !touched.has(name)).length } : {}) } } : {}),
     });
   }
@@ -243,7 +283,11 @@ export async function verifyLock(options: VerifyLockOptions = {}): Promise<Verif
     files: found.files.length,
     servers,
     findings,
-    notices: [...found.unsupported.map((entry) => `${entry.file}: ${entry.message}`), ...(unchecked.length > 0 ? [`The lock has no gatewayDigest for ${unchecked.length} guardbee-proxy upstream${unchecked.length === 1 ? "" : "s"}, so their sandbox, network and other gateway settings were not checked: run guardbee lock and commit the lock to start checking them.`] : [])],
+    notices: [
+      ...found.unsupported.map((entry) => `${entry.file}: ${entry.message}`),
+      ...(unchecked.length > 0 ? [`The lock has no gatewayDigest for ${unchecked.length} guardbee-proxy upstream${unchecked.length === 1 ? "" : "s"}, so their sandbox, network and other gateway settings were not checked: run guardbee lock and commit the lock to start checking them.`] : []),
+      ...baselineNotice(baseline, started, skipped.length),
+    ],
     errors,
   };
 }

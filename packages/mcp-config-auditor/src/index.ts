@@ -26,6 +26,8 @@ export type { DiscoveredServer, DiscoveryError, DiscoveryResult, DiscoverOptions
 export { buildLock, findSecretsInLock, LockCommandError, writeLockFile } from "./lock/build.js";
 export type { BuildLockOptions, BuildLockResult, LockChange, LockLiveMode, ProjectOptions } from "./lock/build.js";
 export { verifyLock } from "./lock/verify.js";
+export { pullRequestContext, readLockAtRef } from "./lock/baseline.js";
+export type { Baseline, BaselineOptions } from "./lock/baseline.js";
 export type { VerifiedServer, VerifyLiveMode, VerifyLockOptions, VerifyLockResult } from "./lock/verify.js";
 export { formatLockSummary, formatVerifyText, guardForCi, sanitizeText, verifyExitCode, verifySarif } from "./lock/output.js";
 export type { FailOn } from "./lock/output.js";

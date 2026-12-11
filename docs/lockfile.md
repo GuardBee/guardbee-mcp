@@ -416,6 +416,7 @@ When the lock changes, the summary lists each server with its version change and
 ```
 guardbee lock verify [--root=<dir>] [--config=<file>]... [--lock=<file>]
                      [--live=auto|require|off] [--offline]
+                     [--base-ref=<ref> | --base-lock=<file>]
                      [--format=text|json|sarif] [--sarif-out=<file>]
                      [--fail-on=critical|high|medium|low|any|none]
                      [--registry=<url>] [--pypi-index=<url>] [--timeout=<ms>]
@@ -425,10 +426,12 @@ The same command runs as `guardbee-mcp-config-auditor lock verify`. `--root`, `-
 
 | Option | Meaning |
 |---|---|
-| `--live=auto` | The default. Start the servers that were listed when locked, at their locked version, and compare their definitions. A server whose configuration or artifact differs from the lock, could not be checked, or hides a value from the digest, is not started and is reported as `lock/live-refused`. |
-| `--live=require` | The same as `auto`, in every case. A locked server that cannot be listed is `lock/live-unavailable`, high, in both. `--live=on` is accepted as the same thing. |
-| `--live=off` | Start nothing. Definitions are not compared. |
+| `--live=auto` | The default. Start the servers that were listed when locked, at their locked version, and compare their definitions. A server whose configuration or artifact differs from the lock, could not be checked, or hides a value from the digest, is not started and is reported as `lock/live-refused`. A server the [trusted lock](#the-trusted-lock) does not let start is not started either, and the report says `live skipped` with the reason. That is not a finding. |
+| `--live=require` | As `auto`, but a server the trusted lock does not let start is reported as `lock/live-refused`, high, so the run fails. A locked server that cannot be listed is `lock/live-unavailable`, high, in both modes. `--live=on` is accepted as the same thing. |
+| `--live=off` | Start nothing. Definitions are not compared. No trusted lock is read. |
 | `--offline` | Start nothing and ask no registry. Only the coverage, the configuration digest and an exactly pinned version are checked. The report says `not checked` for the rest. It cannot be combined with `--live=require`. |
+| `--base-ref=<ref>` | Read the trusted lock with git at this revision, such as `origin/main` or a commit. The lock file has the same path there as in the checkout. The revision must be in the local repository, see [Shallow clones](#shallow-clones). A revision that cannot be read is exit code 2. A revision without a lock file means every server is new. |
+| `--base-lock=<file>` | Read the trusted lock from this file, relative to the working directory, such as a copy taken from the base branch. A file that is missing or cannot be read is exit code 2, and so is the lock file of the checkout itself. It cannot be combined with `--base-ref`. |
 | `--format` | `text`, the default, `json` or `sarif`. |
 | `--sarif-out=<file>` | Also write SARIF 2.1.0 to this file, whatever `--format` is. One run then gives a readable log and a code scanning result. |
 | `--fail-on=<level>` | The lowest severity that fails the run. `any` fails on every finding and `none` on none. Default: `high`. |
@@ -445,6 +448,37 @@ For every configured server, in this order:
 6. The live listing, when the entry was listed and `--live` is not `off`. The server is started only when its configuration digest and its artifact match the lock, and its configuration hides no value from the digest, see [Values the digest does not see](#values-the-digest-does-not-see). A configuration or artifact that differs, that could not be checked because the registry was unreachable, or that hides such a value, means nothing is started: the finding is `lock/live-refused`, high, and the definitions are not checked. Otherwise the server is started at the locked version and every tool, prompt and resource template is compared with its snapshot. A changed description is shown as `was:` and `now:`. A name listed twice is `lock/duplicate-name`.
 
 A definition is compared only when it was listed at lock time. Servers locked with `live.status: skipped` have no definitions to check.
+
+### The trusted lock
+
+In a pull request the lock file is written by the author of the pull request, like the configuration. A pull request that changes `.mcp.json` to run another command and writes the matching entry into `guardbee-lock.json` passes every comparison with that lock. So in a pull request the live listing is held to a lock from a revision the author did not write: the lock of the base branch.
+
+The trusted lock is chosen in this order:
+
+1. `--base-ref` or `--base-lock`, when given, in any run.
+2. In a pull request run, the base revision the CI names. On GitHub Actions that is `origin/<GITHUB_BASE_REF>`, read as `refs/remotes/origin/<branch>`. On GitLab it is `CI_MERGE_REQUEST_DIFF_BASE_SHA`, else `origin/<CI_MERGE_REQUEST_TARGET_BRANCH_NAME>`.
+3. In any other run, such as a push to the default branch, a schedule or a run on your machine, the lock of the checkout, as before.
+
+A run counts as a pull request run when one of these is set: `GITHUB_EVENT_NAME` to a `pull_request` event or `merge_group`, `CI_PIPELINE_SOURCE` to `merge_request_event` or `external_pull_request_event`, `BUILD_REASON` to `PullRequest`, or one of `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_IID`, `CI_EXTERNAL_PULL_REQUEST_IID`, `SYSTEM_PULLREQUEST_PULLREQUESTID`, `BITBUCKET_PR_ID`, `CIRCLE_PULL_REQUEST`, `BUILDKITE_PULL_REQUEST`, `TRAVIS_PULL_REQUEST` or `CHANGE_ID` to a value other than `false`.
+
+Under a trusted lock, a server that passed every other check is started only when both hold:
+
+- The trusted lock has an entry with the same id, and that entry has the same transport, configuration digest and artifact: the package name, the locked version, the spec and the integrity value, or the image digest. A server that is new, or whose command, arguments, behavior-defining variables, URL, version or integrity changed together with the lock, is not started.
+- It is not a local command. The lock does not pin the files a local command runs, such as `server.js`, and the pull request may have changed them. A package from a registry and an http server can start.
+
+When a pull request run has no trusted lock, because the CI names no base revision or the base revision is not in the local repository, nothing is started. Under `--live=auto` every listed server says `live skipped` and the run reports which variable made it a pull request run and why no trusted lock was read. Under `--live=require` every listed server is `lock/live-refused` and the run fails. The static checks, from coverage to provenance, run in every case.
+
+In the JSON report a server that was not started has `"live": "skipped"` and the reason in `liveSkipped`. The notices say which lock was trusted and how many servers were started. SARIF holds findings only, so under `--live=auto` it has no result for a skipped server.
+
+#### Shallow clones
+
+`actions/checkout` fetches one commit by default, and on a pull request that commit is the merge commit. The base branch is then not in the local repository, so the run has no trusted lock and starts nothing. To compare with the base branch, fetch its tip. One commit is enough:
+
+```bash
+git fetch --no-tags --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+```
+
+GitLab fetches 20 commits by default, `GIT_DEPTH`, and the merge base is often among them. When it is not, the run has no trusted lock and starts nothing. Set `GIT_DEPTH: 0` or fetch the target branch as above.
 
 ### Rules
 
@@ -476,11 +510,11 @@ Severity is the default. `--fail-on` decides which severities fail the run.
 | `lock/live-unavailable` | high | MCP04 | The server was listed when locked and cannot be started or listed now. |
 | `lock/not-listed` | high | MCP04 | The gateway only. The entry was not listed when it was locked, so the lock holds none of its tools. |
 | `lock/unchecked` | high | MCP04 | The gateway only. The integrity, provenance or prompts of a locked server could not be checked, for example offline with nothing cached. |
-| `lock/live-refused` | high | MCP04 | The configuration or the artifact no longer matches the lock, or could not be checked, so `lock verify` did not start the server. Its definitions were not checked. |
+| `lock/live-refused` | high | MCP04 | The configuration or the artifact no longer matches the lock, or could not be checked, so `lock verify` did not start the server. Its definitions were not checked. Under `--live=require` also a server the [trusted lock](#the-trusted-lock) does not let start. |
 
 `lock/not-listed` and `lock/unchecked` are never produced by `lock verify`. A server that was not listed when locked has no definitions to compare there, and `lock verify` reports a check that could not run as exit code 2. The gateway reports both at start, see [The gateway](#the-gateway).
 
-The default `--fail-on=high` means that a removed tool does not fail a run on its own. A server that was listed when locked and does not start does, as `lock/live-unavailable`, and so does a server that was not started because it differs from the lock, as `lock/live-refused`.
+The default `--fail-on=high` means that a removed tool does not fail a run on its own. A server that was listed when locked and does not start does, as `lock/live-unavailable`, and so does a server that was not started because it differs from the lock, as `lock/live-refused`. A server the trusted lock does not let start fails the run only under `--live=require`.
 
 ### Output
 
@@ -547,6 +581,21 @@ A locked server that does not start any more:
         lock/live-unavailable: could not list the server: Connection closed
 ```
 
+A pull request that changes how a server starts and writes the matching entry into the lock. The checkout's lock agrees with the configuration, but the lock of the base branch does not, so the server is not started:
+
+```
+guardbee lock verify: guardbee-lock.json, 1 config file, 1 server
+
+  ok    .mcp.json#notes  local  tools 1  live skipped
+        live skipped: its entry differs from the lock at origin/main, so what it starts comes from this change
+
+Note: Live listing started only servers whose entry is the same in the lock at origin/main: 0 servers started, 1 server not started.
+
+1 server matches the lock (fail-on: high).
+```
+
+The diff of `guardbee-lock.json` in the pull request shows the new command for review.
+
 Each server line starts with `ok`, `warn` for findings below `--fail-on`, or `FAIL`. With `--format=json` the output is one object with `lockFile`, `configFiles`, `failOn`, `exitCode`, `servers`, `findings`, `notices` and `errors`. Each finding has `rule`, `severity`, `owasp`, `server`, `message` and, for a definition, `definition`:
 
 ```json
@@ -599,7 +648,9 @@ Tool descriptions are text from a server you do not control. Before they are pri
 
 ## CI
 
-`lock verify` needs the lock file and the project's configuration files, and nothing else. By default it also starts the servers that were listed when locked, but only those whose configuration digest and artifact still match the lock. It does not start a command the lock has not seen. The digest does not cover everything a command runs, so read [Running servers in CI](#running-servers-in-ci) before you use it on untrusted changes.
+`lock verify` needs the lock file and the project's configuration files, and nothing else. By default it also starts the servers that were listed when locked, but only those whose configuration digest and artifact still match the lock. In a pull request run it also holds them to the lock of the base branch, see [The trusted lock](#the-trusted-lock), and starts nothing when it cannot read that lock.
+
+The examples use `--live=off` on pull requests and `--live=auto` on a push to the default branch and on a schedule. A pull request then gets the static checks, and the definitions are compared on code that was merged. To compare definitions on pull requests as well, fetch the base branch and pass `--base-ref`, see [Running servers in CI](#running-servers-in-ci) first.
 
 ### GitHub Actions
 
@@ -616,17 +667,32 @@ steps:
     with:
       node-version: 22
 
-  # Pass only the secrets a server needs to list its tools. On a pull
-  # request from a fork use --live=off instead of --live=auto.
+  # Starts no server on a pull request. Starts the locked servers on the
+  # default branch and on a schedule; pass only the secrets they need.
   - name: MCP lockfile
-    run: npx -y @guardbee/security-suite@0 lock verify --live=auto --sarif-out=lock.sarif
+    env:
+      LIVE: ${{ github.event_name == 'pull_request' && 'off' || 'auto' }}
+    run: npx -y @guardbee/security-suite@0 lock verify "--live=${LIVE}" --sarif-out=lock.sarif
 
-  - uses: github/codeql-action/upload-sarif@v3
+  - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
     if: always() && hashFiles('lock.sarif') != ''
     with:
       sarif_file: lock.sarif
       category: guardbee-lock
 ```
+
+To compare definitions on a pull request too, fetch the tip of the base branch and name it. A server is then started only when its entry is the same in the base branch's lock, and never when it is a local command:
+
+```yaml
+  - name: Fetch the base branch's lock
+    if: github.event_name == 'pull_request'
+    run: git fetch --no-tags --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+
+  - name: MCP lockfile
+    run: npx -y @guardbee/security-suite@0 lock verify --live=auto --sarif-out=lock.sarif
+```
+
+On a pull request the base branch fetched this way is found without `--base-ref`. Pass `--base-ref=origin/${GITHUB_BASE_REF}` to make a missing fetch an error, exit code 2, instead of a run that starts nothing.
 
 SARIF is written even when the run fails with 1 or with a check that could not run. It is not written when the lock is missing or unreadable, which is why the upload checks for the file.
 
@@ -640,7 +706,7 @@ The composite action in this repository, `.github/actions/mcp-security-scan`, ru
     fail-on: high                   # also sets the threshold of lock verify
 ```
 
-The action runs `lock verify` in the workspace root. Its SARIF goes with the others in the one upload.
+The action runs `lock verify --live=auto` in the workspace root. On a pull request it starts only the servers the lock of the base branch lets start, and none when the base branch was not fetched. Its SARIF goes with the others in the one upload.
 
 ### GitLab CI
 
@@ -651,7 +717,9 @@ guardbee:
   image: node:22
   stage: test
   script:
-    - npx -y @guardbee/security-suite@0 lock verify --live=auto
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then LIVE=off; else LIVE=auto; fi
+      npx -y @guardbee/security-suite@0 lock verify "--live=$LIVE"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -663,7 +731,7 @@ GitLab has no SARIF upload for this, so the text report in the job log is the re
 
 - Run `lock verify` on a schedule too. A registry can serve a different file, or a server can change its tools, on a day when nobody pushed.
 - Make `guardbee-lock.json` a protected path, for example in `CODEOWNERS`. The lock is only as trustworthy as its review.
-- For a pull request from a fork, use `--live=off` or `--offline`, see [Running servers in CI](#running-servers-in-ci).
+- On pull requests use `--live=off` or `--offline`, or a trusted lock from the base branch, see [The trusted lock](#the-trusted-lock) and [Running servers in CI](#running-servers-in-ci).
 
 ## The gateway
 
@@ -741,6 +809,7 @@ The attacker is the author of a pull request, or whoever controls a registry acc
 | A server rewrites a tool or prompt description to carry instructions to the model, after you reviewed it | `lock/tool-changed`, `lock/prompt-changed`, and the gateway refuses the tool under `enforce`. |
 | A server adds a tool | `lock/tool-added`. |
 | A pull request changes how a server is started, or adds a server | `lock/config-changed`, `lock/not-locked`, and the diff of the lock. `lock verify` does not start a server whose configuration differs, `lock/live-refused`, and the gateway under `enforce` does not start it either. |
+| A pull request changes how a server is started and writes the matching entry into the lock | The diff of the lock shows the change for review. In a pull request run `lock verify` holds the live listing to the lock of the base branch, so the new command is not started, see [The trusted lock](#the-trusted-lock). When that lock cannot be read, nothing is started. The gateway is not covered: it reads the lock it is given, see [Known limitations](#known-limitations). |
 | A pull request loosens the `sandbox`, `network` or `auth` of a `guardbee-proxy.yaml` upstream | `lock/gateway-config-changed`, and the gateway under `enforce` does not start it. Only for a lock that holds a `gatewayDigest`, see [Gateway settings](#gateway-settings). |
 | A pull request hides a command behind a secret, such as `sh -c "API_KEY=x touch PWNED; node s.mjs"` after `API_KEY=x node s.mjs` was reviewed | Only the key is redacted, so the appended command changes the digest, `lock/config-changed`. A value the digest cannot see in a place where it could change what runs is never started, see [Values the digest does not see](#values-the-digest-does-not-see). |
 | A pull request plants a `node_modules`, `.npmrc`, `pip.conf` or `uv.toml` that changes what a locked package installs | `lock` and `lock verify` start a package in an empty directory, from the registry it was checked on, with no user or global config file. The gateway under `enforce` fixes the registry and config files the same way, see [the gateway](#what-enforce-and-warn-do). |
@@ -748,22 +817,23 @@ The attacker is the author of a pull request, or whoever controls a registry acc
 
 ### Running servers in CI
 
-`lock verify --live=auto` runs commands from your configuration to list the tools. In a pull request that file is written by the author of the pull request. The check is safer than it was, and still not a sandbox:
+`lock verify --live=auto` runs commands from your configuration to list the tools. In a pull request that file, and the lock file, are written by the author of the pull request. The check is safer than it was, and still not a sandbox:
 
 - A server whose configuration digest differs from the lock is not started. A pull request that changes the command, the arguments, the URL, `NODE_OPTIONS`, `PATH` or another [behavior-defining variable](#behavior-defining-variables) fails with `lock/config-changed` and `lock/live-refused`, and nothing it names runs.
 - A server whose configuration hides a value from the digest that could change what runs is not started, even when the digest matches. See [Values the digest does not see](#values-the-digest-does-not-see).
 - A server is not started when the registry today serves another integrity value or provenance for its locked version than the lock holds, or when that could not be checked. A spec that floats to a newer version is no reason on its own: the server is started at the locked version, and the drift is reported as `lock/version-drift`.
 - An npm or PyPI package starts in a new, empty temporary directory, which is removed afterwards. The registry is fixed to the one it was checked on, `--registry` or `--pypi-index`, and no user, global or project configuration file is read: `npm_config_registry`, `npm_config_userconfig` and `npm_config_globalconfig`, `PIP_CONFIG_FILE`, `PIP_INDEX_URL`, `UV_NO_CONFIG` and `UV_DEFAULT_INDEX` are set over the server's environment. A `node_modules`, `.npmrc`, `pip.conf` or `uv.toml` in the pull request does not change what it installs. A local command and an image start in the project root, since their files are there. A package launch that is not a registry package is never started, see [Values the digest does not see](#values-the-digest-does-not-see).
-- A pull request that edits the lock file as well passes both checks with its own digest. Review of the lock is the control here, see [Known limitations](#known-limitations).
-- A pull request that changes the content of a local script, or a repository file the configuration points to, changes nothing the digest covers, and the script runs.
+- A pull request that edits the lock file as well passes the comparison with the checkout's lock. In a pull request run the live listing is therefore held to the lock of the base branch: a server is started only when its entry there has the same transport, configuration digest and artifact. A new or changed server is not started. When the lock of the base branch cannot be read, no server is started. See [The trusted lock](#the-trusted-lock).
+- In a pull request run, or with `--base-ref` or `--base-lock`, a local command is never started. A pull request can change the content of a local script, or of a repository file the configuration points to, without changing anything the digest covers.
+- A pull request run is known by the variables the CI sets, see [The trusted lock](#the-trusted-lock). A CI service that sets none of them, or a job that runs `lock verify` on untrusted changes in another kind of run, is treated as a run on trusted code. Pass `--base-ref` or `--base-lock` there, or use `--live=off`.
 
-For a workflow that runs on untrusted pull requests, use `--live=off`, or `--offline`, which also asks no registry, or do not pass secrets to that job. A scheduled run and a run on your default branch can use `--live=require`, which behaves as `auto`.
+Use `--live=off` on pull requests, or `--offline`, which also asks no registry, and do not pass secrets to that job. Use `--live=auto` on a push to the default branch and on a schedule, where the lock and the configuration are reviewed and merged code. `--live=require` fails a listed server that was not started for any reason. A pull request run with the base branch fetched can use `--live=auto` too, and then compares the definitions of the servers it did not change.
 
 ## Known limitations
 
 These are the limits that matter most. Each one is a place where a change can pass `lock verify`, or where the gateway does not look, and the review of the lock file and of the project's own files has to cover it.
 
-1. **A local command's file content is not in the digest.** `node server.js` has no registry integrity, so the lock records `local` and the configuration, not the script. A pull request that changes `server.js` and nothing in the configuration passes the digest, and `lock verify --live=auto` starts the new file. Its tool definitions are compared with the lock, but the code ran before they were. Use `--live=off` on untrusted changes.
+1. **A local command's file content is not in the digest.** `node server.js` has no registry integrity, so the lock records `local` and the configuration, not the script. A pull request that changes `server.js` and nothing in the configuration passes the digest. In a pull request run `lock verify` does not start a local command, so its tools are compared only on the default branch. In a run that is not known as a pull request, `lock verify --live=auto` starts the file as it is in the checkout. Use `--live=off` on untrusted changes.
 2. **URL query values are redacted, so a change to one is not seen.** The lock cannot tell `?tenant=a` from `?tenant=b`, in `lock verify` or in the gateway. Do not carry a setting that matters in a query value, or review the config file diff.
 3. **PyPI has no numeric identity.** PyPI attestations carry no repository or owner id. A PyPI entry holds the source repository and the signer, and a takeover that keeps the repository name is not reported as `lock/provenance-identity-changed`. npm and container images have the ids.
 4. **The proxy does not change its working directory.** Under `enforce` a locked package starts with its registry fixed and no user or global config file, but the gateway still runs in its own directory, since a server may read files there. npm reads the `.npmrc` of that directory for the keys the gateway does not set, and `npx` runs a copy from a `node_modules` there. Start the gateway from a directory that a pull request cannot write to. `lock` and `lock verify` start a package in an empty directory and do not have this limit.
@@ -771,7 +841,7 @@ These are the limits that matter most. Each one is a place where a change can pa
 
 Also not covered:
 
-- **Changes to the lock file itself.** The file has no signature and no hash of its own. Whoever can change it can change what it says, and can recompute a hash too. The protection is code review of every change, and a `CODEOWNERS` entry.
+- **Changes to the lock file itself.** The file has no signature and no hash of its own. Whoever can change it can change what it says, and can recompute a hash too. The protection is code review of every change, and a `CODEOWNERS` entry. In a pull request run `lock verify` starts servers only as the lock of the base branch allows, but its static checks compare the configuration with the lock of the pull request, and the gateway uses whatever lock it is given.
 - **What a server does.** A lock compares definitions and artifacts, not behavior. A server can keep its tool descriptions and still do something else, and code that you locked can be malicious. Provenance says where a package was built, not that it is safe.
 - **Dependencies of a package.** The integrity covers the tarball of the server. What it installs when it starts, for example its own dependencies, is not locked.
 - **Secrets in the environment.** A secret value is left out of the digest, so a changed token is not seen. That does not matter for a token that only authenticates, and a secret in a behavior-defining variable refuses a live start. A program that takes its endpoint or its code from a secret-looking value is not covered.
@@ -812,7 +882,7 @@ npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/ve
 
 **Why did `lock verify` fail after nobody changed anything?** A range such as `^1.4.0` resolved to a new release, or a server changed its tools. Both are what the lock is for. Read the finding, then either pin the version in the configuration or run `guardbee lock --server=<id>` and review.
 
-**Why does a server say `live skipped`?** It was not started, or it did not list. The reason code is in the entry, see [the codes](#server-entry): a header or an environment variable is needed, the server did not answer, its listing holds a secret, or you used `--live=off`. Run `guardbee lock` again with the variables set, and add `--strict-live` to fail instead of skipping.
+**Why does a server say `live skipped`?** In `guardbee lock`, it was not started, or it did not list. The reason code is in the entry, see [the codes](#server-entry): a header or an environment variable is needed, the server did not answer, its listing holds a secret, or you used `--live=off`. Run `guardbee lock` again with the variables set, and add `--strict-live` to fail instead of skipping. In `lock verify`, the [trusted lock](#the-trusted-lock) did not let it start: it is new or changed in the pull request, it is a local command, or the run is a pull request and the base branch was not fetched. The line under the server says which.
 
 **Does it need network access?** `lock` and `lock verify` ask the npm registry, PyPI or the image registry, and `npx` and `uvx` need them to start a server. `lock verify --offline` needs none.
 

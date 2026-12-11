@@ -144,6 +144,7 @@ function serverDetails(server: VerifiedServer): string {
   if (server.tools) parts.push(server.tools.unchanged === undefined ? `tools ${server.tools.locked}` : `tools ${server.tools.unchanged}/${server.tools.locked}`);
   const unchecked = [...(server.registry === "not checked" && server.artifact !== "local" && server.artifact !== "http" && server.artifact ? ["registry"] : []), ...(server.live === "not checked" ? ["live"] : [])];
   if (unchecked.length > 0) parts.push(`${unchecked.join(", ")} not checked`);
+  if (server.live === "skipped") parts.push("live skipped");
   return parts.filter(Boolean).join("  ");
 }
 
@@ -163,6 +164,8 @@ export function formatVerifyText(result: VerifyLockResult, failOn: FailOn): stri
       const [first, ...more] = sanitizeText(finding.message).split("\n");
       lines.push(`        ${finding.rule}: ${first}`, ...more.map((line) => `        ${line}`));
     }
+    // Under require the reason is already in a lock/live-refused finding
+    if (server.liveSkipped !== undefined && !findings.some((finding) => finding.rule === "lock/live-refused")) lines.push(`        live skipped: ${sanitizeText(server.liveSkipped)}`);
   }
   if (result.notices.length > 0) lines.push("", ...result.notices.map((notice) => `Note: ${sanitizeText(notice)}`));
   if (result.errors.length > 0) {

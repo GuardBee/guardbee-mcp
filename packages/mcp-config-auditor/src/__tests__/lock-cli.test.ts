@@ -5,6 +5,7 @@ import { createServer, type Server } from "http";
 import { tmpdir } from "os";
 import { join } from "path";
 import type { AddressInfo } from "net";
+import { PULL_REQUEST_VARIABLES } from "../lock/baseline.js";
 import { npmRegistry, type FakePackage } from "./fixtures/lock/registry.js";
 
 // End to end: the built CLI as a process, a real stdio MCP server, a local
@@ -18,9 +19,12 @@ interface Run {
   stderr: string;
 }
 
+// The runs below start servers as a run on the default branch does, also when this test runs in a pull request build
+const notPullRequest = Object.fromEntries(PULL_REQUEST_VARIABLES.map((name) => [name, ""]));
+
 function run(root: string, args: string[], env: Record<string, string> = {}): Promise<Run> {
   return new Promise((resolve) => {
-    execFile(process.execPath, [cli, "lock", ...args, `--root=${root}`], { env: { ...process.env, GITHUB_ACTIONS: "", ...env }, timeout: 60_000 }, (error, stdout, stderr) => {
+    execFile(process.execPath, [cli, "lock", ...args, `--root=${root}`], { env: { ...process.env, ...notPullRequest, GITHUB_ACTIONS: "", ...env }, timeout: 60_000 }, (error, stdout, stderr) => {
       resolve({ code: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout, stderr });
     });
   });

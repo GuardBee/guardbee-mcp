@@ -24,6 +24,7 @@ export const LOCK_USAGE = `Usage:
 
   guardbee lock verify [--root=<dir>] [--config=<file>]... [--lock=<file>]
                        [--live=auto|require|off] [--offline]
+                       [--base-ref=<ref> | --base-lock=<file>]
                        [--format=text|json|sarif] [--sarif-out=<file>]
                        [--fail-on=critical|high|medium|low|any|none]
                        [--registry=<url>] [--pypi-index=<url>] [--timeout=<ms>]
@@ -32,6 +33,16 @@ lock resolves every MCP server the project configures to an exact artifact,
 records its integrity, provenance and, when it can start the server, its
 tool, prompt and resource template definitions in guardbee-lock.json.
 lock verify checks the configuration against that file without an MCP client.
+
+lock verify starts a locked server to compare its definitions only when its
+entry matches the trusted lock. --base-ref reads guardbee-lock.json at a git
+revision, such as origin/main, and --base-lock reads a lock file from the
+working directory: a server is then started only when its entry is the same
+there and it is not a local command. In a GitHub pull request or a GitLab
+merge request the base branch is used when it was fetched as origin/<branch>;
+when no trusted lock can be read there, no server is started. --live=auto
+notes a server that was not started, --live=require fails it. Use --live=off
+on pull requests and --live=auto on the default branch or on a schedule.
 Signature checks need Node.js 20.17 or 22.9 and later and the optional
 @sigstore packages; without them a package with an attestation cannot be
 checked and the command exits 2. Live listing needs the optional
@@ -135,7 +146,7 @@ async function runLock(args: string[], io: CommandIo): Promise<number> {
 
 /** `guardbee lock verify`: the CI gate. */
 async function runVerify(args: string[], io: CommandIo): Promise<number> {
-  const flags = parseFlags(args, [...COMMON_VALUES, "live", "format", "sarif-out", "fail-on"], ["offline"]);
+  const flags = parseFlags(args, [...COMMON_VALUES, "live", "format", "sarif-out", "fail-on", "base-ref", "base-lock"], ["offline"]);
   // `on` reads as `require`, so one spelling works for both commands
   const liveFlag = oneOf<VerifyLiveMode | "on">(flags, "live", ["auto", "require", "off", "on"]);
   const format = oneOf(flags, "format", ["text", "json", "sarif"] as const) ?? "text";
@@ -143,10 +154,15 @@ async function runVerify(args: string[], io: CommandIo): Promise<number> {
   const sarifOut = single(flags, "sarif-out");
   const offline = flags.switches.has("offline");
   if (offline && (liveFlag === "require" || liveFlag === "on")) throw new UsageError("--offline starts no server; it cannot be combined with --live=require");
+  const baseRef = single(flags, "base-ref");
+  const baseLock = single(flags, "base-lock");
+  if (baseRef !== undefined && baseLock !== undefined) throw new UsageError("--base-ref and --base-lock cannot be combined: give one trusted lock");
   const options: VerifyLockOptions = {
     ...common(flags),
     ...(liveFlag ? { live: liveFlag === "on" ? "require" : liveFlag } : {}),
     ...(offline ? { offline: true } : {}),
+    ...(baseRef !== undefined ? { baseRef } : {}),
+    ...(baseLock !== undefined ? { baseLock } : {}),
     ...(io.env ? { env: io.env } : {}),
     ...io.overrides,
   };
