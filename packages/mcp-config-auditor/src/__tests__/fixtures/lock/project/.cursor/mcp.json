@@ -1,0 +1,6 @@
+{
+  // Cursor allows comments and trailing commas here
+  "mcpServers": {
+    "github": { "command": "uvx", "args": ["mcp-server-git==0.6.2"], },
+  },
+}

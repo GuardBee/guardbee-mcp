@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github@1.2.0", "--api-key", "fake-key-value-0001"],
+      "env": { "GITHUB_TOKEN": "fake-token-value-0002", "LOG_LEVEL": "debug" }
+    },
+    "docs": {
+      "url": "https://mcp.example.com/mcp?key=fake-query-0004",
+      "headers": { "Authorization": "Bearer fake-bearer-0005", "X-Team": "core" }
+    },
+    "old": { "command": "node", "args": ["old.js"], "disabled": true },
+    "gateway": { "command": "npx", "args": ["-y", "@guardbee/mcp-security-proxy@1.0.0", "--config", "config/gateway.yaml"] }
+  }
+}

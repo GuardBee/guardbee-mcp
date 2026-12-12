@@ -1,0 +1,10 @@
+model = "gpt-5"
+
+[mcp_servers.notes]
+command = "npx"
+args = ["-y", "notes-mcp@2.0.0"]
+env = { NOTES_TOKEN = "fake-token-value-0006" }
+
+[mcp_servers.paused]
+command = "node"
+enabled = false

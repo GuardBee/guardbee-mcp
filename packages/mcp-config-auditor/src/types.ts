@@ -25,6 +25,14 @@ export interface ParsedServer {
   autoApprove: unknown;
   /** `"disabled": true`: listed, but the client does not start it. */
   disabled?: boolean;
+  /**
+   * Every field of the entry the fields above do not hold as written, such
+   * as `cwd`, `envFile` or `headersHelper`, secrets included. The lock's
+   * configuration digest covers them.
+   */
+  extra?: Record<string, unknown>;
+  /** `gatewayConfigDigest` of the gateway settings of a guardbee-proxy YAML upstream. */
+  gatewayDigest?: string;
 }
 
 export interface InventoryTool {

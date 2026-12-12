@@ -304,6 +304,8 @@ Usage (CLI):
   guardbee-mcp-config-auditor scan <file-or-dir>   Audit MCP client configs and SKILL.md files
   guardbee-mcp-config-auditor inventory <file.json>  Cross-server tool shadowing
   guardbee-mcp-config-auditor discover             OWASP MCP09 shadow MCP host discovery
+  guardbee-mcp-config-auditor lock                 Write guardbee-lock.json for the project's MCP servers
+  guardbee-mcp-config-auditor lock verify          Check the project against guardbee-lock.json (CI gate)
 
 A directory scan reads mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md.
 An explicit file path is scanned even when the name differs. A file named SKILL.md is audited as an agent skill.
@@ -311,6 +313,8 @@ Skill name collisions are reported on a directory scan.
 
 discover walks well-known Cursor / Claude / Windsurf / VS Code paths and compares
 installed servers to an organization allowlist.
+
+lock and lock verify have their own options: run lock --help.
 
 Options:
   --fail-on=<level>   any (default) | critical | high | medium | low | none
@@ -355,6 +359,15 @@ if (!firstArg || firstArg === "serve") {
     console.error("Error:", (err as Error).message);
     process.exit(2);
   }
+} else if (firstArg === "lock") {
+  const { runLockCommand } = await import("./lock/command.js");
+  const code = await runLockCommand(rest, {
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+    env: process.env,
+    version: getVersion(),
+  });
+  process.exit(code);
 } else if (firstArg === "discover") {
   runDiscover(rest).catch((err) => {
     console.error("Error:", (err as Error).message);

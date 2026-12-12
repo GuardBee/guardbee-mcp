@@ -98,9 +98,16 @@ export interface AnomalyReading {
 
 /** A definition change waiting for approval under persistent pins. A removed tool never reaches the core. */
 export interface PinReading {
-  kind: "changed" | "added";
+  /** `duplicate`: a name listed twice, held back only when a lock baseline blocks. */
+  kind: "changed" | "added" | "duplicate";
   /** describeChange() of the change. */
   summary: string;
+  /** What the pin store does with it; default interceptors.definitionDrift.onChange. */
+  action?: "block" | "approve" | "warn";
+  /** Default `pin:<kind>`. */
+  ruleId?: string;
+  /** The command that accepts the change; default `guardbee-proxy pins approve <upstream> <tool>`. */
+  fix?: string;
 }
 
 /** The live definition re-checked against the session pin. */
@@ -368,9 +375,9 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
   // 1b. A definition that changed since it was approved, under persistent pins
   const pin = (yield { kind: "pin" }) as PinReading | null;
   if (pin) {
-    const reason = `${pin.summary}\n(MCP03:2025; or run: guardbee-proxy pins approve ${upstream} ${input.upstreamTool})`;
-    const ruleId = `pin:${pin.kind}`;
-    if ((input.config.interceptors.definitionDrift?.onChange ?? "approve") === "block") return yield* block("pin", reason.replace(/\n/g, " "), { ruleId });
+    const reason = `${pin.summary}\n(MCP03:2025; or run: ${pin.fix ?? `guardbee-proxy pins approve ${upstream} ${input.upstreamTool}`})`;
+    const ruleId = pin.ruleId ?? `pin:${pin.kind}`;
+    if ((pin.action ?? input.config.interceptors.definitionDrift?.onChange ?? "approve") === "block") return yield* block("pin", reason.replace(/\n/g, " "), { ruleId });
     const refused = yield* approval("pin", reason, { ruleId });
     if (refused) return refused;
     // The approval event above is the record; from now on this definition is the pinned one

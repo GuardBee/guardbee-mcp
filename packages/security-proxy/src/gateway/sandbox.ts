@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { commandBase } from "@guardbee/guard-core";
 import type { McpServerConfig } from "../types.js";
 
 /**
@@ -207,8 +208,6 @@ export interface Launch {
   env: Record<string, string>;
 }
 
-const base = (command: string) => command.split(/[\\/]/).pop()!.replace(/\.(cmd|exe)$/i, "");
-
 /** The egress forwarder sidecar's image (docker, podman with network: allowlist). */
 export const SIDECAR_IMAGE = "node:22-alpine";
 
@@ -222,7 +221,7 @@ export function egressListen(sandbox: SandboxConfig, ctx: SandboxContext): { tcp
 
 /** An image that has the command, for the package runners servers are usually started with. */
 export function defaultImage(command: string): string | undefined {
-  const cmd = base(command);
+  const cmd = commandBase(command);
   if (["node", "npx", "npm", "pnpm", "corepack"].includes(cmd)) return "node:22-alpine";
   if (["uvx", "uv", "python", "python3", "pip"].includes(cmd)) return "ghcr.io/astral-sh/uv:python3.12-alpine";
   if (["bun", "bunx"].includes(cmd)) return "oven/bun:1-alpine";
@@ -426,7 +425,7 @@ export function sandboxIssues(server: McpServerConfig, sandbox: SandboxConfig, c
   const container = runtime === "docker" || runtime === "podman";
   if (!container && sandbox.limits) issues.push(`limits need a container runtime (docker or podman); ${runtime} cannot apply them`);
   if (!container && sandbox.image) issues.push(`image is for docker or podman, not ${runtime}`);
-  if (container && ["docker", "podman"].includes(base(server.command))) issues.push("the command already starts a container: put the flags on its own `run`, or run the server's command here instead");
+  if (container && ["docker", "podman"].includes(commandBase(server.command))) issues.push("the command already starts a container: put the flags on its own `run`, or run the server's command here instead");
   if (container && !sandbox.image && !defaultImage(server.command)) issues.push(`no default image for "${server.command}": set sandbox.image to one that has it`);
   const credentials = deniedPaths(sandbox, ctx);
   for (const [kind, list] of [["readOnly", sandbox.fs.readOnly], ["readWrite", sandbox.fs.readWrite]] as const) {

@@ -30,8 +30,10 @@ import { fromLegacyConfig, type GatewayConfig } from "./gateway/config.js";
 import { Gateway, type CallerIdentity, type Sampler } from "./gateway/gateway.js";
 import { connectUpstream, type Upstream } from "./gateway/upstream.js";
 import { PinStore, defaultPinFile } from "./gateway/pin-store.js";
-import { ProvenanceCache, checkUpstreamProvenance, defaultProvenanceCache, sigstoreVerifier, type CheckOptions } from "./gateway/provenance.js";
+import { sigstoreVerifier } from "@guardbee/guard-core/sigstore";
+import { ProvenanceCache, checkUpstreamProvenance, defaultProvenanceCache, type CheckOptions } from "./gateway/provenance.js";
 import { PolicySync } from "./gateway/policy-sync.js";
+import { loadLockBaseline, type LockBaseline } from "./gateway/lock-baseline.js";
 import { QuotaStore } from "./gateway/quota.js";
 import { RedisClient } from "./state/redis.js";
 import { MemoryCounters, RedisCounters, ResilientCounters, type CounterBackend } from "./state/counters.js";
@@ -212,8 +214,10 @@ export function createGatewayServer(
  * gateway mode with definitionDrift on (persist defaults to true). The
  * single-server `--` form keeps per-session pins only.
  */
-function persistentPins(config: GatewayConfig): PinStore | undefined {
+function persistentPins(config: GatewayConfig, audit: AuditLogger, lock?: LockBaseline): PinStore | undefined {
   const drift = config.interceptors.definitionDrift;
+  // With a lock the store holds the lock baseline; persist: false keeps local approvals in this process only
+  if (lock) return lock.pinStore(config.pins?.file ?? defaultPinFile(), audit, { persist: drift?.persist !== false });
   if (!config.namespaced || drift?.enabled === false || drift?.persist === false) return undefined;
   return new PinStore(config.pins?.file ?? defaultPinFile());
 }
@@ -235,9 +239,9 @@ export function provenanceChecker(config: GatewayConfig): CheckOptions {
  * to the checked version. Refused (require) or doubtful (warn) packages are
  * audit events with ruleId provenance:<status>.
  */
-async function checkedServer(name: string, server: McpServerConfig, config: GatewayConfig, audit: AuditLogger, options: CheckOptions): Promise<McpServerConfig> {
+async function checkedServer(name: string, server: McpServerConfig, config: GatewayConfig, audit: AuditLogger, options: CheckOptions, lock?: LockBaseline): Promise<McpServerConfig> {
   const mode = server.provenance ?? config.provenance.mode;
-  const checked = await checkUpstreamProvenance(server, mode, options);
+  const checked = lock ? await lock.checkProvenance(name, server, mode, options, audit) : await checkUpstreamProvenance(server, mode, options);
   const result = checked.result;
   if (!result) return checked.server;
   const where = `[guardbee-proxy] provenance ${name}: ${result.artifact}`;
@@ -354,13 +358,16 @@ export async function startGateway(config: GatewayConfig): Promise<void> {
   if (config.policy.source === "dashboard" && config.audit.dashboard) {
     await new PolicySync(config, config.audit.dashboard, config.policy.refreshSeconds).start();
   }
-  const pinStore = persistentPins(config);
+  // An unreadable or ambiguous lock stops the start: fail closed
+  const lock = loadLockBaseline(config);
+  const pinStore = persistentPins(config, audit, lock);
   const counters = sharedCounters(config, audit);
   const upstreams: Upstream[] = [];
   const provenance = provenanceChecker(config);
   const identities = upstreamIdentities(config, audit);
   for (const [name, original] of Object.entries(config.upstreams)) {
-    const server = isHttpUpstream(original) ? original : await checkedServer(name, original, config, audit, provenance);
+    lock?.admit(name, original, audit);
+    const server = isHttpUpstream(original) ? original : await checkedServer(name, original, config, audit, provenance, lock);
     if (!isHttpUpstream(server)) checkSandbox(name, server, audit);
     const credentials = identities.credentials.get(name);
     upstreams.push(

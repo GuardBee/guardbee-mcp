@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import { homedir, platform } from "os";
 import { join } from "path";
-import { packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
+import { isScalarRecord, isStringList, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
 import type { ConfigFinding, ParsedServer } from "./types.js";
 
 export interface HostConfigPath {
@@ -125,6 +125,17 @@ function zedServers(root: Record<string, unknown>): ParsedServer[] {
     const command = nested ? nested["path"] : rec["command"];
     const args = (nested ? nested["args"] : rec["args"]) as unknown;
     const env = record(nested ? nested["env"] : rec["env"]) ?? {};
+    // The fields not read whole stay in the digest as written, those of the nested command under `command`
+    const launch = nested ?? rec;
+    const read = [
+      ...(typeof command === "string" ? [nested ? "path" : "command"] : []),
+      ...(isStringList(args) ? ["args"] : []),
+      ...(record(launch["env"]) && Object.values(env).every((value) => typeof value === "string") ? ["env"] : []),
+    ];
+    const url = typeof rec["url"] === "string" ? ["url"] : [];
+    const inner = nested ? otherFields(nested, read) : undefined;
+    const outer = otherFields(rec, nested ? ["command", ...url] : [...read, ...url]);
+    const extra = inner ? { ...outer, command: inner } : outer;
     return [
       {
         name,
@@ -134,6 +145,7 @@ function zedServers(root: Record<string, unknown>): ParsedServer[] {
         ...(typeof rec["url"] === "string" ? { url: rec["url"] } : {}),
         headers: {},
         autoApprove: undefined,
+        ...(extra ? { extra } : {}),
       },
     ];
   });
@@ -149,6 +161,17 @@ function opencodeServers(root: Record<string, unknown>): ParsedServer[] {
     const rec = record(value);
     if (!rec) return [];
     const command = Array.isArray(rec["command"]) ? rec["command"].filter((a): a is string => typeof a === "string") : [];
+    const url = typeof rec["url"] === "string" ? rec["url"] : undefined;
+    const read = [
+      ...(isStringList(rec["command"]) ? ["command"] : []),
+      ...(isScalarRecord(rec["environment"]) ? ["environment"] : []),
+      ...(url !== undefined ? ["url"] : []),
+      ...(isScalarRecord(rec["headers"]) ? ["headers"] : []),
+      ...(typeof rec["enabled"] === "boolean" ? ["enabled"] : []),
+      // A type that only names the transport the entry has adds nothing
+      ...((rec["type"] === "local" && command.length > 0) || (rec["type"] === "remote" && command.length === 0 && url !== undefined) ? ["type"] : []),
+    ];
+    const extra = otherFields(rec, read);
     return [
       {
         name,
@@ -159,6 +182,7 @@ function opencodeServers(root: Record<string, unknown>): ParsedServer[] {
         headers: stringMap(rec["headers"]),
         autoApprove: undefined,
         ...(rec["enabled"] === false ? { disabled: true } : {}),
+        ...(extra ? { extra } : {}),
       },
     ];
   });

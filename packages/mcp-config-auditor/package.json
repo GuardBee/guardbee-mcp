@@ -36,6 +36,7 @@
     "@guardbee/guard-core": "workspace:^",
     "@guardbee/mcp-telemetry": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
+    "yaml": "^2.9.1",
     "zod": "catalog:"
   },
   "keywords": [
@@ -64,5 +65,36 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@sigstore/bundle": "^4.0.0",
+    "@sigstore/protobuf-specs": "^0.5.2",
+    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/verify": "^3.1.1",
+    "@guardbee/mcp-rug-pull-detector": "workspace:^"
+  },
+  "peerDependencies": {
+    "@sigstore/bundle": "^4.0.0",
+    "@sigstore/protobuf-specs": "^0.5.2",
+    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/verify": "^3.1.1",
+    "@guardbee/mcp-rug-pull-detector": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@sigstore/bundle": {
+      "optional": true
+    },
+    "@sigstore/protobuf-specs": {
+      "optional": true
+    },
+    "@sigstore/tuf": {
+      "optional": true
+    },
+    "@sigstore/verify": {
+      "optional": true
+    },
+    "@guardbee/mcp-rug-pull-detector": {
+      "optional": true
+    }
   }
 }

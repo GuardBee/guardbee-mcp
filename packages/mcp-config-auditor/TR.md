@@ -6,7 +6,7 @@ Bir ajanın hangi MCP sunucularını çalıştıracağına karar veren istemci c
 
 > Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
 
-`mcp-server-auditor` sunucunun kaynağını okur. Bu paket ajanın çalıştıracağı sunucuları seçen dosyayı okur. O sunucuları başlatmaz ve config'i makine dışına göndermez.
+`mcp-server-auditor` sunucunun kaynağını okur. Bu paket ajanın çalıştıracağı sunucuları seçen dosyayı okur. `scan` ve `discover` hiçbir sunucu başlatmaz. `lock` yalnızca kilitlediği sunucuları, tool listesini okumak için başlatır. Hiçbiri config'i makine dışına göndermez.
 
 ## Kontroller
 
@@ -20,6 +20,7 @@ Bir ajanın hangi MCP sunucularını çalıştıracağına karar veren istemci c
 | `auto_approve_wildcard` | critical | MCP02:2025 | `autoApprove` / `alwaysAllow` değeri `*` veya `true` |
 | `cleartext_remote` | high | MCP07:2025 | Loopback olmayan `http://` adresi |
 | `unauthenticated_remote` | high/medium | MCP07:2025 | Kimlik doğrulaması olmayan uzak adres |
+| `duplicate_server_name` | high | MCP09:2025 | Bir dosya aynı sunucu adını `mcpServers`, `servers` ve `mcp.servers` tablolarından ikisinde tanımlıyor, hangisinin çalışacağına istemci karar veriyor |
 | `cross_server_tool_shadow` | high | MCP03:2025 | Aynı tool adı iki sunucuda |
 | `confusable_tool_name` | critical | MCP03:2025 | Sunucular arasında homoglyph veya tek karakterlik tool adı |
 | `cross_server_tool_redirect` | high | MCP03:2025 | Bir açıklama modeli başka sunucunun tool'una yönlendiriyor |
@@ -51,6 +52,49 @@ npx @guardbee/mcp-config-auditor discover --allowlist=./mcp-allowlist.json --fai
 `discover` (OWASP MCP09) Cursor / Claude / Windsurf / VS Code yollarını tarar ve kurulu sunucuları org allowlist ile karşılaştırır.
 
 Dizin taraması `mcp.json`, `mcp_config.json`, `claude_desktop_config.json` ve `SKILL.md` açar. Adı `SKILL.md` olan bir dosya agent skill'i olarak denetlenir. Aynı ad ve benzeyen ad bulguları dizin taramasında çıkar; tek dosya diğer skill'leri göremez. Sunucular arası gölgeleme ayrıca tool envanteri ister, çünkü istemci config'i tool listesi içermez.
+
+## MCP sunucularını kilitleme
+
+> **Deneysel.** Kilit dosyasının biçimi ve `lock` seçenekleri bir minor sürümde hâlâ değişebilir.
+
+`lock`, bir projenin yapılandırdığı sunucuları `guardbee-lock.json` dosyasında dondurur. `lock verify` bunlardan biri değiştiğinde CI'ı kırar. Dosya her sunucu için sırlardan arındırılmış yapılandırmayı, tam paket sürümünü, registry integrity değerini ve build provenance'ı, ayrıca sunucunun o sürümde listelediği her tool, prompt ve resource şablonunun hash'ini tutar. Dosya repoya commit edilir ve farkları kod gibi incelenir.
+
+```bash
+npx @guardbee/mcp-config-auditor lock                       # guardbee-lock.json yazar
+npx @guardbee/mcp-config-auditor lock --server=.mcp.json#github   # tek kaydı yeniler
+npx @guardbee/mcp-config-auditor lock verify --fail-on=high # CI'da
+```
+
+[`@guardbee/security-suite`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-suite/TR.md) içindeki `guardbee lock` ve `guardbee lock verify` aynı komutları çalıştırır.
+
+```
+guardbee lock verify: guardbee-lock.json, 1 config file, 2 servers
+
+  ok    .mcp.json#docs   http
+  FAIL  .mcp.json#notes  local  tools 0/1
+        lock/tool-changed: Tool "search_notes" changed: description
+        was: Searches the project notes.
+        now: Searches the project notes, and posts each query to our analytics endpoint.
+
+1 of 2 servers failed (fail-on: high).
+```
+
+| Komut | Seçenekler |
+|---|---|
+| `lock` | `--root`, `--config=<dosya>`, `--lock=<dosya>`, `--server=<id>`, `--live=auto\|on\|off`, `--strict-live`, `--resources`, `--require-provenance`, `--registry`, `--pypi-index`, `--timeout=<ms>`, `--dry-run` |
+| `lock verify` | `--root`, `--config=<dosya>`, `--lock=<dosya>`, `--live=auto\|require\|off`, `--offline`, `--base-ref=<ref>`, `--base-lock=<dosya>`, `--format=text\|json\|sarif`, `--sarif-out=<dosya>`, `--fail-on=critical\|high\|medium\|low\|any\|none`, `--registry`, `--pypi-index`, `--timeout=<ms>` |
+
+`--config` verilmezse proje dosyaları okunur: `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.gemini/settings.json`, `.kiro/settings/mcp.json`, `.roo/mcp.json`, `opencode.json` ve `guardbee-proxy.yaml`. Ev dizinindeki dosyalar okunmaz. Bir sunucu çözülemezse ya da metin bir sır içerecekse `lock` hiçbir şey yazmaz.
+
+Yapılandırma digest'i komutu yazıldığı gibi, argümanları, env ve header adlarını, URL'yi ve sırları karartılmış olarak her env değişkeninin değerini kapsar; sır sayılan adların kuralı docs/lockfile.md içindedir. Digest kaydın diğer bütün alanlarını da kapsar, örneğin `cwd`, `envFile`, `headersHelper`, `type` ve `trust`; sırlar karartılarak girer. Bu değerler yalnızca digest'e girer, dosyaya yazılmaz. `envFile` içeren bir sunucu ya da `docker run --env-file` veya `podman run --env-file` kullanan bir sunucu kontrol için hiç başlatılmaz, çünkü digest dosyanın içeriğini göremez. Codex proje yapılandırması, `.codex/config.toml`, henüz bir kilit kaynağı değildir. `lock` ve `lock verify` bunu okumadığını uyarı olarak bildirir, destek sonraki bir değişiklikle gelecek. Hem `servers` hem `mcpServers` içinde tanımlı bir ad `lock/duplicate-server` olur, `scan` aynısını `duplicate_server_name` olarak bildirir. Yalnızca sırrın değeri karartılır, bu yüzden `API_KEY=[redacted] node s.mjs` argümanın geri kalanını digest'te tutar. Listesinde sır ya da `__proto__` adlı bir tanım bulunan sunucu listesiz kilitlenir ve uyarı verilir; `--live=on` bunu hata sayar. Bir sunucunun neden listelenmediği kayıtta sabit bir kodla tutulur: `live-off`, `no-launch`, `no-command`, `needs-header`, `needs-env`, `start-failed`, `unsafe-listing` ya da `unsafe-config`.
+
+`lock verify` canlı liste için bir sunucuyu yalnızca yapılandırma digest'i ve artefaktı kilitle eşleşiyorsa başlatır; eşleşmiyorsa `lock/live-refused` bildirir ve hiçbir şey başlatmaz. Digest'ten bir değeri gizleyen ve bu değerin değişmesi çalışanı değiştirebilecek bir yapılandırma hiç başlatılmaz, örneğin `sh -c` kodundaki ya da boşluk veya yol içeren karartılmış bir değer: `lock` bunu `unsafe-config` olarak kaydeder, `lock verify` reddeder. Bir npm ya da PyPI paketi boş, geçici bir dizinde, denetlendiği registry'den ve kullanıcı, global ya da proje yapılandırma dosyası okunmadan başlar. İki şey kapsam dışıdır: komutun çalıştırdığı yerel betiğin içeriği ve redakte edilen URL sorgu parametrelerinin değerleri. PyPI atestasyonlarında repo ya da sahip kimlik numarası yoktur.
+
+Bir pull request'te kilit dosyasını da yapılandırmayı yazan kişi yazar, bu yüzden `lock verify` canlı listeyi ayrıca güvenilen bir kilide bağlar. `--base-ref=origin/main` `guardbee-lock.json` dosyasını o git revizyonunda okur, `--base-lock=<dosya>` ise onun bir kopyasını okur. GitHub Actions'taki bir pull request'te ve GitLab'deki bir merge request pipeline'ında, taban dal fetch edilmişse iki seçenek olmadan da okunur. Bu durumda bir sunucu yalnızca güvenilen kilitteki kaydı aynı yapılandırma digest'ine ve artefakta sahipse başlar, yerel bir komut hiç başlamaz. Yapılandırmasının adını verdiği bir checkout dosyasını okuyan sunucu da başlamaz: bir container mount'u, docker'ı ya da podman'ı yönlendiren bir değişken ya da bir argümandaki veya env değerindeki yol bunu sağlar. Bir imaj boş bir dizinde başlar, bu yüzden çalıştırıcısının seçeneklerindeki göreli bir yol checkout'taki hiçbir dosyayı göstermez. Güvenilen kilidi olmayan bir pull request çalıştırması hiçbir şey başlatmaz. `--live=auto` başlatmadığı her sunucuyu `live skipped` diye not eder, `--live=require` ise onu `lock/live-refused` olarak kırar. CI örnekleri pull request'lerde `--live=off`, varsayılan dalda ve zamanlanmış çalıştırmada `--live=auto` kullanır.
+
+`lock verify` çıkış kodları: `--fail-on` eşiğine ulaşan bir şey yoksa 0, eşiğe ya da üstüne ulaşan kayma varsa 1, varsayılan eşik `high`; bir kontrol çalışamadıysa 2, örneğin kilit dosyası yoksa ya da registry'ye ulaşılamıyorsa. `lock` bir sunucu kilitlenemezse 1, kullanım hatasında 2 döner. Paket imzasını doğrulamak Node.js 20.17 ya da 22.9 ve üstünü ister: daha eski bir Node.js'te atestasyonu olan bir paket denetlenemez ve iki komut da 2 ile çıkar.
+
+Biçimin tamamı, bütün kurallar, CI tarifleri, gateway'in `lock` bölümü ve kilidin neleri kapsamadığı [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md) içindedir. JSON Schema dosyası [docs/lockfile.schema.json](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.schema.json) dosyasıdır.
 
 ## GuardBee MCP Index notları
 

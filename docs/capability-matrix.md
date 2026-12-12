@@ -13,6 +13,7 @@ The proxy is the runtime control point. A server it does not sit in front of is 
 | Moved behind the proxy by `guardbee-proxy init` | Yes | Yes (`url` + `headers`) | Yes (`type: "sse"` or a `/sse` URL) |
 | Injection, PII, secrets, tool poisoning, toxic flows, approvals, quotas, audit | Yes | Yes | Yes |
 | Session and persistent tool pins (rug pull) | Yes | Yes | Yes |
+| Lockfile baseline (`guardbee-lock.json`, [docs/lockfile.md](lockfile.md)) | Yes: the locked version, integrity, provenance identity and configuration digest, and the locked tools and prompts. Resource templates and resources are compared by `lock verify` only, as the proxy does not forward templates | The configuration digest, and the tools and prompts when `guardbee lock` could list the server without a header. Under `enforce` an entry that was not listed does not start, `lock/not-listed`. No version or integrity: nothing is installed | The configuration digest only. `guardbee lock` lists over stdio and Streamable HTTP only, so the entry is recorded as skipped and does not start under `enforce` |
 | Build provenance (npm, PyPI, OCI) | Yes (`npx`, `pnpm dlx`, `bunx`, `uvx`, `docker run`, `podman run`) | No (nothing is installed) | No |
 | Sandbox | Yes | No (the server runs elsewhere) | No |
 | Network egress rules (host allowlist, private ranges, cloud metadata) | Through the sandbox's `network: allowlist` | Yes (`upstreams.<name>.network`) | Yes |
@@ -27,7 +28,7 @@ The proxy is the runtime control point. A server it does not sit in front of is 
 | Shared quotas and budgets across replicas (Redis) | n/a | Yes |
 | LLM API gateway (OpenAI, Anthropic) and A2A gateway | No | Yes |
 
-**Outside the proxy.** A coding agent's own tools (shell, file reads and writes, web fetch) are not MCP calls: `guardbee-hook` covers them for Claude Code, Cursor, Codex, Gemini CLI and Windsurf. An agent or user that connects to an upstream directly, without the proxy, is not seen by it: `@guardbee/mcp-config-auditor discover` finds MCP servers configured on a machine and compares them with an allowlist (OWASP MCP09, Shadow MCP), one machine at a time.
+**Outside the proxy.** A coding agent's own tools (shell, file reads and writes, web fetch) are not MCP calls: `guardbee-hook` covers them for Claude Code, Cursor, Codex, Gemini CLI and Windsurf. An agent or user that connects to an upstream directly, without the proxy, is not seen by it: `@guardbee/mcp-config-auditor discover` finds MCP servers configured on a machine and compares them with an allowlist (OWASP MCP09, Shadow MCP), one machine at a time. The lockfile covers the servers in a project's own configuration files, not those in a user's home directory.
 
 ## Detection by mode
 
@@ -90,7 +91,7 @@ The OWASP MCP Top 10 column is the mapping [`mcp-owasp-scan`](../packages/owasp-
 | `mcp-prompt-injection-scanner` | Injection in documents and RAG content | stdio, CLI | MCP06 |
 | `mcp-oauth-auditor` | OAuth 2.1 anti-patterns in a server's own code | stdio, CLI | MCP07 |
 | `mcp-audit-gap-auditor` | Missing or leaky audit trails | stdio, CLI | MCP08 |
-| `mcp-config-auditor` | Client configs, skills, Shadow MCP discovery | stdio, CLI | MCP09 |
+| `mcp-config-auditor` | Client configs, skills, Shadow MCP discovery; `lock` and `lock verify` freeze a project's MCP servers in `guardbee-lock.json` and fail CI on drift | stdio, CLI | MCP09; the lock rules map to MCP03 and MCP04 |
 | `mcp-toxic-flow-auditor`, `mcp-context-oversharing-auditor` | Lethal trifecta in a catalog, context oversharing in code | stdio, CLI | MCP10 |
 | `mcp-prompt-leak-scanner`, `mcp-document-scanner` | PII and credentials in prompts, PDFs and images | stdio, CLI | – |
 | `mcp-ai-code-scanner`, `mcp-unbounded-consumption-auditor` (LLM10), `mcp-memory-poisoning-scanner`, `mcp-agent-graph-auditor` | LLM and agent application code | stdio, CLI | – |

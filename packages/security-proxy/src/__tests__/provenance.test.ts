@@ -3,13 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseGatewayYaml } from "../gateway/config.js";
-import { ProvenanceCache, checkUpstreamProvenance, sigstoreVerifier, type CheckOptions } from "../gateway/provenance.js";
+import { sigstoreVerifier } from "@guardbee/guard-core/sigstore";
+import { ProvenanceCache, checkUpstreamProvenance, type CheckOptions } from "../gateway/provenance.js";
 
 const fixture = (name: string) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as Record<string, unknown>;
 const manifest = fixture("guard-core-1.1.0.json") as { dist: Record<string, unknown> };
 const attestations = fixture("guard-core-1.1.0.attestations.json") as { attestations: { predicateType: string; bundle: { dsseEnvelope: { payload: string } } }[] };
-// The Sigstore public-good trust root, so the real signature check runs offline
-const verifyBundle = sigstoreVerifier({ trustedRoot: fixture("sigstore-trusted-root.json") });
+// The Sigstore public-good trust root, kept with the verifier in guard-core, so the real signature check runs offline
+const trustedRoot = JSON.parse(fs.readFileSync(new URL("../../../guard-core/src/__tests__/fixtures/sigstore-trusted-root.json", import.meta.url), "utf8")) as unknown;
+const verifyBundle = sigstoreVerifier({ trustedRoot });
 const slsa = () => structuredClone(attestations.attestations.find((a) => a.predicateType.startsWith("https://slsa.dev/"))!);
 
 const REGISTRY = "https://registry.test";
@@ -33,24 +35,6 @@ function options(overrides: Partial<CheckOptions> = {}): CheckOptions {
 }
 
 const npx = { command: "npx", args: ["-y", "@guardbee/guard-core", "--stdio"] };
-
-describe("sigstoreVerifier", () => {
-  it("verifies a real npm provenance bundle and names the signing workflow", async () => {
-    const signer = await verifyBundle(slsa().bundle);
-    expect(signer).toEqual({
-      subjectAlternativeName: "https://github.com/GuardBee/guardbee-mcp/.github/workflows/release.yml@refs/heads/main",
-      issuer: "https://token.actions.githubusercontent.com",
-    });
-  });
-
-  it("rejects a bundle whose statement was changed after signing", async () => {
-    const tampered = slsa();
-    const statement = JSON.parse(Buffer.from(tampered.bundle.dsseEnvelope.payload, "base64").toString("utf8")) as { subject: { name: string }[] };
-    statement.subject[0]!.name = "pkg:npm/evil@1.0.0";
-    tampered.bundle.dsseEnvelope.payload = Buffer.from(JSON.stringify(statement)).toString("base64");
-    await expect(verifyBundle(tampered.bundle)).rejects.toThrow();
-  });
-});
 
 describe("checkUpstreamProvenance", () => {
   it("starts a verified package pinned to the version it checked", async () => {
@@ -113,5 +97,19 @@ describe("provenance config", () => {
 
   it("refuses provenance on an HTTP upstream", () => {
     expect(() => parseGatewayYaml("version: 1\nupstreams:\n  web:\n    url: https://mcp.example.com/mcp\n    provenance: require\n")).toThrow(/provenance applies to stdio upstreams/);
+  });
+});
+
+describe("ProvenanceCache identity fields", () => {
+  it("keeps repositoryId, ownerId, signer and issuer, and still reads a cache written without them", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guardbee-provenance-"));
+    dirs.push(dir);
+    const file = path.join(dir, "provenance.json");
+    fs.writeFileSync(file, JSON.stringify({ version: 1, entries: { "npm:old@1.0.0": { status: "verified", integrity: "sha512-x", sourceRepository: "https://github.com/o/r", reason: "ok", checkedAt: "2026-01-01T00:00:00.000Z" } } }));
+    const cache = new ProvenanceCache(file);
+    expect(cache.get("npm:old@1.0.0")).toMatchObject({ status: "verified", integrity: "sha512-x" });
+    cache.record({ status: "verified", artifact: "npm:new@2.0.0", reason: "ok", repositoryId: "1", ownerId: "2", signer: "https://github.com/o/r/.github/workflows/release.yml@refs/tags/v2.0.0", issuer: "https://token.actions.githubusercontent.com" });
+    expect(new ProvenanceCache(file).get("npm:new@2.0.0")).toMatchObject({ repositoryId: "1", ownerId: "2", signer: expect.stringContaining("release.yml"), issuer: "https://token.actions.githubusercontent.com" });
+    expect(new ProvenanceCache(file).get("npm:old@1.0.0")?.sourceRepository).toBe("https://github.com/o/r");
   });
 });

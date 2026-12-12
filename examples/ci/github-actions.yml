@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly: a registry or a server can change while nobody pushes
 
 permissions:
   contents: read
@@ -37,13 +39,33 @@ jobs:
         if: always()
         run: npx -y @guardbee/mcp-dependency-auditor@0 audit . --fail-on=critical
 
-      - uses: github/codeql-action/upload-sarif@v3
+      # MCP servers frozen in guardbee-lock.json by `guardbee lock`: version, integrity,
+      # provenance identity and tool definitions. Fails when a configured server drifts.
+      # A pull request writes the configuration and the lock, so on pull requests no server
+      # is started: --live=off. On a push to main and on the schedule --live=auto starts each
+      # locked server at its locked version to compare its tools. Pass only the secrets a
+      # server needs to list its tools, and only to those runs. startsWith also matches
+      # pull_request_target, which runs with the repository's secrets.
+      # Delete this step and the upload below if the repo has no guardbee-lock.json.
+      - name: MCP lockfile
+        if: always()
+        env:
+          LIVE: ${{ startsWith(github.event_name, 'pull_request') && 'off' || 'auto' }}
+        run: npx -y @guardbee/security-suite@0 lock verify "--live=${LIVE}" --sarif-out=lock.sarif
+
+      - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         if: always()
         with:
           sarif_file: owasp.sarif
           category: guardbee-owasp
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         if: always()
         with:
           sarif_file: secrets.sarif
           category: guardbee-secrets
+
+      - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        if: always() && hashFiles('lock.sarif') != ''
+        with:
+          sarif_file: lock.sarif
+          category: guardbee-lock

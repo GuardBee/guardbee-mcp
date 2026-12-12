@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { spawnSync } from "child_process";
+import { join } from "path";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { GROUPS, PACKAGES, selectPackages, suiteToolName } from "../catalog.js";
@@ -99,5 +101,24 @@ describe("MCP protocol revisions", () => {
     } finally {
       await close();
     }
+  });
+});
+
+describe("the lock shortcut", () => {
+  // Runs the built CLI: turbo builds before test
+  const cli = join(__dirname, "..", "..", "dist", "cli.js");
+  const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", timeout: 20_000, env: { ...process.env, GITHUB_ACTIONS: "" } });
+
+  it("runs mcp-config-auditor lock and lock verify", () => {
+    const help = run("lock", "--help");
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain("guardbee lock verify [--root=<dir>]");
+    const verify = run("lock", "verify", "--bogus");
+    expect(verify.status).toBe(2);
+    expect(verify.stderr).toContain("guardbee lock verify: Unknown option: --bogus");
+  });
+
+  it("is in the help text", () => {
+    expect(run("--help").stdout).toContain("guardbee lock verify                   = mcp-config-auditor lock verify");
   });
 });

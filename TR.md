@@ -35,6 +35,7 @@ npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high
 | Bir ajana birçok GuardBee kontrolünü tek MCP sunucusundan vermek | [`@guardbee/security-suite`](packages/security-suite) | `guardbee serve` (önerilen set), `--tools=code,network` ya da `all` |
 | Dosyalarda, git geçmişinde veya ajan kayıtlarında sızmış anahtarları bulmak | [`@guardbee/mcp-secret-scanner`](packages/secret-scanner) | `npx @guardbee/mcp-secret-scanner scan . --history` |
 | Geliştirici makinelerinde yapılandırılmış MCP sunucularını denetlemek | [`@guardbee/mcp-config-auditor`](packages/mcp-config-auditor) | `npx @guardbee/mcp-config-auditor discover` |
+| Bir projenin kullandığı MCP sunucularını dondurmak ve biri değişince CI'ı kırmak | [`@guardbee/mcp-config-auditor`](packages/mcp-config-auditor) | `npx @guardbee/security-suite lock`, CI'da `lock verify`; bkz. [docs/lockfile.md](docs/lockfile.md) |
 | Bir ajanın veritabanını ham kişisel veriyi görmeden sorgulamasını sağlamak | [`@guardbee/mcp-db-gateway`](packages/db-gateway) | Bir politika ile veritabanınıza bağlayın |
 | Dedektörleri kendi kodunuzda kullanmak | [`@guardbee/guard-core`](packages/guard-core) | `import { maskPiiInText } from "@guardbee/guard-core"` |
 

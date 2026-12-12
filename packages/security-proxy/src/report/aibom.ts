@@ -1,7 +1,8 @@
 import { randomUUID } from "crypto";
-import { parseLaunch, type LaunchTarget } from "@guardbee/guard-core";
+import { parseLaunch, withoutDigest, type LaunchTarget } from "@guardbee/guard-core";
 import type { GatewayConfig } from "../gateway/config.js";
 import type { PinnedUpstream } from "../gateway/pin-store.js";
+import type { LockBaseline } from "../gateway/lock-baseline.js";
 import { isHttpUpstream, type McpServerConfig, type UpstreamConfig } from "../types.js";
 
 /**
@@ -9,6 +10,10 @@ import { isHttpUpstream, type McpServerConfig, type UpstreamConfig } from "../ty
  * front of an agent: the MCP servers behind it (package and version, build
  * provenance, sandbox), the tools each one offers (with the SHA-256 their
  * definition is pinned to), and the models the LLM gateway routes to.
+ *
+ * With a lock, guardbee-lock.json, a locked upstream's tools, version,
+ * integrity and provenance come from the lock: that is what the gateway holds
+ * it to.
  *
  * Only names, versions, hashes and settings: no environment values, headers,
  * keys or tool arguments.
@@ -23,6 +28,8 @@ export interface AibomSources {
   version: string;
   /** Pinned tool definitions by upstream (pins.json). */
   pins?: Record<string, PinnedUpstream>;
+  /** The lock the upstreams are held to; its tools replace the pinned ones of a locked upstream. */
+  lock?: LockBaseline;
   /** Provenance results by artifact (`npm:name@1.2.3`), from the provenance cache. */
   provenance?: (artifact: string) => { status: string; sourceRepository?: string; sourceCommit?: string } | undefined;
   now?: Date;
@@ -70,8 +77,24 @@ function purl(target: LaunchTarget): { purl: string; name: string; version?: str
   };
 }
 
+/** What the lock says of a stdio upstream's package: the exact version the gateway starts, its integrity and provenance. */
+function lockedPackage(name: string, sources: AibomSources): { entry: string; version?: string; properties: Property[]; provenance?: { status: string; sourceRepository?: string; sourceCommit?: string } } | undefined {
+  const entry = sources.lock?.entry(name);
+  if (!entry) return undefined;
+  const artifact = entry.server.artifact;
+  const version = artifact?.ecosystem === "npm" || artifact?.ecosystem === "pypi" ? artifact.version : artifact?.ecosystem === "oci" ? artifact.digest : undefined;
+  const integrity = artifact?.ecosystem === "npm" || artifact?.ecosystem === "pypi" ? artifact.integrity : undefined;
+  return {
+    entry: entry.id,
+    ...(version ? { version } : {}),
+    properties: [...prop("lock:entry", entry.id), ...prop("lock:mode", sources.lock!.mode), ...prop("lock:version", version), ...prop("lock:integrity", integrity), ...prop("lock:provenance:status", entry.server.provenance?.status)],
+    ...(entry.server.provenance ? { provenance: entry.server.provenance } : {}),
+  };
+}
+
 function stdioComponent(name: string, server: McpServerConfig, sources: AibomSources): Record<string, unknown> {
   const target = parseLaunch(server.command, server.args ?? []);
+  const locked = lockedPackage(name, sources);
   const ref = `server:${name}`;
   // The sandbox block, when this proxy version has one
   const configured = (server as { sandbox?: { runtime: string; network?: string } }).sandbox;
@@ -84,9 +107,10 @@ function stdioComponent(name: string, server: McpServerConfig, sources: AibomSou
     ...prop("sandbox:network", sandbox?.network),
     ...prop("provenance:mode", server.provenance),
   ];
-  if (!target) return { "bom-ref": ref, type: "application", name, properties: settings };
-  const id = purl(target);
-  const checked = id.artifact ? sources.provenance?.(id.artifact) : undefined;
+  if (!target) return { "bom-ref": ref, type: "application", name, properties: [...settings, ...(locked?.properties ?? [])] };
+  // The gateway starts the locked version, whatever the configured spec
+  const id = purl(locked?.version && target.ecosystem !== "oci" ? { ...target, spec: locked.version } : target.ecosystem === "oci" && locked?.version ? { ...target, reference: `${withoutDigest(target.reference)}@${locked.version}` } : target);
+  const checked = (id.artifact ? sources.provenance?.(id.artifact) : undefined) ?? locked?.provenance;
   return {
     "bom-ref": ref,
     type: target.ecosystem === "oci" ? "container" : "application",
@@ -100,12 +124,13 @@ function stdioComponent(name: string, server: McpServerConfig, sources: AibomSou
       ...prop("ecosystem", target.ecosystem),
       ...prop("pinned", id.version ? "true" : "false"),
       ...prop("provenance:status", checked?.status ?? (id.artifact ? "not checked" : "not pinned")),
+      ...(locked?.properties ?? []),
     ],
   };
 }
 
 /** Tools of one upstream, as nested services: name, description, pinned hash and declared hints. */
-function toolServices(upstream: string, pins: PinnedUpstream | undefined): Record<string, unknown>[] {
+function toolServices(upstream: string, pins: PinnedUpstream | undefined, fromLock: boolean): Record<string, unknown>[] {
   return Object.entries(pins?.tools ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([tool, pin]) => {
@@ -116,7 +141,7 @@ function toolServices(upstream: string, pins: PinnedUpstream | undefined): Recor
         ...(typeof pin.snapshot.description === "string" && pin.snapshot.description ? { description: pin.snapshot.description.slice(0, 1000) } : {}),
         properties: [
           ...prop("tool:sha256", pin.hash),
-          ...prop("tool:pinnedSince", pin.firstSeen),
+          ...(fromLock ? prop("tool:source", "lock") : prop("tool:pinnedSince", pin.firstSeen)),
           ...Object.entries(annotations)
             .filter(([key, value]) => key.endsWith("Hint") && typeof value === "boolean")
             .map(([key, value]) => ({ name: `guardbee:tool:${key}`, value: String(value) })),
@@ -126,8 +151,9 @@ function toolServices(upstream: string, pins: PinnedUpstream | undefined): Recor
 }
 
 function upstreamService(name: string, server: UpstreamConfig, sources: AibomSources): Record<string, unknown> {
-  const pins = sources.pins?.[name];
-  const tools = toolServices(name, pins);
+  const locked = sources.lock?.lockedTools(name);
+  const pins = locked ?? sources.pins?.[name];
+  const tools = toolServices(name, pins, locked !== undefined);
   const http = isHttpUpstream(server);
   return {
     "bom-ref": `upstream:${name}`,
@@ -138,6 +164,7 @@ function upstreamService(name: string, server: UpstreamConfig, sources: AibomSou
       ...prop("mcp:transport", http ? "streamable-http" : "stdio"),
       ...(http ? prop("network:mode", server.network?.mode ?? "open") : []),
       ...prop("tools:pinned", String(tools.length)),
+      ...(locked ? prop("tools:source", "lock") : []),
     ],
     ...(tools.length ? { services: tools } : {}),
   };

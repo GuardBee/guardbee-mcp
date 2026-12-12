@@ -1,16 +1,13 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { bundleFromJSON } from "@sigstore/bundle";
-import { TrustedRoot } from "@sigstore/protobuf-specs";
-import { getTrustedRoot } from "@sigstore/tuf";
-import { Verifier, toSignedEntity, toTrustMaterial } from "@sigstore/verify";
 import {
   checkNpmProvenance,
   checkOciProvenance,
   checkPypiProvenance,
   parseImageReference,
   parseLaunch,
+  pinLaunchArgs,
   type BundleVerifier,
   type LaunchTarget,
   type ProvenanceResult,
@@ -45,14 +42,10 @@ export function defaultProvenanceCache(): string {
   return process.env["GUARDBEE_PROVENANCE_CACHE"] || path.join(os.homedir(), ".guardbee", "provenance.json");
 }
 
-interface CacheEntry {
-  status: ProvenanceResult["status"];
-  integrity?: string;
-  sourceRepository?: string;
-  sourceCommit?: string;
-  reason: string;
-  checkedAt: string;
-}
+/** The identity fields of a result a cache entry keeps; files written before they existed simply lack them. */
+const IDENTITY_FIELDS = ["integrity", "sourceRepository", "sourceCommit", "repositoryId", "ownerId", "signer", "issuer"] as const;
+
+type CacheEntry = Pick<ProvenanceResult, "status" | "reason" | (typeof IDENTITY_FIELDS)[number]> & { checkedAt: string };
 
 /**
  * Results by artifact (`npm:name@version`). A published npm version never
@@ -79,42 +72,15 @@ export class ProvenanceCache {
   /** Remember a definite answer; registry or network errors are not cached. */
   record(result: ProvenanceResult): void {
     if (result.status === "error" || result.status === "unsupported") return;
-    this.entries[result.artifact] = {
-      status: result.status,
-      ...(result.integrity ? { integrity: result.integrity } : {}),
-      ...(result.sourceRepository ? { sourceRepository: result.sourceRepository } : {}),
-      ...(result.sourceCommit ? { sourceCommit: result.sourceCommit } : {}),
-      reason: result.reason,
-      checkedAt: new Date().toISOString(),
-    };
+    const entry: CacheEntry = { status: result.status, reason: result.reason, checkedAt: new Date().toISOString() };
+    // Offline, the lock compares these with the locked identity
+    for (const field of IDENTITY_FIELDS) if (result[field]) entry[field] = result[field];
+    this.entries[result.artifact] = entry;
     fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
     const temp = `${this.file}.${process.pid}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify({ version: 1, entries: this.entries }, null, 2)}\n`, { mode: 0o600 });
     fs.renameSync(temp, this.file);
   }
-}
-
-/**
- * Sigstore verification with the public-good trust root, fetched through TUF
- * (cached under ~/.guardbee/sigstore) the first time a bundle needs it. Every
- * bundle needs a transparency-log entry and an SCT for its certificate.
- */
-export function sigstoreVerifier(options: { offline?: boolean; cachePath?: string; trustedRoot?: unknown } = {}): BundleVerifier {
-  let verifier: Promise<Verifier> | undefined;
-  const load = async () => {
-    const root = options.trustedRoot
-      ? TrustedRoot.fromJSON(options.trustedRoot)
-      : await getTrustedRoot({ cachePath: options.cachePath ?? path.join(os.homedir(), ".guardbee", "sigstore"), forceCache: options.offline ?? false });
-    return new Verifier(toTrustMaterial(root), { tlogThreshold: 1, ctlogThreshold: 1 });
-  };
-  return async (json, artifact) => {
-    verifier ??= load();
-    const signer = (await verifier).verify(toSignedEntity(bundleFromJSON(json), artifact ? Buffer.from(artifact) : undefined));
-    return {
-      ...(signer.identity?.subjectAlternativeName ? { subjectAlternativeName: signer.identity.subjectAlternativeName } : {}),
-      ...(signer.identity?.extensions?.issuer ? { issuer: signer.identity.extensions.issuer } : {}),
-    };
-  };
 }
 
 export interface UpstreamProvenance {
@@ -137,9 +103,16 @@ export interface CheckOptions {
   /** Expected image signers, by image glob → certificate SAN prefix. */
   signers?: Record<string, string>;
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
+  /**
+   * Identity fields the result is held to, such as the ones a lock entry
+   * holds. Offline, a verified cache entry that lacks one was written before
+   * the cache kept it, so it answers nothing: the result is `error`.
+   */
+  identity?: readonly ("repositoryId" | "ownerId" | "sourceRepository" | "signer" | "issuer")[];
 }
 
-function npmRegistry(configured?: string): string {
+/** The npm registry a check asks: the configured one, else npm_config_registry, else the public registry. */
+export function npmRegistry(configured?: string): string {
   return configured ?? process.env["npm_config_registry"] ?? "https://registry.npmjs.org";
 }
 
@@ -165,6 +138,10 @@ async function targetResult(target: LaunchTarget, options: CheckOptions): Promis
     const cached = key ? options.cache.get(key) : undefined;
     const what = target.ecosystem === "oci" ? target.reference : `${target.name} ${target.spec || "(latest)"}`;
     if (!key || !cached) return { status: "error", artifact: key ?? `${target.ecosystem}:${what}`, reason: `offline and ${what} is not in the provenance cache (pin an exact version or digest and check it once online)` };
+    const missing = cached.status === "verified" ? (options.identity ?? []).filter((field) => cached[field] === undefined) : [];
+    if (missing.length > 0) {
+      return { status: "error", artifact: key, reason: `offline, and the cached check of ${what} from ${cached.checkedAt} was written before the cache kept ${missing.join(", ")}, which the lock holds: start once online to check it again` };
+    }
     const [, version] = /(?:@|==)([^@=]+)$/.exec(key) ?? [];
     return { ...cached, artifact: key, ...(version ? { version } : {}), reason: `${cached.reason} (cached ${cached.checkedAt})` };
   }
@@ -175,13 +152,6 @@ async function targetResult(target: LaunchTarget, options: CheckOptions): Promis
   }
   options.cache.record(result);
   return result;
-}
-
-/** The launch argument pinned to what was checked: npm `name@version`, PyPI `name==version`, an image `@digest`. */
-function pinnedArgument(target: LaunchTarget, current: string, version: string): string {
-  if (target.ecosystem === "npm") return current.startsWith("--package=") ? `--package=${target.name}@${version}` : `${target.name}@${version}`;
-  if (target.ecosystem === "pypi") return `${target.name}==${version}`;
-  return `${target.reference.replace(/@sha256:[a-f0-9]{64}$/, "")}@${version}`;
 }
 
 export async function checkUpstreamProvenance(server: McpServerConfig, mode: ProvenanceMode, options: CheckOptions): Promise<UpstreamProvenance> {
@@ -195,12 +165,8 @@ export async function checkUpstreamProvenance(server: McpServerConfig, mode: Pro
   // Run exactly what was checked
   let pinned = server;
   if (result.version && action !== "block") {
-    const pinnedArgs = [...args];
-    const argument = pinnedArgument(target, pinnedArgs[target.argIndex]!, result.version);
-    if (argument !== pinnedArgs[target.argIndex]) {
-      pinnedArgs[target.argIndex] = argument;
-      pinned = { ...server, args: pinnedArgs };
-    }
+    const pinnedArgs = pinLaunchArgs(args, target, result.version);
+    if (pinnedArgs[target.argIndex] !== args[target.argIndex]) pinned = { ...server, args: pinnedArgs };
   }
   return { result, action, server: pinned };
 }

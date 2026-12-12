@@ -149,6 +149,21 @@ describe("scanConfigText", () => {
   });
 });
 
+describe("a file with both servers and mcpServers", () => {
+  const pinned = (pkg: string) => ({ command: "npx", args: ["-y", `${pkg}@1.0.0`] });
+
+  it("audits the servers of both", () => {
+    const text = JSON.stringify({ servers: { a: pinned("@acme/a") }, mcpServers: { b: { command: "npx", args: ["-y", "@acme/b"] } } });
+    expect(scanConfigText(text).filter((finding) => finding.patternId === "unpinned_package").map((finding) => finding.server)).toEqual(["b"]);
+  });
+
+  it("reports a name defined under both as high", () => {
+    const text = JSON.stringify({ servers: { notes: pinned("@acme/notes") }, mcpServers: { notes: pinned("@acme/other") } });
+    const found = scanConfigText(text, "mcp.json").filter((finding) => finding.patternId === "duplicate_server_name");
+    expect(found).toMatchObject([{ severity: "high", server: "notes", file: "mcp.json" }]);
+  });
+});
+
 describe("scanDirectory", () => {
   it("yalnızca mcp config dosya adlarını okur", () => {
     const dir = mkdtempSync(join(tmpdir(), "gb-mcp-cfg-"));

@@ -99,6 +99,8 @@ The shortcuts from earlier versions still work:
 | `guardbee dep-audit <dir>` | `dependency-auditor audit` |
 | `guardbee ssl-inspect <domain>…` | `ssl-inspector inspect` |
 | `guardbee dns-check <domain>` | `dns-intelligence check` |
+| `guardbee lock` | `mcp-config-auditor lock`: freezes the project's MCP servers in `guardbee-lock.json` |
+| `guardbee lock verify` | `mcp-config-auditor lock verify`: fails CI when a server drifts from the lock |
 
 ## GitHub Actions
 

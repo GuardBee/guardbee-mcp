@@ -30,6 +30,7 @@ Claude ──► mcp-config-auditor ──► mcp.json  (or host-wide discover)
 | `auto_approve_wildcard` | critical | MCP02:2025 | `autoApprove` / `alwaysAllow` 为 `*` 或 `true` |
 | `cleartext_remote` | high | MCP07:2025 | 非 loopback 的 `http://` URL |
 | `unauthenticated_remote` | high/medium | MCP07:2025 | 非 loopback URL，无 `Authorization` / API-key 头且无令牌环境变量 |
+| `duplicate_server_name` | high | MCP09:2025 | 同一文件在 `mcpServers`、`servers` 和 `mcp.servers` 中的两处定义了同名服务器，由客户端决定运行哪一个 |
 | `cross_server_tool_shadow` | high | MCP03:2025 | 两个服务器上有相同的工具名 |
 | `confusable_tool_name` | critical | MCP03:2025 | 跨服务器的同形异义或仅差一处编辑的工具名 |
 | `cross_server_tool_redirect` | high | MCP03:2025 | 描述告诉模型去调用另一服务器的工具 |

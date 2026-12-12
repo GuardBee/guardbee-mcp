@@ -27,6 +27,7 @@ const ALIASES: Record<string, { id: string; cmd: string }> = {
   "dep-audit": { id: "dependency-auditor", cmd: "audit" },
   "ssl-inspect": { id: "ssl-inspector", cmd: "inspect" },
   "dns-check": { id: "dns-intelligence", cmd: "check" },
+  lock: { id: "mcp-config-auditor", cmd: "lock" },
 };
 
 /** A package's own CLI: its package.json `bin`, found next to its main entry. */
@@ -88,6 +89,8 @@ Shortcuts:
   guardbee dep-audit <dir>               = dependency-auditor audit
   guardbee ssl-inspect <domain>...       = ssl-inspector inspect
   guardbee dns-check <domain>            = dns-intelligence check
+  guardbee lock                          = mcp-config-auditor lock: write guardbee-lock.json
+  guardbee lock verify                   = mcp-config-auditor lock verify: check it in CI
 `);
 }
 

@@ -181,6 +181,9 @@ describe("decide: decideCallWith", () => {
     expect(stage(call({}, anomaly), { anomaly: { locked: null, found: [{ kind: "call_burst", reason: "burst", fresh: true }], blocking: true } })).toMatchObject({ stage: "anomaly", ruleId: "anomaly:call_burst" });
     const pinBlock = { interceptors: { definitionDrift: { enabled: true, action: "block" as const, onChange: "block" as const } } };
     expect(stage(call({}, pinBlock), { pin: { kind: "changed", summary: "Tool changed" } })).toMatchObject({ stage: "pin", ruleId: "pin:changed", reason: "Tool changed (MCP03:2025; or run: guardbee-proxy pins approve mail send)" });
+    // A lock baseline decides per upstream and names its own rule and fix, whatever onChange says
+    const locked = { kind: "duplicate" as const, summary: "Tool listed twice", action: "block" as const, ruleId: "lock:duplicate-name", fix: "guardbee lock --server=mail" };
+    expect(stage(call(), { pin: locked })).toMatchObject({ stage: "pin", ruleId: "lock:duplicate-name", reason: "Tool listed twice (MCP03:2025; or run: guardbee lock --server=mail)" });
     expect(stage(call(), { drift: { status: "drifted", reason: "drifted" } })).toMatchObject({ stage: "drift", reason: "drifted" });
     expect(stage(call({ labels: ["egress"], args: { text: TOKEN } }))).toMatchObject({ stage: "egress", ruleId: "egress:credential" });
     const quotas = { quotas: [{ id: "q", match: {}, limit: 1, windowSeconds: 60, per: "session" as const }] };

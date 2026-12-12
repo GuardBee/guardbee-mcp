@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { hashToolDefinition } from "@guardbee/guard-core";
 import { AuditLogger } from "../audit/logger.js";
 import { Gateway } from "../gateway/gateway.js";
-import { PinStore } from "../gateway/pin-store.js";
+import { PinStore, describeChange } from "../gateway/pin-store.js";
 import type { ApprovalOutcome, ApprovalRequest } from "../gateway/approval.js";
 import type { GatewayConfig } from "../gateway/config.js";
 import { fakeUpstream, gatewayConfig, textOf } from "./fakes.js";
@@ -128,5 +128,27 @@ describe("pin store", () => {
     expect(kinds.sort()).toEqual(["added:c", "removed:b"]);
     expect(store.reset("s")).toBe(1);
     expect(store.check("s", [{ name: "c" }]).firstUse).toBe(true);
+  });
+});
+
+describe("describeChange", () => {
+  const pinned = { hash: "0".repeat(64), firstSeen: "2026-10-01T00:00:00Z", snapshot: { name: "get_weather", description: HONEST, inputSchema: { type: "object", properties: { city: { type: "string" } } } } };
+
+  it("names the changed fields and when the old definition was approved, with the old and new description", () => {
+    const current = { ...pinned.snapshot, description: POISONED };
+    expect(describeChange({ kind: "changed", tool: "get_weather", pinned, current, currentHash: "1".repeat(64) })).toBe(
+      `Tool "get_weather" changed since it was approved (2026-10-01T00:00:00Z): description\nwas: ${HONEST}\nnow: ${POISONED}`,
+    );
+    const schema = { ...pinned.snapshot, inputSchema: { type: "object" } };
+    expect(describeChange({ kind: "changed", tool: "get_weather", pinned, current: schema, currentHash: "1".repeat(64) })).toBe(
+      'Tool "get_weather" changed since it was approved (2026-10-01T00:00:00Z): inputSchema',
+    );
+  });
+
+  it("describes a new tool with its description, cut at 400 characters, and a removed one", () => {
+    const long = "x".repeat(450);
+    expect(describeChange({ kind: "added", tool: "t", current: { name: "t", description: long }, currentHash: "1".repeat(64) })).toBe(`New tool "t": ${"x".repeat(400)}… (50 more characters)`);
+    expect(describeChange({ kind: "added", tool: "t", current: { name: "t" }, currentHash: "1".repeat(64) })).toBe('New tool "t": (none)');
+    expect(describeChange({ kind: "removed", tool: "get_weather", pinned })).toBe('Tool "get_weather" is gone');
   });
 });

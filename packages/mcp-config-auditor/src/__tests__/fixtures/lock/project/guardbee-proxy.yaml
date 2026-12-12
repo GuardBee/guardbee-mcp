@@ -1,0 +1,11 @@
+version: 1
+upstreams:
+  files:
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem@1.0.0", "/srv/data"]
+    env:
+      API_TOKEN: ${API_TOKEN}
+  remote:
+    url: https://mcp.example.com/mcp
+    headers:
+      Authorization: Bearer ${REMOTE_TOKEN}
