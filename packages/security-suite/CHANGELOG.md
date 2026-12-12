@@ -1,5 +1,18 @@
 # @guardbee/security-suite
 
+## 0.9.0
+
+### Minor Changes
+
+- [#349](https://github.com/GuardBee/guardbee-mcp/pull/349) [`c170287`](https://github.com/GuardBee/guardbee-mcp/commit/c1702870dc9b7e4ce300536ecfab9c28b4451b26) Thanks [@ayanburak](https://github.com/ayanburak)! - `guardbee lock` freezes a project's MCP servers in `guardbee-lock.json` and `guardbee lock verify` fails CI when one drifts from it. Both run the config auditor's new lock commands with the same options and exit codes, and the help lists them. The suite depends on the Sigstore packages, which the auditor loads only when `lock` checks a signature.
+
+### Patch Changes
+
+- Updated dependencies [[`6691e0f`](https://github.com/GuardBee/guardbee-mcp/commit/6691e0f628b5a7b526505129b1434036f3dff7df), [`3eb6773`](https://github.com/GuardBee/guardbee-mcp/commit/3eb67733fa19ebc7763ad5ee59ab843705a4ddb1)]:
+  - @guardbee/mcp-config-auditor@0.12.0
+  - @guardbee/mcp-rug-pull-detector@0.5.0
+  - @guardbee/mcp-owasp-scan@0.7.2
+
 ## 0.8.4
 
 ### Patch Changes

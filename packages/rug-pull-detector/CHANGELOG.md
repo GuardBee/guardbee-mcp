@@ -1,5 +1,16 @@
 # @guardbee/mcp-rug-pull-detector
 
+## 0.5.0
+
+### Minor Changes
+
+- [#349](https://github.com/GuardBee/guardbee-mcp/pull/349) [`3eb6773`](https://github.com/GuardBee/guardbee-mcp/commit/3eb67733fa19ebc7763ad5ee59ab843705a4ddb1) Thanks [@ayanburak](https://github.com/ayanburak)! - `connectAndList` reads `prompts/list` and `resources/templates/list` next to `tools/list`, and `resources/list` when called with `{ resources: true }`. A server that does not advertise a capability, or answers method not found, yields an empty list. `connectAndListTools` is unchanged.
+
+### Patch Changes
+
+- Updated dependencies [[`e8e6b75`](https://github.com/GuardBee/guardbee-mcp/commit/e8e6b75e63efb216ae39447ee8f4e91b62fc3e8e)]:
+  - @guardbee/guard-core@1.11.0
+
 ## 0.4.3
 
 ### Patch Changes
