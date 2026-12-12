@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { execFileSync } from "child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "fs";
 import { createHash } from "crypto";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -238,14 +238,14 @@ describe("a pull request that changes only a file a container reads", () => {
     for (const start of starts) {
       const [where, seen] = start.split(" ");
       expect(seen).toBe("none");
-      expect(where).not.toBe(root);
+      expect(where).not.toBe(realpathSync(root));
       expect(existsSync(where!)).toBe(false);
     }
 
-    // Outside a pull request the checkout is trusted and docker runs in the project root
+    // Outside a pull request the checkout is trusted and docker runs in the project root; pwd prints it with links resolved, as macOS /var is
     rmSync(log);
     await verifyCli(root, {});
-    expect(readFileSync(log, "utf8").trim().split("\n")).toContain(`${root} found`);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toContain(`${realpathSync(root)} found`);
   });
 });
 
