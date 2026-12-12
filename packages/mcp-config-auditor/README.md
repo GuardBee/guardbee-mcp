@@ -81,6 +81,8 @@ npx @guardbee/mcp-config-auditor discover --allowlist=./mcp-allowlist.json --fai
 
 ### Lock the MCP servers of a project
 
+> **Experimental.** The lock file format and the `lock` options may still change in a minor release.
+
 `lock` and `lock verify` use packages that are optional, so a plain install for `scan` and `discover` stays small. Install them to lock a project:
 
 ```bash

@@ -2,6 +2,8 @@
 
 `guardbee lock` freezes the MCP servers a project configures in one reviewed file, `guardbee-lock.json`. `guardbee lock verify` fails CI when a server no longer matches it. The gateway can hold its upstreams to the same file at runtime.
 
+> **Experimental.** The lock file format, the rules and the command options may still change in a minor release. Pin the version you run in CI.
+
 - [Why a lockfile](#why-a-lockfile)
 - [Quick start](#quick-start)
 - [The file](#the-file)
@@ -851,6 +853,7 @@ These are the limits that matter most. Each one is a place where a change can pa
 
 Also not covered:
 
+- **Pull request code run from another trigger.** A pull request run is known by the variables its CI sets for that event, such as `GITHUB_EVENT_NAME=pull_request`. A workflow that checks out a pull request's head from a `workflow_run`, `issue_comment` or `workflow_dispatch` trigger looks like a trusted run, so the checkout's lock is trusted. Pass `--base-ref` or `--live=off` in such a workflow.
 - **Changes to the lock file itself.** The file has no signature and no hash of its own. Whoever can change it can change what it says, and can recompute a hash too. The protection is code review of every change, and a `CODEOWNERS` entry. In a pull request run `lock verify` starts servers only as the lock of the base branch allows, but its static checks compare the configuration with the lock of the pull request, and the gateway uses whatever lock it is given.
 - **What a server does.** A lock compares definitions and artifacts, not behavior. A server can keep its tool descriptions and still do something else, and code that you locked can be malicious. Provenance says where a package was built, not that it is safe.
 - **Dependencies of a package.** The integrity covers the tarball of the server. What it installs when it starts, for example its own dependencies, is not locked.

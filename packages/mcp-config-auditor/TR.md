@@ -55,6 +55,8 @@ Dizin taraması `mcp.json`, `mcp_config.json`, `claude_desktop_config.json` ve `
 
 ## MCP sunucularını kilitleme
 
+> **Deneysel.** Kilit dosyasının biçimi ve `lock` seçenekleri bir minor sürümde hâlâ değişebilir.
+
 `lock`, bir projenin yapılandırdığı sunucuları `guardbee-lock.json` dosyasında dondurur. `lock verify` bunlardan biri değiştiğinde CI'ı kırar. Dosya her sunucu için sırlardan arındırılmış yapılandırmayı, tam paket sürümünü, registry integrity değerini ve build provenance'ı, ayrıca sunucunun o sürümde listelediği her tool, prompt ve resource şablonunun hash'ini tutar. Dosya repoya commit edilir ve farkları kod gibi incelenir.
 
 ```bash
