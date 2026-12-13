@@ -86,6 +86,8 @@ export interface GatewayConfig {
    */
   approval: { timeoutSeconds: number; channels: ApprovalChannel[] };
   defaults: { action: PolicyAction };
+  /** The dashboard's version of the policy in force; set by PolicySync, absent for a local file. */
+  policyVersion?: number;
   audit: AuditConfig;
   interceptors: NonNullable<ProxyConfig["interceptors"]>;
   /** OpenAI/Anthropic-compatible endpoints next to /mcp (HTTP mode only). */
@@ -493,6 +495,8 @@ const yamlSchema = z
         sink: z.enum(["console", "file"]).default("console"),
         filePath: z.string().optional(),
         includePayloads: z.boolean().default(false),
+        /** The fields guardbee-proxy simulate replays a call with; off unless turned on, so the log keeps its format. */
+        simulationFields: z.boolean().default(false),
         dashboard: z
           .object({
             url: z.string().regex(/^https?:\/\//, "url must start with http:// or https://"),
@@ -506,7 +510,7 @@ const yamlSchema = z
         exporters: z.array(exporterSchema).default([]),
       })
       .strict()
-      .default({ enabled: true, sink: "console", includePayloads: false, exporters: [] }),
+      .default({ enabled: true, sink: "console", includePayloads: false, simulationFields: false, exporters: [] }),
     policy: z
       .object({
         source: z.enum(["local", "dashboard"]).default("local"),
@@ -792,6 +796,9 @@ function resolveDashboard(
     flushIntervalMs: dashboard.flushIntervalMs,
   };
 }
+
+/** The top-level keys guardbee-proxy.yaml accepts. */
+export const GATEWAY_YAML_KEYS: readonly string[] = Object.keys(yamlSchema.shape);
 
 /** The `upstreams` table of a YAML document as written, before the schema reads it. */
 function rawUpstreams(document: unknown): Record<string, unknown> {

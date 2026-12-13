@@ -13,7 +13,7 @@ import { serveStdio, type StdioServerHandle } from "@modelcontextprotocol/server
 import { ConsentPages } from "./gateway/consent.js";
 import { TokenStore, UpstreamCredentials, type AuthEvents } from "./gateway/upstream-auth.js";
 import { isHttpUpstream, type AuditEvent, type McpServerConfig, type ProxyConfig, type UpstreamConfig } from "./types.js";
-import { sandboxContext, sandboxIssues } from "./gateway/sandbox.js";
+import { prepareSaltDirForSandboxes, sandboxContext, sandboxIssues } from "./gateway/sandbox.js";
 import { AuditLogger } from "./audit/logger.js";
 import {
   ApprovalRequired,
@@ -365,6 +365,8 @@ export async function startGateway(config: GatewayConfig): Promise<void> {
   const upstreams: Upstream[] = [];
   const provenance = provenanceChecker(config);
   const identities = upstreamIdentities(config, audit);
+  // A sandbox hides only what exists when it starts, and the salt is created on the first audit event
+  prepareSaltDirForSandboxes(config.audit, config.upstreams);
   for (const [name, original] of Object.entries(config.upstreams)) {
     lock?.admit(name, original, audit);
     const server = isHttpUpstream(original) ? original : await checkedServer(name, original, config, audit, provenance, lock);

@@ -86,7 +86,8 @@ export function gatewayConfig(overrides: Partial<GatewayConfig> = {}): GatewayCo
     taint: { mode: "strict", basis: "capability" },
     approval: { timeoutSeconds: 120, channels: ["elicitation"] },
     defaults: { action: "allow" },
-    audit: { enabled: false, sink: "console" },
+    // The simulation fields on, so tests that replay what a gateway logged have them
+    audit: { enabled: false, sink: "console", simulationFields: true },
     interceptors: {},
     ...overrides,
   };

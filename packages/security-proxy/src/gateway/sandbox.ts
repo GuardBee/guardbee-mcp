@@ -2,7 +2,8 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { commandBase } from "@guardbee/guard-core";
-import type { McpServerConfig } from "../types.js";
+import { groupSaltDir, prepareGroupSaltDir } from "../audit/simulation.js";
+import { isHttpUpstream, type AuditConfig, type McpServerConfig, type UpstreamConfig } from "../types.js";
 
 /**
  * Run a stdio upstream in an OS sandbox instead of as a plain child process
@@ -10,8 +11,8 @@ import type { McpServerConfig } from "../types.js";
  *
  * - the file system is read-only, except `fs.readWrite` and a private home
  *   (~/.guardbee/sandbox/<name>) that holds the package manager's cache;
- * - credential stores (~/.ssh, cloud CLIs, browser profiles, `.env` files…)
- *   and `fs.deny` cannot be read;
+ * - credential stores (~/.ssh, cloud CLIs, browser profiles, `.env` files…),
+ *   the audit log's group salts and `fs.deny` cannot be read;
  * - no host environment variable is passed unless listed in `env`
  *   (the upstream's own `env` values always are);
  * - `network: none` cuts all network access; `network: allowlist` leaves only
@@ -246,9 +247,24 @@ export function sandboxHome(ctx: SandboxContext): string {
   return path.join(ctx.stateDir ?? path.join(ctx.home, ".guardbee", "sandbox"), ctx.name.replace(/[^\w.-]/g, "_"));
 }
 
-/** The paths no sandbox may read: credential stores and fs.deny, absolute. */
+/**
+ * The paths no sandbox may read: credential stores, the audit log's group
+ * salts and fs.deny, absolute. The salts live in the proxy's state
+ * directory, which XDG_STATE_HOME may put outside the home directory.
+ */
 function deniedPaths(sandbox: SandboxConfig, ctx: SandboxContext): string[] {
-  return [...CREDENTIAL_PATHS.map((p) => path.join(ctx.home, p)), ...sandbox.fs.deny.map((p) => expand(p, ctx))];
+  return [...CREDENTIAL_PATHS.map((p) => path.join(ctx.home, p)), path.resolve(groupSaltDir(ctx.env)), ...sandbox.fs.deny.map((p) => expand(p, ctx))];
+}
+
+/**
+ * Before the first sandboxed upstream starts, create the group salt
+ * directory the gateway will write to, so the sandbox can hide it. Only
+ * with the simulation fields on and a sandbox to start: otherwise nothing is
+ * created.
+ */
+export function prepareSaltDirForSandboxes(audit: Pick<AuditConfig, "enabled" | "simulationFields">, upstreams: Record<string, UpstreamConfig>, env: NodeJS.ProcessEnv = process.env): void {
+  const sandboxed = Object.values(upstreams).some((server) => !isHttpUpstream(server) && server.sandbox !== undefined && server.sandbox.runtime !== "none");
+  if (sandboxed) prepareGroupSaltDir(audit, env);
 }
 
 /** `.env` files directly in these directories (bwrap and containers hide files one by one). */

@@ -205,6 +205,7 @@ interceptors:
 audit:
   sink: file
   filePath: ./guardbee-audit.jsonl
+  simulationFields: true      # off by default; on, events carry the fields a policy simulation replays
 ```
 
 - Tools and prompts appear as `<upstream>__<tool>`.
