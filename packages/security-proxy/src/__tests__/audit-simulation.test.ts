@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { Readable } from "stream";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { trace } from "@opentelemetry/api";
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
@@ -15,6 +16,9 @@ import { Gateway } from "../gateway/gateway.js";
 import { PolicySync } from "../gateway/policy-sync.js";
 import { HookEngine } from "../hooks/engine.js";
 import type { AuditEvent } from "../types.js";
+import { readAuditLog } from "../simulate/reader.js";
+import { simulate } from "../simulate/index.js";
+import { loadPolicyFile, parsePolicyFile } from "../simulate/policy-file.js";
 import { fakeUpstream, gatewayConfig } from "./fakes.js";
 
 const spanExporter = new InMemorySpanExporter();
@@ -341,6 +345,20 @@ describe("policyHash", () => {
     expect(policyHash({ rules: [] })).not.toBe(policyHash({ rules: [{ id: "a", match: {}, action: "deny" }] }));
   });
 
+  it("is the same for a running gateway and for the candidate file the simulator reads", () => {
+    const yaml = `version: 1
+upstreams:
+  db: { command: node, args: [x.js] }
+rules:
+  - id: no-drop
+    match: { tool: "db__drop" }
+    action: deny
+taint: { mode: warn }
+`;
+    const running = parseGatewayYaml(yaml, "test");
+    expect(policyHash(parsePolicyFile(yaml, "candidate.yaml").policy)).toBe(policyHash(running));
+  });
+
   it("fills in the defaults first: a config built by hand hashes like the validated file", () => {
     const sparse = { rules: [{ id: "no-drop", match: { tool: "db__drop" }, action: "deny" }] };
     const file = parseGatewayYaml("version: 1\nupstreams:\n  db: { command: node, args: [x.js] }\nrules:\n  - id: no-drop\n    match: { tool: db__drop }\n    action: deny\n", "test");
@@ -394,6 +412,35 @@ classifier: { url: "http://127.0.0.1:9000", warnAt: ${warnAt} }
     await gw.callTool("db__drop", { table: "t" });
     const yaml = "version: 1\nupstreams:\n  db: { command: node, args: [x.js] }\nrules:\n  - id: no-drop\n    match: { tool: db__drop }\n    action: deny\nquotas:\n  - { id: q, match: { tool: db__* }, limit: 5, windowSeconds: 60 }\ntaint: { mode: off }\n";
     expect(events[0]!.policyHash).toBe(policyHash(parseGatewayYaml(yaml, "test")));
+  });
+
+  it("is the same for a gateway and its file with a judge and a classifier, and changes with their thresholds", () => {
+    const yaml = (warnAt: number) => `version: 1
+upstreams:
+  db: { command: node, args: [x.js] }
+judge: { endpoint: "http://127.0.0.1:11434/v1", model: "qwen2.5:3b", minConfidence: 0.8 }
+classifier: { url: "http://127.0.0.1:9000", warnAt: ${warnAt} }
+`;
+    const file = parsePolicyFile(yaml(0.5), "candidate.yaml");
+    const simulated = policyHash({ ...file.policy, judge: file.judge, classifier: file.classifier });
+    expect(simulated).toBe(policyHash(parseGatewayYaml(yaml(0.5), "test")));
+    expect(policyHash(parseGatewayYaml(yaml(0.7), "test"))).not.toBe(simulated);
+  });
+
+  it("is the hash the simulator gives the policy file of a gateway with a hand-built config", async () => {
+    // The quota leaves out `per`, which the gateway reads as "user" and the schema fills in
+    const quotas = [{ id: "q", match: { tool: "db__*" }, limit: 5, windowSeconds: 60 }] as unknown as GatewayConfig["quotas"];
+    const { gw, events } = setup({ topics: [], quotas, rules: [{ id: "no-drop", match: { tool: "db__drop" }, action: "deny" }] });
+    await gw.callTool("db__drop", { table: "t" });
+    const file = path.join(dir, "candidate.yaml");
+    const yaml = "rules:\n  - id: no-drop\n    match: { tool: db__drop }\n    action: deny\nquotas:\n  - { id: q, match: { tool: db__* }, limit: 5, windowSeconds: 60 }\ntaint: { mode: off }\n";
+    fs.writeFileSync(file, yaml);
+    const logged = events[0]!.policyHash;
+    expect(logged).toBe(policyHash(parsePolicyFile(fs.readFileSync(file, "utf8"), "candidate.yaml").policy));
+    const log = await readAuditLog(Readable.from(events.map((event) => `${JSON.stringify(event)}\n`)));
+    const report = await simulate({ log, baseline: loadPolicyFile(file), candidate: loadPolicyFile(file), options: { now: "2026-12-09T00:00:00.000Z" } });
+    expect(report.policies.baseline).toMatchObject({ policyHash: logged });
+    expect(report.notes.some((note) => note.includes("policyHash is not in the log"))).toBe(false);
   });
 });
 
@@ -575,6 +622,32 @@ describe("old and new logs", () => {
     const tampered = text.replace(/"action":"forward"/, '"action":"allow"');
     expect(verifyAuditChain(tampered)).toMatchObject({ ok: false });
     expect(verifyAuditChain(text.replace(/"policyHash":"[0-9a-f]{64}"/, `"policyHash":"${"0".repeat(64)}"`))).toMatchObject({ ok: false });
+  });
+
+  it("is read by the simulator's reader, paired by callId, with its groups and policy", async () => {
+    const file = path.join(dir, "audit.jsonl");
+    await newLog(file);
+    const log = await readAuditLog(file);
+    expect(log.chain.status).toBe("intact");
+    expect(log.policyHashes).toHaveLength(1);
+    const calls = log.sessions[0]!.calls;
+    expect(calls.map((c) => [c.pairing, c.outcome])).toEqual([
+      ["callId", "answered"],
+      ["callId", "refused"],
+    ]);
+    expect(calls[1]).toMatchObject({ topics: [hashTopic("salary", SALT)], groups: hashGroups(["finance-admins"], SALT) });
+  });
+
+  it("still reads a log with none of the new fields", async () => {
+    const file = path.join(dir, "old.jsonl");
+    const audit = new AuditLogger({ enabled: true, sink: "file", filePath: file, includePayloads: true });
+    audit.log({ ts: "2026-01-01T00:00:00.000Z", type: "tool_call", tool: "db__query", labels: [], sessionId: "s", input: { a: 1 } });
+    audit.log({ ts: "2026-01-01T00:00:01.000Z", type: "tool_response", tool: "db__query", labels: [], sessionId: "s", output: "ok" });
+    await audit.close();
+    const log = await readAuditLog(file);
+    expect(log.chain.status).toBe("intact");
+    expect(log.policyHashes).toEqual([]);
+    expect(log.sessions[0]!.calls).toMatchObject([{ pairing: "sequence", outcome: "answered" }]);
   });
 });
 

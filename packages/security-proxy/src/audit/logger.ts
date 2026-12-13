@@ -120,6 +120,27 @@ export class AuditLogger {
 const PERSONAL = new Set<string>([...PERSONAL_DATA_CATEGORIES, ...MODEL_PII, ...SPECIAL_CATEGORIES]);
 const CREDENTIAL_PLACEHOLDER = new Map(PII_PATTERNS.map((p) => [p.name, p.replacement] as const));
 
+const CREDENTIAL_PLACEHOLDERS = [...new Set([...CREDENTIAL_PLACEHOLDER.entries()].filter(([name]) => !PERSONAL.has(name)).map(([, replacement]) => replacement)), "[REDACTED]"];
+
+/**
+ * Whether a logged payload had a credential masked out of it: its strings
+ * hold a placeholder the logger writes for one. Such arguments are not the
+ * ones the gateway decided on, so a rule cannot be matched on them again.
+ */
+export function holdsMaskedCredential(value: unknown): boolean {
+  let found = false;
+  const visit = (node: unknown, depth: number): void => {
+    if (found) return;
+    // Too deep to look through: taken as masked, which only costs certainty
+    if (depth > 64) found = true;
+    else if (typeof node === "string") found = CREDENTIAL_PLACEHOLDERS.some((placeholder) => node.includes(placeholder));
+    else if (Array.isArray(node)) for (const item of node) visit(item, depth + 1);
+    else if (node && typeof node === "object") for (const [key, item] of Object.entries(node)) visit(key, depth + 1), visit(item, depth + 1);
+  };
+  visit(value, 0);
+  return found;
+}
+
 /** Provider keys, private keys, tokens and passwords in URLs replaced; personal data left for the log's owner. */
 function maskCredentials<T>(value: T): T {
   return maskPiiInValue(value, (name, match) => (PERSONAL.has(name) ? match : (CREDENTIAL_PLACEHOLDER.get(name) ?? "[REDACTED]"))) as T;

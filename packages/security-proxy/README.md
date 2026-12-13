@@ -30,6 +30,7 @@ Claude ──► MCP Security Proxy ──► Any MCP Server
 - **PII Masking** — TC Kimlik No, VKN, IBAN, card and phone numbers (checksum-validated), passport, SGK, MERSİS, date of birth, postal and KEP addresses, email, opt-in IP/MAC/plates, 22 provider key formats, private keys and connection strings are masked in responses
 - **Block / Warn Mode** — each interceptor can independently run in blocking or warning mode
 - **Audit Log** — configurable log written to console or a file
+- **Policy simulation** — `guardbee-proxy simulate` replays the audit log under a candidate policy and reports what it would change, exact or possible, as a CI gate
 - **Gateway mode** — several MCP servers behind one proxy, one YAML policy (allow / deny / mask / warn)
 - **Toxic-flow blocking** — tracks the lethal trifecta across servers and blocks the egress call that would complete it
 - **LLM API gateway** — OpenAI- and Anthropic-compatible endpoints: gateway keys instead of provider keys, PII masking and injection checks on prompts, token and spend budgets, usage and cost in the audit log
@@ -264,6 +265,7 @@ audit:
       lockEntry: ".mcp.json#github"   # optional
   ```
 - **Audit log** is hash-chained. By default it stores a SHA-256 of the arguments instead of the arguments, and no results; set `audit.includePayloads: true` to log them. Check a log with `guardbee-proxy verify-audit ./guardbee-audit.jsonl`.
+- **Fields for replaying a log:** events also carry optional `policyHash`, `policyVersion`, `callId`, `processId`, `seq`, `stage`, `action`, `groups`, `topics` and `saltId`, so the policy simulator can decide a logged call again under a candidate policy. They are written only with `audit.simulationFields: true`, off by default: turn it on before the period you want to simulate. Off, every line is what it was before these fields existed; on, they add about 350 bytes to an audit line. `policyHash` is the SHA-256 of the settings in force that decide calls, the policy fields and the judge's and classifier's thresholds, canonical and independent of key order, and changes when a dashboard policy is applied or the gateway restarts with other thresholds; `policyVersion` is the dashboard's version number. `callId` ties the events of one gateway call together; hook events have none. `processId` is a random id for each gateway process and `seq` numbers the events that process wrote from 1, so the simulator can tell stdio processes that append to one file apart and knows whether the log holds a process from its start. `stage` and `action` name the check that wrote the event and what it did. `topics` holds the policy's topics found in what was checked as keyed hashes of their ids, never the ids or the text, since a topic name such as `health` is itself sensitive. `groups` holds the caller's groups as HMAC-SHA256 hashes, never the names. `saltId` names the salt without revealing it. The key is `GUARDBEE_AUDIT_GROUP_SALT` when set, otherwise a random salt kept in the gateway's state directory, `$XDG_STATE_HOME/guardbee/audit-salts/` or `~/.local/state/guardbee/audit-salts/`, in a file named by the SHA-256 of the audit file's absolute path, created on first use and shared by every process that writes that file. It is never kept next to the log, where a shipper's glob such as `audit.jsonl*` would send it along. The variable only supplies the salt and does not turn the fields on. The gateway creates the directories with mode 0700 and trusts the file only when it is a regular file owned by its user with mode 0600, in directories of its user that no one else can write; otherwise it warns and logs no groups and no topics. With no salt at all, as with the console sink, none are logged either, and with the audit log or the fields off no salt file is created. The simulator hashes the group names of a candidate policy with `hashGroup(name, salt)` and the same salt. Keep the salt apart from the log you ship: whoever has both can test guessed group names. Changing the salt makes older `groups` values unmatchable. Older logs without these fields are read as before and the hash chain covers the new fields like any other.
 - `guardbee-proxy validate --config guardbee-proxy.yaml` checks a config without starting any server.
 - Without `--config`, the proxy also picks up `./guardbee-proxy.yaml` or `GUARDBEE_PROXY_CONFIG=<file>.yaml`.
 
@@ -449,6 +451,23 @@ guardbee-proxy verify-report ekim.html --pubkey guardbee-report.pub
 ### AI bill of materials
 
 `guardbee-proxy aibom --config guardbee-proxy.yaml --out aibom.cdx.json` writes a **CycloneDX 1.6** AIBOM of what the gateway puts in front of an agent: each MCP server as a component with its package URL (`pkg:npm`, `pkg:pypi`, `pkg:oci`), version when pinned, build-provenance status and source repository from the provenance cache, and sandbox settings; each server as a service with its tools nested (name, description, the SHA-256 the definition is pinned to, declared hints), remote servers with their endpoint; and the LLM gateway's routes as `machine-learning-model` components with their provider. It reads the config, the pin file and the provenance cache and makes no request; environment values, headers and keys are never in it. The output validates against the official CycloneDX 1.6 schema (tested).
+
+## Policy Simulation
+
+`guardbee-proxy simulate` replays the audit log under a candidate policy and shows what it would change before it ships: calls newly blocked or allowed, approvals added or dropped, masking and warnings, by tool and rule, with examples. It runs the gateway's own decision code, calls no server, model or person, and reads no secret, so it runs in CI.
+
+Turn on `audit.simulationFields: true` in the gateway's config first and let it write a log: the fields the simulator needs are off by default, and on a log without them the command warns and names the setting.
+
+```bash
+guardbee-proxy simulate ./guardbee-audit.jsonl --policy candidate.yaml --baseline guardbee-proxy.yaml --days 14
+guardbee-proxy simulate ./guardbee-audit.jsonl --policy candidate.yaml --baseline recorded --format md --out simulation.md
+```
+
+- **Exact or possible.** Where the log lacks an input a rule needs, such as arguments logged only as a hash, groups without the salt or an approval nobody was asked, the change is reported as possible, never guessed. What the log recorded at a stage counts only for calls logged under the baseline's `policyHash`; after a reload, and with `--baseline recorded`, decisions that rest on it are at most possible. Coverage, how well the baseline reproduces the log and where the policy changed are at the top of every report.
+- **CI gate.** Exit code 0 passed, 1 failed, 2 input error, 3 coverage below `--min-coverage` or calls left undetermined. The gate fails on loosenings by default, `newly-allowed,approval-removed,block-to-approval,masking-removed`; `--fail-on` and `--strict` change that. [`examples/ci/policy-simulation.yml`](../../examples/ci/policy-simulation.yml) writes the Markdown report to a pull request's run summary.
+- **Formats.** Text, colored on a terminal; GitHub Markdown; JSON, schema `guardbee.policy-simulation/1`, the same bytes for the same input. Names from the log are stripped of escape sequences and bidi overrides before printing.
+
+The full guide, with a real report, the log fields it needs and its known limitations: [docs/policy-simulation.md](../../docs/policy-simulation.md). A runnable demo with a real gateway: [examples/policy-simulation](../../examples/policy-simulation/README.md).
 
 ## Observability (OpenTelemetry)
 
