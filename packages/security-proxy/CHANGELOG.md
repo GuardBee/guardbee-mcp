@@ -1,5 +1,17 @@
 # @guardbee/mcp-security-proxy
 
+## 1.46.0
+
+### Minor Changes
+
+- [#355](https://github.com/GuardBee/guardbee-mcp/pull/355) [`b8b2d44`](https://github.com/GuardBee/guardbee-mcp/commit/b8b2d441422084d64f9f1af2077112fafdfd155e) Thanks [@ayanburak](https://github.com/ayanburak)! - Audit events can carry optional fields that let a later policy simulation decide a logged call again. They are off by default, and the log keeps its format byte for byte until you turn them on with `audit.simulationFields: true`. Turn the setting on before you collect a log you want to simulate: a log written without it has none of these fields, so most of its decisions cannot be replayed exactly.
+  
+  The fields are `policyHash` and `policyVersion`, `callId`, `processId` and `seq` to tell gateway processes and their events apart, `stage` and `action` for the check that wrote an event and what it did, `pin` on a pin stage event, and the caller's `groups` and matched `topics` as keyed hashes, never in clear, with `saltId` naming the salt. `pin` records the kind of definition change and, when a `guardbee lock` baseline under `enforce` set the action, that action, so a replay can tell a block the lock imposed from one `definitionDrift.onChange` chose. `guardbee-hook` writes `policyHash`, `saltId`, `stage`, `action` and the hashed `topics`, and before a call the taint its decision saw and, on a `tool_call` event, the rule that matched. It writes no `callId`, `processId` or `seq`, since each hook event runs in its own process, and no `policyVersion`, `pin` or `groups`. They cost about 350 bytes per audit line, 788 bytes with them and 436 without, and about 6 µs per call.
+  
+  The salt is `GUARDBEE_AUDIT_GROUP_SALT`, or a random one the gateway creates in its state directory, `$XDG_STATE_HOME/guardbee/audit-salts/` or `~/.local/state/guardbee/audit-salts/`, in a file named by the SHA-256 of the audit file's absolute path. It is never kept next to the log, where a shipper's glob such as `audit.jsonl*` would send it along. The variable only supplies the salt: it does not turn the fields on. The salt file is trusted only as a regular file owned by the gateway's user with mode 0600, in directories of mode 0700 that no one else can write; otherwise groups and topics are not logged. The directories are hidden from upstreams under `sandbox.runtime` bwrap or sandbox-exec, and with the fields on the gateway creates them before it starts such an upstream, so they are hidden on the first run too. With the fields or the audit log off, no salt file or directory is created. A relative `XDG_STATE_HOME` is now ignored, as the XDG specification asks, for the salt and for the hook state alike.
+  
+  `policyHash` covers every setting that decides a call, the policy fields and the judge's and classifier's thresholds, listed in `DECISION_SETTINGS`; it is computed after the defaults are filled in, so a config built in code and one read from YAML give the same hash when they decide the same. The salt id and the group and topic hashes are computed once per salt, identity and call instead of once per event. The hash chain is now checked one line at a time. It breaks at the same lines as before, a line that is JSON but not an object is reported as not an audit event, and the chain covers the new fields. Older logs are read as before. `hashGroup`, `hashGroups`, `groupSaltFor`, `policyHash` and `GROUP_SALT_ENV` are exported.
+
 ## 1.45.0
 
 ### Minor Changes
