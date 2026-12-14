@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import { homedir, platform } from "os";
 import { join } from "path";
+import { parse as parseToml, TomlError } from "smol-toml";
 import { isScalarRecord, isStringList, jsonErrorMessage, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
 import type { ConfigFinding, ParsedServer } from "./types.js";
 
@@ -188,150 +189,71 @@ function opencodeServers(root: Record<string, unknown>): ParsedServer[] {
   });
 }
 
-/** One TOML value of the kinds Codex's MCP tables use: string, number, boolean, array of strings, inline table of strings. */
-function tomlValue(raw: string): unknown {
-  const text = raw.trim();
-  if (text.startsWith('"') || text.startsWith("'")) return tomlString(text).value;
-  if (text === "true" || text === "false") return text === "true";
-  if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
-  if (text.startsWith("[")) return tomlItems(text.slice(1, text.lastIndexOf("]"))).map((item) => tomlValue(item));
-  if (text.startsWith("{")) {
-    const out: Record<string, unknown> = {};
-    for (const item of tomlItems(text.slice(1, text.lastIndexOf("}")))) {
-      const eq = item.indexOf("=");
-      if (eq > 0) out[tomlKey(item.slice(0, eq))] = tomlValue(item.slice(eq + 1));
-    }
-    return out;
-  }
-  return text;
+function tomlType(value: unknown): string {
+  if (Array.isArray(value)) return "an array";
+  if (value instanceof Date) return "a date";
+  if (record(value)) return "a table";
+  return `a ${typeof value}`;
 }
 
-function tomlString(text: string): { value: string; end: number } {
-  const quote = text[0]!;
-  let value = "";
-  let i = 1;
-  for (; i < text.length && text[i] !== quote; i++) {
-    if (quote === '"' && text[i] === "\\" && i + 1 < text.length) {
-      const next = text[++i]!;
-      value += next === "n" ? "\n" : next === "t" ? "\t" : next;
-    } else value += text[i];
-  }
-  return { value, end: i };
+/** A field of `[mcp_servers.<name>]` that must be a string, or undefined when absent. */
+function tomlText(rec: Record<string, unknown>, key: string, where: string): string | undefined {
+  const value = rec[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw new Error(`${where}.${key} is ${tomlType(value)}, not a string`);
+  return value;
 }
 
-/** Split a TOML array or inline-table body on top-level commas. */
-function tomlItems(body: string): string[] {
-  const items: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i]!;
-    if (ch === '"' || ch === "'") i += tomlString(body.slice(i)).end;
-    else if (ch === "[" || ch === "{") depth++;
-    else if (ch === "]" || ch === "}") depth--;
-    else if (ch === "," && depth === 0) {
-      items.push(body.slice(start, i));
-      start = i + 1;
-    }
+/** A field that must be a table of strings, such as `env`; an empty table when absent. */
+function tomlStrings(rec: Record<string, unknown>, key: string, where: string): Record<string, string> {
+  const value = rec[key];
+  if (value === undefined) return {};
+  const table = record(value);
+  if (!table) throw new Error(`${where}.${key} is ${tomlType(value)}, not a table`);
+  const out: Record<string, string> = {};
+  for (const [name, entry] of Object.entries(table)) {
+    if (typeof entry !== "string") throw new Error(`${where}.${key}.${name} is ${tomlType(entry)}, not a string`);
+    out[name] = entry;
   }
-  items.push(body.slice(start));
-  return items.map((item) => item.trim()).filter(Boolean);
-}
-
-function tomlKey(raw: string): string {
-  const key = raw.trim();
-  return key.startsWith('"') || key.startsWith("'") ? tomlString(key).value : key;
-}
-
-/** Split a dotted table header (mcp_servers."my.server".env) into its keys. */
-function tomlPath(header: string): string[] {
-  const parts: string[] = [];
-  let i = 0;
-  while (i < header.length) {
-    const ch = header[i]!;
-    if (ch === '"' || ch === "'") {
-      const { value, end } = tomlString(header.slice(i));
-      parts.push(value);
-      i += end + 1;
-    } else if (ch === ".") i++;
-    else {
-      let j = i;
-      while (j < header.length && header[j] !== ".") j++;
-      parts.push(header.slice(i, j).trim());
-      i = j;
-    }
-  }
-  return parts;
-}
-
-/** Drop a # comment that is not inside a string. */
-function stripTomlComment(line: string): string {
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
-    if (ch === '"' || ch === "'") i += tomlString(line.slice(i)).end;
-    else if (ch === "#") return line.slice(0, i);
-  }
-  return line;
+  return out;
 }
 
 /**
- * Codex keeps MCP servers in ~/.codex/config.toml as [mcp_servers.<name>]
- * tables (and [mcp_servers.<name>.env] sub-tables). Only those tables are
- * read; a value that spans several lines is joined until its brackets close.
+ * Codex keeps MCP servers in config.toml under `mcp_servers`, one table per
+ * server, in any form TOML allows: `[mcp_servers.<name>]`, an inline table,
+ * dotted keys such as `env.NAME`. The whole file is parsed as TOML, so a
+ * server or a variable is read the way Codex reads it. A file that is not
+ * valid TOML, or a server field of an unexpected type, throws: a server that
+ * is skipped would not be checked at all.
  */
 export function parseCodexToml(text: string): ParsedServer[] {
-  const tables = new Map<string, Record<string, unknown>>();
-  let current: Record<string, unknown> | null = null;
-  let sub: string | null = null;
-  const lines = text.split(/\r?\n/);
-  for (let n = 0; n < lines.length; n++) {
-    let line = stripTomlComment(lines[n]!).trim();
-    if (!line) continue;
-    const header = /^\[([^\[\]]+)\]$/.exec(line);
-    if (header) {
-      const path = tomlPath(header[1]!);
-      if (path[0] === "mcp_servers" && path[1]) {
-        const table = tables.get(path[1]) ?? {};
-        tables.set(path[1], table);
-        current = table;
-        sub = path[2] ?? null;
-      } else {
-        current = null;
-      }
-      continue;
-    }
-    if (!current) continue;
-    const eq = line.indexOf("=");
-    if (eq <= 0) continue;
-    let raw = line.slice(eq + 1);
-    const balance = (value: string) => {
-      let depth = 0;
-      for (let i = 0; i < value.length; i++) {
-        const ch = value[i]!;
-        if (ch === '"' || ch === "'") i += tomlString(value.slice(i)).end;
-        else if (ch === "[" || ch === "{") depth++;
-        else if (ch === "]" || ch === "}") depth--;
-      }
-      return depth;
+  const root = parseToml(text) as Record<string, unknown>;
+  const value = root["mcp_servers"];
+  if (value === undefined) return [];
+  const servers = record(value);
+  if (!servers) throw new Error(`mcp_servers is ${tomlType(value)}, not a table`);
+  return Object.entries(servers).map(([name, entry]) => {
+    const where = `mcp_servers.${JSON.stringify(name)}`;
+    const rec = record(entry);
+    if (!rec) throw new Error(`${where} is ${tomlType(entry)}, not a table`);
+    const command = tomlText(rec, "command", where);
+    const url = tomlText(rec, "url", where);
+    const args = rec["args"] ?? [];
+    if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) throw new Error(`${where}.args is not an array of strings`);
+    const headerKey = rec["http_headers"] !== undefined ? "http_headers" : "headers";
+    const enabled = rec["enabled"];
+    if (enabled !== undefined && typeof enabled !== "boolean") throw new Error(`${where}.enabled is ${tomlType(enabled)}, not a boolean`);
+    return {
+      name,
+      ...(command !== undefined ? { command } : {}),
+      args: args as string[],
+      env: tomlStrings(rec, "env", where),
+      ...(url !== undefined ? { url } : {}),
+      headers: tomlStrings(rec, headerKey, where),
+      autoApprove: undefined,
+      ...(enabled === false ? { disabled: true } : {}),
     };
-    while (balance(raw) > 0 && n + 1 < lines.length) raw += " " + stripTomlComment(lines[++n]!).trim();
-    const key = tomlKey(line.slice(0, eq));
-    if (sub) {
-      const nested = record(current[sub]) ?? {};
-      nested[key] = tomlValue(raw);
-      current[sub] = nested;
-    } else current[key] = tomlValue(raw);
-  }
-  return [...tables].map(([name, rec]) => ({
-    name,
-    ...(typeof rec["command"] === "string" ? { command: rec["command"] } : {}),
-    args: Array.isArray(rec["args"]) ? rec["args"].filter((a): a is string => typeof a === "string") : [],
-    env: stringMap(rec["env"]),
-    ...(typeof rec["url"] === "string" ? { url: rec["url"] } : {}),
-    headers: stringMap(rec["http_headers"] ?? rec["headers"]),
-    autoApprove: undefined,
-    ...(rec["enabled"] === false ? { disabled: true } : {}),
-  }));
+  });
 }
 
 /**
@@ -344,7 +266,8 @@ export function parseHostConfig(client: string, text: string): { groups: Array<{
     try {
       return { groups: [{ client, servers: parseCodexToml(text) }] };
     } catch (err) {
-      return { groups: [], error: err instanceof Error ? err.message : String(err) };
+      // The parser's message quotes the lines around the error; only where it is leaves here, as for JSON
+      return { groups: [], error: err instanceof TomlError ? `Not valid TOML at line ${err.line}, column ${err.column}` : err instanceof Error ? err.message : String(err) };
     }
   }
   let root: Record<string, unknown> | null;
