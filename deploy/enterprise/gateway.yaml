@@ -1,0 +1,46 @@
+# GuardBee MCP gateway, enterprise reference profile.
+# Every replica runs this same file; secrets come from the environment (${VAR}).
+version: 1
+
+listen:
+  transport: http
+  host: 0.0.0.0                  # in a container; the config refuses this without oidc or apiKeys
+  port: 8787
+  oidc:                          # users and groups from your identity provider
+    issuer: http://keycloak:8080/realms/guardbee   # https:// in production
+    audience: guardbee-gateway   # tokens minted for another service are refused
+    userClaim: preferred_username
+    groupsClaim: groups
+  stateKeyEnv: GUARDBEE_STATE_KEY  # the same key on every replica: approval rounds verify anywhere
+  maxSessions: 500
+
+state:                           # quotas, budgets and replay protection shared by all replicas
+  backend: redis
+  url: redis://:${REDIS_PASSWORD}@redis:6379/0     # rediss:// (TLS) in production
+  onError: fail-closed           # Redis down: refuse calls that have a quota rather than count per replica
+
+upstreams:
+  everything:                    # stand-in for your MCP servers
+    url: http://everything:3001/mcp
+    network: { mode: allowlist, allowHosts: ["everything"] }
+
+interceptors:
+  piiMasking:
+    enabled: true                # TC Kimlik, IBAN, cards, e-mail, phone, secrets… masked in both directions
+
+rules:
+  - id: contractors-no-env       # an example of group policy from the identity provider
+    match: { tool: "everything__get-env", group: contractors }
+    action: deny
+
+quotas:
+  - id: echo-per-user            # counted across every replica through Redis
+    match: { tool: "everything__echo" }
+    limit: 5
+    windowSeconds: 3600
+    per: user
+
+audit:
+  sink: console                  # container logs keep a full copy
+  exporters:                     # and every event goes to the SIEM within seconds
+    - { type: syslog, host: siem, port: 5514, protocol: tcp, format: json, framing: newline }

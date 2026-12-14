@@ -183,6 +183,26 @@ export class PinStore {
   }
 
   /** Atomic (temp file + rename) and private: mode 0600 in a 0700 directory. */
+  /**
+   * Fail at start, not at the first tools/list, when the pins cannot be saved:
+   * a read-only root filesystem without a volume for the home directory is the
+   * usual cause in a container.
+   */
+  assertWritable(): void {
+    if (this.options.persist === false) return;
+    const dir = path.dirname(this.file);
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.accessSync(dir, fs.constants.W_OK);
+      if (fs.existsSync(this.file)) fs.accessSync(this.file, fs.constants.W_OK);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? (err as Error).message;
+      throw new Error(
+        `tool pins are saved to ${this.file}, but ${dir} cannot be written (${code}). Mount a writable volume there (in a container: the home directory, e.g. an emptyDir), move it with pins.file, or keep pins in memory with interceptors.definitionDrift.persist: false`,
+      );
+    }
+  }
+
   private save(): void {
     if (this.options.persist === false) return;
     fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });

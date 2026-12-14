@@ -152,3 +152,25 @@ describe("describeChange", () => {
     expect(describeChange({ kind: "removed", tool: "get_weather", pinned })).toBe('Tool "get_weather" is gone');
   });
 });
+
+describe("pin store on a read-only filesystem", () => {
+  it("fails at start with what to do, unless pins stay in memory", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gb-ro-"));
+    fs.chmodSync(dir, 0o500);
+    try {
+      const store = new PinStore(path.join(dir, ".guardbee", "pins.json"));
+      expect(() => store.assertWritable()).toThrow(/cannot be written \(E(ACCES|ROFS|PERM)\)\. Mount a writable volume/);
+      expect(() => new PinStore(path.join(dir, ".guardbee", "pins.json"), { persist: false }).assertWritable()).not.toThrow();
+    } finally {
+      fs.chmodSync(dir, 0o700);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    const ok = fs.mkdtempSync(path.join(os.tmpdir(), "gb-rw-"));
+    try {
+      expect(() => new PinStore(path.join(ok, "nested", "pins.json")).assertWritable()).not.toThrow();
+      expect(fs.statSync(path.join(ok, "nested")).isDirectory()).toBe(true);
+    } finally {
+      fs.rmSync(ok, { recursive: true, force: true });
+    }
+  });
+});

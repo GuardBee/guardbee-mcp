@@ -35,8 +35,9 @@ ingress:
   enabled: false
   className: ""
   annotations: {}
-    # MCP sessions are stateful: with several replicas, keep a session on one pod
-    # nginx.ingress.kubernetes.io/upstream-hash-by: "$http_mcp_session_id"
+    # MCP 2025-era sessions are stateful: with several replicas the load balancer must learn
+    # Mcp-Session-Id from the initialize response (HAProxy stick store-response, Envoy stateful
+    # session). Hashing the request header (nginx upstream-hash-by) breaks sessions: see README.
   hosts:
     - host: mcp-gateway.example.com
       paths: [{ path: /, pathType: Prefix }]
@@ -47,7 +48,7 @@ resources:
   limits: { memory: 1Gi }
 
 # More than one replica (or autoscaling) needs shared counters: state.backend redis in `config`,
-# and session affinity (MCP sessions live on one pod; see ingress annotations).
+# and session affinity learned from the initialize response (see README, "Several replicas").
 autoscaling:
   enabled: false
   minReplicas: 2

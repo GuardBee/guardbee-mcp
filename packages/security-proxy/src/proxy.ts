@@ -216,10 +216,13 @@ export function createGatewayServer(
  */
 function persistentPins(config: GatewayConfig, audit: AuditLogger, lock?: LockBaseline): PinStore | undefined {
   const drift = config.interceptors.definitionDrift;
+  let store: PinStore | undefined;
   // With a lock the store holds the lock baseline; persist: false keeps local approvals in this process only
-  if (lock) return lock.pinStore(config.pins?.file ?? defaultPinFile(), audit, { persist: drift?.persist !== false });
-  if (!config.namespaced || drift?.enabled === false || drift?.persist === false) return undefined;
-  return new PinStore(config.pins?.file ?? defaultPinFile());
+  if (lock) store = lock.pinStore(config.pins?.file ?? defaultPinFile(), audit, { persist: drift?.persist !== false });
+  else if (!config.namespaced || drift?.enabled === false || drift?.persist === false) return undefined;
+  else store = new PinStore(config.pins?.file ?? defaultPinFile());
+  store.assertWritable();
+  return store;
 }
 
 export function provenanceChecker(config: GatewayConfig): CheckOptions {
