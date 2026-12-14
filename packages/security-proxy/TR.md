@@ -109,6 +109,8 @@ profile: strict
 - dosya veya SIEM arşivi için bir kez yazılabilen depolama: compliance modunda S3 Object Lock, Azure immutable blob storage ya da GCS bucket lock, saklama süresi politikanızca belirlenir;
 - düzenli aralıklarla `verify-audit` ve denetçiye verdikleriniz için imzalı raporlar (`guardbee-proxy report --key`).
 
+**Rotasyon ve saklama (`audit.rotation`, file sink).** Sıradaki olay `maxBytes`'ı (en az 1 MiB) aşacaksa ya da `daily: true` ile yeni bir UTC gününün ilk olayında canlı dosya `audit.<UTC zaman>.jsonl` olarak yeniden adlandırılır; `retainDays`, bundan eski arşiv dosyalarını açılışta, her rotasyonda ve saatte bir siler. Canlı dosya ve yanındaki `<ad>.<zaman>.jsonl` biçiminde olmayan hiçbir dosya silinmez. Hash zinciri dosyalar arasında sürer: hepsini eskiden yeniye birlikte doğrulayın: `guardbee-proxy verify-audit audit.*.jsonl audit.jsonl`. Saklama süresi baştaki dosyaları sildiyse `--continued`, kalan ilk olayın `prevHash`'ini kabul eder ve yazdırır; bunu SIEM'deki ya da arşivdeki kopyayla karşılaştırabilirsiniz. Açılışta gateway zinciri sürdürmek için log'un yalnızca sonunu okur.
+
 ## Gateway Modu: Birden Fazla Sunucu, Tek Politika
 
 Tüm MCP sunucularını bir `guardbee-proxy.yaml` ile tek proxy'nin arkasına koyun. `init` taşımayı sizin için yapar:

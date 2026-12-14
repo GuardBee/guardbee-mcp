@@ -2,7 +2,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { verifyAuditChain } from "./audit/logger.js";
+import { verifyAuditFiles } from "./audit/logger.js";
 import { loadGatewayConfig } from "./gateway/config.js";
 import { clientConfigPath, defaultSandboxRuntime, runInit, type ClientName, type InitGrades } from "./init.js";
 import { provenanceChecker, startGateway } from "./proxy.js";
@@ -24,14 +24,17 @@ function flag(args: string[], name: string): string | undefined {
   return at === -1 ? undefined : args[at + 1];
 }
 
-function verifyAudit(filePath: string | undefined): void {
-  if (!filePath) throw new Error("Usage: guardbee-proxy verify-audit <audit.jsonl>");
-  const result = verifyAuditChain(fs.readFileSync(filePath, "utf8"));
+function verifyAudit(args: string[]): void {
+  const continued = args.includes("--continued");
+  const files = args.filter((arg) => arg !== "--continued");
+  if (files.length === 0) throw new Error("Usage: guardbee-proxy verify-audit [--continued] <audit.jsonl>... (rotated files first, oldest to newest)");
+  const result = verifyAuditFiles(files.map((file) => ({ name: file, text: fs.readFileSync(file, "utf8") })), { continued });
   if (result.ok) {
-    process.stdout.write(`OK: ${result.events} events, hash chain intact\n`);
+    const from = result.startsAfter ? `, continuing a chain whose earlier files are gone (first prevHash ${result.startsAfter}): compare it with the SIEM or archive copy` : "";
+    process.stdout.write(`OK: ${result.events} events in ${files.length} file(s), hash chain intact${from}\n`);
     return;
   }
-  process.stdout.write(`BROKEN at line ${result.line}: ${result.reason}\n`);
+  process.stdout.write(`BROKEN at ${result.file}:${result.line}: ${result.reason}\n`);
   process.exit(1);
 }
 
@@ -243,7 +246,8 @@ Usage:
                                                    Move a client's MCP servers behind the gateway (--sandbox: run stdio servers sandboxed;
                                                    --grades: show GuardBee MCP Index grades; --min-grade: leave out servers graded below it)
   guardbee-proxy validate [--config <file>]        Check a config without starting anything
-  guardbee-proxy verify-audit <audit.jsonl>        Check an audit log's hash chain
+  guardbee-proxy verify-audit [--continued] <audit.jsonl>...
+                                                   Check an audit log's hash chain, across rotated files
   guardbee-proxy provenance [--config <file>] [--format sarif]
                                                    Check the build provenance of the packages and images stdio upstreams run
   guardbee-proxy pins list | approve <upstream> [tool] | reset [upstream] [tool] | import <baseline.json> --upstream <name>
@@ -324,7 +328,7 @@ async function main() {
     process.stdout.write(`${version()}\n`);
     return;
   }
-  if (command === "verify-audit") return verifyAudit(rest[0]);
+  if (command === "verify-audit") return verifyAudit(rest);
   if (command === "pins") return pins(rest);
   if (command === "aibom") return aibom(rest);
   if (command === "provenance") return provenance(rest);

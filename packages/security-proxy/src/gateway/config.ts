@@ -575,6 +575,16 @@ const yamlSchema = z
           .strict()
           .optional(),
         exporters: z.array(exporterSchema).default([]),
+        /** File sink: a new file at maxBytes or each UTC day; rotated files deleted after retainDays. */
+        rotation: z
+          .object({
+            maxBytes: z.number().int().min(1_048_576, "at least 1 MiB (1048576)").optional(),
+            daily: z.boolean().optional(),
+            retainDays: z.number().int().min(1).max(3650).optional(),
+          })
+          .strict()
+          .refine((r) => r.maxBytes !== undefined || r.daily === true || r.retainDays !== undefined, "set maxBytes, daily or retainDays")
+          .optional(),
       })
       .strict()
       .default({ enabled: true, sink: "console", includePayloads: false, simulationFields: false, exporters: [] }),
@@ -756,6 +766,9 @@ const yamlSchema = z
     const { listen, llm } = value;
     if (value.audit.sink === "stdout" && listen.transport !== "http") {
       ctx.addIssue({ code: "custom", path: ["audit", "sink"], message: "sink stdout needs listen.transport: http; over stdio, stdout carries the MCP messages (use console or file)" });
+    }
+    if (value.audit.rotation && (value.audit.sink !== "file" || !value.audit.filePath)) {
+      ctx.addIssue({ code: "custom", path: ["audit", "rotation"], message: "rotation applies to sink: file with a filePath" });
     }
     if (value.audit.sink === "file" && value.audit.filePath && /^\/dev\/(stdout|stderr|fd\/)/.test(value.audit.filePath)) {
       ctx.addIssue({ code: "custom", path: ["audit", "filePath"], message: "use sink: stdout to write the log to standard output; a file sink reads its file at start to continue the hash chain" });
