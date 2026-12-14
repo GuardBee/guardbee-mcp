@@ -1,5 +1,14 @@
 # @guardbee/security-suite
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [[`32dbc42`](https://github.com/GuardBee/guardbee-mcp/commit/32dbc425ebbc266e62ba60d1923a7c9b06cf6509), [`6aad44a`](https://github.com/GuardBee/guardbee-mcp/commit/6aad44aa04871c8c411d710d6f1d8e81bb700582), [`184bf76`](https://github.com/GuardBee/guardbee-mcp/commit/184bf762b16c627a157159466f55d56d8aef64d3)]:
+  - @guardbee/mcp-config-auditor@0.12.2
+  - @guardbee/mcp-reverse-shield@0.8.2
+  - @guardbee/mcp-ssl-inspector@0.6.0
+
 ## 0.9.0
 
 ### Minor Changes

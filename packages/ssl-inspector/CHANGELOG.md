@@ -1,5 +1,16 @@
 # @guardbee/mcp-ssl-inspector
 
+## 0.6.0
+
+### Minor Changes
+
+- [#362](https://github.com/GuardBee/guardbee-mcp/pull/362) [`184bf76`](https://github.com/GuardBee/guardbee-mcp/commit/184bf762b16c627a157159466f55d56d8aef64d3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - The MCP server no longer connects to loopback or private addresses: a client could otherwise make it connect into the network it runs in (GHSA-rfmm-xm8g-vf37). Every address a name resolves to is checked in the socket's own lookup, so a DNS answer cannot change between the check and the connect, and a literal IP is checked before any connection. The TLS handshake, the protocol probes and the HSTS request all go through the check. A refused host is reported as `ADDRESS_REFUSED`. To inspect internal services with the MCP server, set `GUARDBEE_SSL_ALLOW_PRIVATE=1`. Link-local addresses, where cloud metadata answers, and unspecified and reserved addresses are always refused. The CLI runs for the person who started it and still reaches private addresses.
+
+### Patch Changes
+
+- Updated dependencies [[`3ebb926`](https://github.com/GuardBee/guardbee-mcp/commit/3ebb92677d68119b250741a64f8f5a7f7ce7faf7)]:
+  - @guardbee/guard-core@1.11.2
+
 ## 0.5.2
 
 ### Patch Changes

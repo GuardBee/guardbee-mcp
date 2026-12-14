@@ -1,5 +1,13 @@
 # @guardbee/mcp-config-auditor
 
+## 0.12.2
+
+### Patch Changes
+
+- [#366](https://github.com/GuardBee/guardbee-mcp/pull/366) [`32dbc42`](https://github.com/GuardBee/guardbee-mcp/commit/32dbc425ebbc266e62ba60d1923a7c9b06cf6509) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Fix: a Codex `config.toml` is parsed as TOML with `smol-toml`. The old line reader missed a server written as an inline table under `[mcp_servers]`, read a dotted key such as `env.NODE_OPTIONS` as a plain key, and misread escapes, `"""` strings and `[[...]]` tables. `discover` now sees every server and variable Codex sees. A file that is not valid TOML, or a server field of another type than Codex expects, is reported as unreadable instead of being read in part, as `shadow_config_unreadable` in `discover`, with the line and column of the error and none of the file's text (GHSA-r23x-4cxg-c5f7).
+- Updated dependencies [[`3ebb926`](https://github.com/GuardBee/guardbee-mcp/commit/3ebb92677d68119b250741a64f8f5a7f7ce7faf7)]:
+  - @guardbee/guard-core@1.11.2
+
 ## 0.12.1
 
 ### Patch Changes
