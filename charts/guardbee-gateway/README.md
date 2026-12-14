@@ -32,7 +32,7 @@ The gateway's state (pins, provenance cache) goes to an `emptyDir` on `/home/nod
   - or one replica.
 - `autoscaling.enabled` adds an HPA on CPU, and `podDisruptionBudget.enabled` adds a PDB.
 
-**Verify the image:**
+**Verify the image** (public on GHCR; cosign v3 or later, v2 reports no signatures):
 
 ```bash
 cosign verify ghcr.io/guardbee/mcp-security-proxy:1 \

@@ -9,8 +9,8 @@ name: guardbee-enterprise
 x-gateway: &gateway
   build:
     context: ../../packages/security-proxy
-    args: { VERSION: "1.48.0" }
-  image: guardbee/mcp-security-proxy:1.48.0-local    # or ghcr.io/guardbee/mcp-security-proxy:1.48.0, pinned by digest
+    args: { VERSION: "1.48.1" }
+  image: guardbee/mcp-security-proxy:1.48.1-local    # or the public ghcr.io/guardbee/mcp-security-proxy:1.48.1, pinned by digest
   environment:
     REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env}
     GUARDBEE_STATE_KEY: ${GUARDBEE_STATE_KEY:?set it in .env}
