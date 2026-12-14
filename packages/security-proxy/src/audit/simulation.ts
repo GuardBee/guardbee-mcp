@@ -245,9 +245,11 @@ const warn = (message: string) => process.stderr.write(`[guardbee-proxy] ${messa
 
 /**
  * Sleep without an event loop, for the few milliseconds a concurrent writer
- * needs. Atomics.wait blocks the main thread, which is acceptable only
- * because this runs while the salt is read once at start-up, before any
- * call is served.
+ * needs. Atomics.wait blocks the main thread. That is acceptable only
+ * because the salt is read once per audit file and process, on the first
+ * event that needs it, which may come while a call is served, and only an
+ * empty file waits: at most five pauses of 20 ms, while another process is
+ * still writing it.
  */
 function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
