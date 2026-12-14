@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.50.0
+
+### Minor Changes
+
+- [#384](https://github.com/GuardBee/guardbee-mcp/pull/384) [`b788560`](https://github.com/GuardBee/guardbee-mcp/commit/b7885607302de9a84d49f226894b3727443d3f0c) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Audit log rotation and retention for the file sink: `audit.rotation: { maxBytes, daily, retainDays }` starts a new file at a size or a new UTC day and deletes rotated files after `retainDays`, never the live file. The hash chain runs across files: `guardbee-proxy verify-audit audit.*.jsonl audit.jsonl` checks them together and names the file and line of a break; `--continued` accepts a chain whose earlier files were deleted and prints where it starts. On start the gateway now reads only the end of the log instead of the whole file.
+
 ## 1.49.0
 
 ### Minor Changes
