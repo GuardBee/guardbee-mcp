@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.48.1
+
+### Patch Changes
+
+- [#379](https://github.com/GuardBee/guardbee-mcp/pull/379) [`d22a325`](https://github.com/GuardBee/guardbee-mcp/commit/d22a3252af0dd429ab8d23246a183e813ebd2d2d) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - The gateway now stops at start, with what to do, when it cannot save tool pins (`~/.guardbee/pins.json`), for example in a container with a read-only root filesystem and no volume for the home directory. Before, it started and every `tools/list` failed with `ENOENT`.
+
 ## 1.48.0
 
 ### Minor Changes
