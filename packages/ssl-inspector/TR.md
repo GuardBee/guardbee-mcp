@@ -54,6 +54,10 @@ npm install -g @guardbee/mcp-ssl-inspector
 | `check_cert_expiry` | N domain için sertifika son kullanma tarihlerini kontrol eder |
 | `get_cert_info` | Domain için ayrıntılı sertifika bilgisi (fingerprint, SAN, zincir, seri no) |
 
+### İç ağdaki host'lar
+
+MCP sunucusu yalnızca genel (public) adreslere bağlanır. Loopback ve özel adresler (`localhost`, `10.0.0.0/8`, `192.168.0.0/16` vb.) doğrudan verildiğinde de, böyle bir adrese çözülen bir adla verildiğinde de reddedilir. Böylece bir istemci sunucuyu çalıştığı iç ağa bağlatamaz. İç servisleri incelemek için sunucunun `env` bölümüne `GUARDBEE_SSL_ALLOW_PRIVATE=1` ekleyin. Cloud metadata'nın yanıt verdiği link-local adresler ile unspecified ve reserved adresler her zaman reddedilir. CLI'yı başlatan kişi için çalıştığından CLI bu ayar olmadan da özel adreslere bağlanır.
+
 ### Örnek Kullanım
 
 Claude'a şunu sorabilirsiniz:
