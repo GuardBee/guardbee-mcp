@@ -8,6 +8,12 @@ import { scanGit } from "./git.js";
 import { scanAgentHistory } from "./agent-history.js";
 import { SECRET_PATTERNS } from "./patterns.js";
 
+/** A baseline is the .json file the CLI wrote; the tools open no other path for it. */
+function readServerBaseline(path: string): Set<string> {
+  if (!/\.json$/i.test(path)) throw new Error(`${path}: a baseline is the .json file written by \`guardbee-secret-scanner scan --write-baseline=<file>.json\``);
+  return readBaseline(path);
+}
+
 function formatFindings(
   result: Pick<ReturnType<typeof scanDirectory>, "findings" | "totalFindings" | "scannedFiles" | "durationMs">,
   scope = "files",
@@ -145,13 +151,13 @@ export function registerTools(server: McpServer): void {
           .array(z.string())
           .optional()
           .describe("Skip files/dirs whose path contains one of these strings"),
-        baseline: z.string().optional().describe("Path to a baseline file: only findings not in it are reported"),
+        baseline: z.string().optional().describe("Path to a .json baseline written by `guardbee-secret-scanner scan --write-baseline`: only findings not in it are reported"),
         entropy: z.boolean().optional().describe("Also flag random-looking values assigned to secret-like names (default true)"),
       }),
     },
     async ({ path: dirPath, maxFiles, include, exclude, baseline, entropy }) => {
       const result = scanDirectory(dirPath, { maxFiles, include, exclude, entropy });
-      const applied = baseline ? applyBaseline(result.findings, readBaseline(baseline)) : { findings: result.findings, suppressed: 0 };
+      const applied = baseline ? applyBaseline(result.findings, readServerBaseline(baseline)) : { findings: result.findings, suppressed: 0 };
       const shown = { ...result, findings: applied.findings, totalFindings: applied.findings.length };
       return { content: [{ type: "text", text: formatFindings(shown, "files", applied.suppressed) }] };
     }
@@ -166,13 +172,13 @@ export function registerTools(server: McpServer): void {
         mode: z.enum(["staged", "history"]).describe("staged: lines added in the index; history: lines added by each commit"),
         range: z.string().optional().describe("History only: a revision range such as main..HEAD (default: all refs)"),
         maxCommits: z.number().int().positive().optional().describe("History only: stop after this many commits"),
-        baseline: z.string().optional().describe("Path to a baseline file: only findings not in it are reported"),
+        baseline: z.string().optional().describe("Path to a .json baseline written by `guardbee-secret-scanner scan --write-baseline`: only findings not in it are reported"),
         entropy: z.boolean().optional().describe("Also flag random-looking values assigned to secret-like names (default true)"),
       }),
     },
     async ({ path: repoPath, mode, range, maxCommits, baseline, entropy }) => {
       const result = await scanGit({ cwd: repoPath, mode, entropy, ...(range ? { range } : {}), ...(maxCommits ? { maxCommits } : {}) });
-      const applied = baseline ? applyBaseline(result.findings, readBaseline(baseline)) : { findings: result.findings, suppressed: 0 };
+      const applied = baseline ? applyBaseline(result.findings, readServerBaseline(baseline)) : { findings: result.findings, suppressed: 0 };
       const shown = {
         findings: applied.findings,
         totalFindings: applied.findings.length,

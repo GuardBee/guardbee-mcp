@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "fs";
+import { readFileSync, statSync, writeFileSync } from "fs";
 import type { Finding } from "./scanner.js";
 
 /**
@@ -37,17 +37,28 @@ export function writeBaseline(path: string, findings: Finding[]): Baseline {
   return baseline;
 }
 
+/** A baseline holds a hash and a location per finding; one this large is not one. */
+const MAX_BASELINE_BYTES = 16 * 1024 * 1024;
+
 export function readBaseline(path: string): Set<string> {
+  // Say why without quoting the file: the MCP tools take this path from the model
+  const invalid = (why: string) => new Error(`${path} is not a GuardBee secrets baseline (${why})`);
+  let stat;
+  try {
+    stat = statSync(path);
+  } catch (err) {
+    throw (err as NodeJS.ErrnoException).code === "ENOENT" ? new Error(`${path}: baseline not found`) : invalid("cannot be read");
+  }
+  if (!stat.isFile()) throw invalid("not a regular file");
+  if (stat.size > MAX_BASELINE_BYTES) throw invalid("larger than 16 MiB");
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
-  } catch (err) {
-    throw new Error(`Cannot read baseline ${path}: ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    throw invalid("not valid JSON");
   }
   const findings = (parsed as Partial<Baseline>)?.findings;
-  if ((parsed as Partial<Baseline>)?.version !== 1 || !Array.isArray(findings)) {
-    throw new Error(`${path} is not a GuardBee secrets baseline (version 1)`);
-  }
+  if ((parsed as Partial<Baseline>)?.version !== 1 || !Array.isArray(findings)) throw invalid("not version 1");
   return new Set(findings.map((entry) => entry.fingerprint).filter((fp): fp is string => typeof fp === "string"));
 }
 
