@@ -558,7 +558,8 @@ const yamlSchema = z
     audit: z
       .object({
         enabled: z.boolean().default(true),
-        sink: z.enum(["console", "file"]).default("console"),
+        /** console: stderr, prefixed; file: filePath; stdout: one JSON object per line, for log collectors (HTTP mode only). */
+        sink: z.enum(["console", "file", "stdout"]).default("console"),
         filePath: z.string().optional(),
         includePayloads: z.boolean().default(false),
         /** The fields guardbee-proxy simulate replays a call with; off unless turned on, so the log keeps its format. */
@@ -753,6 +754,12 @@ const yamlSchema = z
       }
     }
     const { listen, llm } = value;
+    if (value.audit.sink === "stdout" && listen.transport !== "http") {
+      ctx.addIssue({ code: "custom", path: ["audit", "sink"], message: "sink stdout needs listen.transport: http; over stdio, stdout carries the MCP messages (use console or file)" });
+    }
+    if (value.audit.sink === "file" && value.audit.filePath && /^\/dev\/(stdout|stderr|fd\/)/.test(value.audit.filePath)) {
+      ctx.addIssue({ code: "custom", path: ["audit", "filePath"], message: "use sink: stdout to write the log to standard output; a file sink reads its file at start to continue the hash chain" });
+    }
     if (llm && listen.transport !== "http") {
       ctx.addIssue({ code: "custom", path: ["llm"], message: "the llm endpoints need listen.transport: http" });
     }

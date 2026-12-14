@@ -64,7 +64,8 @@ export function isHttpUpstream(config: UpstreamConfig): config is HttpUpstreamCo
 
 export type AuditConfig = {
   enabled: boolean;
-  sink: "console" | "file";
+  /** console: stderr with a prefix; file: filePath; stdout: bare JSON lines for log collectors (Cloud Logging, Kubernetes). */
+  sink: "console" | "file" | "stdout";
   filePath?: string;
   /**
    * Write raw tool arguments and results into the log. Off → arguments are
