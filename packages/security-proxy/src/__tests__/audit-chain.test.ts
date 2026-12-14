@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { AuditLogger, verifyAuditChain } from "../audit/logger.js";
+import { parseGatewayYaml } from "../gateway/config.js";
 
 function tempLog(): string {
   return path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gb-audit-")), "audit.jsonl");
@@ -54,5 +55,33 @@ describe("audit hash chain", () => {
     const file = tempLog();
     await write(file, 1, true);
     expect(JSON.parse(fs.readFileSync(file, "utf8").trim()).input).toEqual({ tc: "10000000146", i: 0 });
+  });
+});
+
+describe("stdout audit sink", () => {
+  it("writes each event as one bare JSON line that verifies as a chain", () => {
+    const write = process.stdout.write;
+    let out = "";
+    process.stdout.write = ((chunk: string) => ((out += chunk), true)) as typeof process.stdout.write;
+    try {
+      const logger = new AuditLogger({ enabled: true, sink: "stdout", includePayloads: false });
+      logger.log({ ts: "2026-12-14T10:00:00.000Z", type: "tool_call", tool: "t", input: { secret: "value" } });
+      logger.log({ ts: "2026-12-14T10:00:01.000Z", type: "blocked", tool: "t", reason: "r" });
+    } finally {
+      process.stdout.write = write;
+    }
+    const lines = out.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(() => JSON.parse(line)).not.toThrow();
+    expect(out).not.toContain("[guardbee-proxy]");
+    expect(out).not.toContain("value");
+    expect(verifyAuditChain(out).ok).toBe(true);
+  });
+
+  it("is refused over stdio and a file sink may not point at standard output", () => {
+    expect(() => parseGatewayYaml("version: 1\nupstreams: { a: { command: x } }\naudit: { sink: stdout }\n")).toThrow(/sink stdout needs listen.transport: http/);
+    const http = "version: 1\nlisten: { transport: http }\nupstreams: { a: { command: x } }\n";
+    expect(parseGatewayYaml(`${http}audit: { sink: stdout }\n`).audit.sink).toBe("stdout");
+    expect(() => parseGatewayYaml(`${http}audit: { sink: file, filePath: /dev/stdout }\n`)).toThrow(/use sink: stdout/);
   });
 });

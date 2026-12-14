@@ -91,6 +91,9 @@ export class AuditLogger {
     const line = JSON.stringify(hashed);
     if (this.config.sink === "file" && this.stream) {
       this.stream.write(line + "\n");
+    } else if (this.config.sink === "stdout") {
+      // Bare JSON per line: Cloud Logging and other collectors parse it as a structured entry
+      process.stdout.write(line + "\n");
     } else {
       process.stderr.write("[guardbee-proxy] " + line + "\n");
     }

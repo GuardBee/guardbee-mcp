@@ -1,0 +1,26 @@
+# GuardBee MCP gateway on Cloud Run. deploy.sh replaces the __PLACEHOLDERS__ and
+# stores the result in Secret Manager; ${VARS} are filled at run time from secrets.
+# Add your upstreams before you deploy.
+version: 1
+
+listen:
+  transport: http
+  host: 0.0.0.0
+  port: 8787
+  oidc:                                  # Cloud Run lets every request through: the gateway checks the token
+    issuer: __OIDC_ISSUER__
+    audience: __OIDC_AUDIENCE__
+    userClaim: __OIDC_USER_CLAIM__
+    groupsClaim: groups
+  stateKeyEnv: GUARDBEE_STATE_KEY
+  maxSessions: 500
+
+#__STATE__
+
+upstreams: {}                            # e.g. github: { url: https://api.githubcopilot.com/mcp/, headers: { Authorization: "Bearer ${GITHUB_TOKEN}" } }
+
+interceptors:
+  piiMasking: { enabled: true }
+
+audit:
+  sink: stdout                           # one bare JSON line per event: Cloud Logging stores it as jsonPayload
