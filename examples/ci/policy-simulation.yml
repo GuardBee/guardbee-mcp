@@ -1,0 +1,56 @@
+# Copy to .github/workflows/policy-simulation.yml. On a pull request that changes
+# the gateway policy, replays recent traffic under the proposed policy and writes
+# the report to the run's summary. The job fails when the change would let
+# through a call the policy in force refused or no longer asks for an approval.
+name: Policy simulation
+
+on:
+  pull_request:
+    paths:
+      - guardbee-proxy.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history brings the base branch along, so the token need not stay
+      # in .git/config, where the package npx downloads below could read it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # The policy in force is the one on the base branch
+      - name: Baseline policy
+        run: git show "origin/$GITHUB_BASE_REF:guardbee-proxy.yaml" > baseline.yaml
+
+      # The gateway's audit log for the period to replay. It lives where your
+      # gateway ships it; replace this with your own copy step, for example
+      # aws s3 cp, gsutil cp or a download from your log store.
+      - name: Fetch the audit log
+        env:
+          AUDIT_LOG_URL: ${{ secrets.GUARDBEE_AUDIT_LOG_URL }}
+        run: curl -fsSL "$AUDIT_LOG_URL" -o audit.jsonl
+
+      # Exit codes: 0 gate passed, 1 gate failed, 2 input error, 3 coverage below --min-coverage or calls left undetermined.
+      # The report goes to the summary whatever the outcome, then the step fails with the code.
+      - name: Simulate
+        env:
+          # The salt the gateway hashed group names with, for rules on groups
+          GUARDBEE_AUDIT_GROUP_SALT: ${{ secrets.GUARDBEE_AUDIT_GROUP_SALT }}
+        run: |
+          set +e
+          npx -y @guardbee/mcp-security-proxy@^1 simulate audit.jsonl \
+            --policy guardbee-proxy.yaml --baseline baseline.yaml \
+            --days 14 --require-chain --min-coverage 0.8 \
+            --format md --out simulation.md
+          code=$?
+          if [ -f simulation.md ]; then cat simulation.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $code
