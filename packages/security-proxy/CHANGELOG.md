@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.49.0
+
+### Minor Changes
+
+- [#382](https://github.com/GuardBee/guardbee-mcp/pull/382) [`6239947`](https://github.com/GuardBee/guardbee-mcp/commit/6239947153da05c909bd20bd19d32b88240716e6) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - New `audit.sink: stdout` (HTTP mode): each audit event is one bare JSON line on standard output, so Cloud Logging, Kubernetes log pipelines and other collectors store it as a structured entry; `console` keeps its `[guardbee-proxy]` prefix on stderr. A `file` sink pointed at `/dev/stdout` (which hung the gateway at start, reading its own output) is now refused with a pointer to `stdout`.
+
 ## 1.48.1
 
 ### Patch Changes
