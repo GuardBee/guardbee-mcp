@@ -8,6 +8,7 @@ import { loadProxyConfig } from "../config.js";
 import os from "os";
 import type { AuditConfig, HttpTransport, McpServerConfig, ProxyConfig, UpstreamConfig, UpstreamNetworkConfig, UpstreamProtocol } from "../types.js";
 import type { ExporterConfig } from "../audit/exporters.js";
+import type { ServiceAccountKey } from "../audit/google-auth.js";
 import type { Label } from "./labels.js";
 import type { PolicyAction, PolicyRule } from "./policy.js";
 import type { OidcConfig } from "../auth.js";
@@ -352,9 +353,35 @@ const exporterSchema = z.discriminatedUnion("type", [
       ...batching,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("google-secops"),
+      customerId: z.string().min(1),
+      logType: z.string().regex(/^[A-Z0-9_]+$/, "a Google SecOps log type, e.g. GUARDBEE_MCP"),
+      region: z.string().regex(/^[a-z0-9-]+$/, "a regional endpoint prefix, e.g. europe or europe-west12").optional(),
+      url: z.string().regex(/^https:\/\//, "url must start with https://").optional(),
+      /** A service account key file; unset, the metadata server's token. */
+      credentialsFile: z.string().min(1).optional(),
+      ...batching,
+    })
+    .strict()
+    .refine((e) => !(e.region && e.url), "use region or url, not both"),
 ]);
 
 type ExporterYaml = z.infer<typeof exporterSchema>;
+
+function readServiceAccountKey(file: string, index: number): ServiceAccountKey {
+  let key: Partial<ServiceAccountKey> & { type?: string };
+  try {
+    key = JSON.parse(fs.readFileSync(file, "utf8")) as typeof key;
+  } catch (err) {
+    throw new Error(`audit.exporters[${index}].credentialsFile: cannot read ${file} (${(err as Error).message})`);
+  }
+  if (key.type !== "service_account" || !key.client_email || !key.private_key) {
+    throw new Error(`audit.exporters[${index}].credentialsFile: ${file} is not a service account key (type service_account, client_email, private_key)`);
+  }
+  return { client_email: key.client_email, private_key: key.private_key, ...(key.private_key_id ? { private_key_id: key.private_key_id } : {}), ...(key.token_uri ? { token_uri: key.token_uri } : {}) };
+}
 
 function resolveExporter(exporter: ExporterYaml, index: number): ExporterConfig {
   const env = (name: string, field: string) => {
@@ -380,6 +407,16 @@ function resolveExporter(exporter: ExporterYaml, index: number): ExporterConfig 
       const { type: _type, batchSize: _b, flushIntervalMs: _f, ...rest } = exporter;
       return { type: "syslog", ...rest, ...batching };
     }
+    case "google-secops":
+      return {
+        type: "google-secops",
+        customerId: exporter.customerId,
+        logType: exporter.logType,
+        ...(exporter.region ? { region: exporter.region } : {}),
+        ...(exporter.url ? { url: exporter.url } : {}),
+        ...(exporter.credentialsFile ? { credentials: readServiceAccountKey(exporter.credentialsFile, index) } : {}),
+        ...batching,
+      };
   }
 }
 
