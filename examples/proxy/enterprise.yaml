@@ -1,0 +1,41 @@
+# Enterprise gateway config for Kubernetes (charts/guardbee-gateway/values-enterprise.yaml).
+# The tested Docker version of this setup is deploy/enterprise; secrets are ${VAR}s from the chart's Secret.
+version: 1
+
+listen:
+  transport: http
+  host: 0.0.0.0
+  port: 8787
+  oidc:
+    issuer: https://login.example.com/realms/acme        # your identity provider
+    audience: guardbee-gateway
+    userClaim: email
+    groupsClaim: groups
+  stateKeyEnv: GUARDBEE_STATE_KEY     # at least 32 bytes, the same on every pod
+  maxSessions: 500
+
+state:
+  backend: redis
+  url: rediss://:${REDIS_PASSWORD}@redis.internal:6380/0
+  onError: fail-closed
+
+upstreams:
+  github:
+    url: https://api.githubcopilot.com/mcp/
+    auth: { mode: static }
+    headers: { Authorization: "Bearer ${GITHUB_TOKEN}" }
+
+interceptors:
+  piiMasking: { enabled: true }
+
+quotas:
+  - id: github-writes
+    match: { upstream: github, label: egress }
+    limit: 100
+    windowSeconds: 3600
+    per: user
+
+audit:
+  sink: console
+  exporters:
+    - { type: syslog, host: siem.internal, port: 6514, protocol: tls, format: cef }

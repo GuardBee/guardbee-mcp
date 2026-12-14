@@ -1,0 +1,51 @@
+{
+  "realm": "guardbee",
+  "enabled": true,
+  "accessTokenLifespan": 900,
+  "groups": [{ "name": "engineers" }, { "name": "contractors" }],
+  "clients": [
+    {
+      "clientId": "guardbee-cli",
+      "name": "MCP clients (evaluation)",
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience: guardbee-gateway",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.custom.audience": "guardbee-gateway", "access.token.claim": "true", "id.token.claim": "false" }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": { "claim.name": "groups", "full.path": "false", "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false" }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@example.com",
+      "firstName": "Alice",
+      "lastName": "Engineer",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["engineers"],
+      "credentials": [{ "type": "password", "value": "alice-eval-only", "temporary": false }]
+    },
+    {
+      "username": "bob",
+      "email": "bob@example.com",
+      "firstName": "Bob",
+      "lastName": "Contractor",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["contractors"],
+      "credentials": [{ "type": "password", "value": "bob-eval-only", "temporary": false }]
+    }
+  ]
+}
