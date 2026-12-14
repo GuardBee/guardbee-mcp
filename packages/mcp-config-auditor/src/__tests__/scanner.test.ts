@@ -383,3 +383,42 @@ Summarize the diff.
     }
   });
 });
+
+// GHSA-fwwf-jx49-f4gg: scan_file read any path and echoed the start of a file that did not parse
+describe("scan_file on a file that is not a config", () => {
+  const SECRET = "root:x:0:0:root:/root:/bin/bash";
+
+  it("does not open a file that is not .json, .jsonc or SKILL.md", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gb-mcp-scan-file-"));
+    try {
+      for (const name of ["passwd", "id_rsa", "credentials", ".env", "notes.json.bak"]) {
+        const file = join(dir, name);
+        writeFileSync(file, SECRET);
+        expect(scanConfigFile(file)).toEqual({ findings: [], skipped: true });
+        expect(scanConfigFile(join(dir, "sub", "..", name))).toEqual({ findings: [], skipped: true });
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("says where a config does not parse, never what it holds", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gb-mcp-scan-file-"));
+    try {
+      for (const text of [SECRET, `{"mcpServers": {"a": "${SECRET}" x}}`, `{"token": "sk-live-1234567890abcdef",, }`]) {
+        const file = join(dir, "mcp.json");
+        writeFileSync(file, text);
+        const { findings } = scanConfigFile(file);
+        expect(findings.map((finding) => finding.patternId)).toEqual(["config_unreadable"]);
+        expect(findings[0]!.match).toMatch(/^Not valid JSON( at (line \d+, column \d+|position \d+))?$/);
+        expect(JSON.stringify(findings)).not.toMatch(/root:x|sk-live|x:0:0/);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the position for a config that does not parse", () => {
+    expect(scanConfigText('{"mcpServers": {,}}')[0]!.match).toBe("Not valid JSON at line 1, column 17");
+  });
+});

@@ -89,7 +89,12 @@ function findingsForFile(filePath: string, content: string): ConfigFinding[] {
   return scanConfigText(content, filePath);
 }
 
+/** The files scanConfigFile reads: what the auditor parses. Any other file is not opened. */
+const SCANNABLE_FILE = /\.jsonc?$/i;
+
 export function scanConfigFile(filePath: string): { findings: ConfigFinding[]; skipped: boolean } {
+  // A caller may name any path; only a JSON config or a SKILL.md is read, so the result never carries another file's text
+  if (basename(filePath) !== SKILL_FILE && !SCANNABLE_FILE.test(basename(filePath))) return { findings: [], skipped: true };
   const loaded = loadTextFile(filePath);
   if ("skipped" in loaded) return { findings: [], skipped: true };
   return { findings: findingsForFile(filePath, loaded.content), skipped: false };

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import { homedir, platform } from "os";
 import { join } from "path";
-import { isScalarRecord, isStringList, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
+import { isScalarRecord, isStringList, jsonErrorMessage, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
 import type { ConfigFinding, ParsedServer } from "./types.js";
 
 export interface HostConfigPath {
@@ -351,7 +351,7 @@ export function parseHostConfig(client: string, text: string): { groups: Array<{
   try {
     root = record(JSON.parse(stripJsonc(text)));
   } catch (err) {
-    return { groups: [], error: err instanceof Error ? err.message : String(err) };
+    return { groups: [], error: jsonErrorMessage(err) };
   }
   if (!root) return { groups: [], error: "Config root is not a JSON object" };
   if (client === "zed") return { groups: [{ client, servers: zedServers(root) }] };

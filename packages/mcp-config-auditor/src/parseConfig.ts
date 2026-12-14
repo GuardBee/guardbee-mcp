@@ -89,6 +89,19 @@ function parseServer(name: string, value: unknown): ParsedServer | null {
 }
 
 /**
+ * Why a JSON text did not parse, and where, without the text itself. The
+ * engine's message quotes the start of the text, which may be any file a
+ * caller named, so it never leaves this function.
+ */
+export function jsonErrorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  const where = /line (\d+) column (\d+)/.exec(message);
+  if (where) return `Not valid JSON at line ${where[1]}, column ${where[2]}`;
+  const position = /at position (\d+)/.exec(message);
+  return position ? `Not valid JSON at position ${position[1]}` : "Not valid JSON";
+}
+
+/**
  * The servers of a client's JSON file. `duplicates` lists each name defined
  * in more than one of its server tables: which one a client starts depends
  * on the client.
@@ -98,7 +111,7 @@ export function parseMcpConfig(text: string): { servers: ParsedServer[]; duplica
   try {
     root = JSON.parse(text);
   } catch (err) {
-    return { servers: [], error: err instanceof Error ? err.message : String(err) };
+    return { servers: [], error: jsonErrorMessage(err) };
   }
   const rec = asRecord(root);
   if (!rec) return { servers: [], error: "Config root is not a JSON object" };
