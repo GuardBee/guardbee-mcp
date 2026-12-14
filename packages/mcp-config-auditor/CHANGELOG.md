@@ -1,5 +1,11 @@
 # @guardbee/mcp-config-auditor
 
+## 0.12.1
+
+### Patch Changes
+
+- [#360](https://github.com/GuardBee/guardbee-mcp/pull/360) [`6dedc2b`](https://github.com/GuardBee/guardbee-mcp/commit/6dedc2ba654f029ec6175563ce65812c74e81744) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `scan_file` reads only a `.json` or `.jsonc` config or a `SKILL.md`, and skips any other path without opening it. A config that does not parse is now reported with the line and column of the error, never with the text the JSON engine quoted from the file, so the result of `scan_file`, `scan_directory` and `discover` no longer carries the start of a file the caller named (GHSA-fwwf-jx49-f4gg).
+
 ## 0.12.0
 
 ### Minor Changes
