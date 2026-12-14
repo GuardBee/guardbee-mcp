@@ -175,6 +175,8 @@ export function scanText(
   const lines = text.split("\n");
   /** Where rule matches sit, so the entropy check does not report the same value again. */
   const spans: [number, number][] = [];
+  /** Every value reported, so each context line can hide all of them, not only its own. */
+  const reported: string[] = [];
 
   for (const sp of SECRET_PATTERNS) {
     const re = new RegExp(sp.pattern.source, sp.pattern.flags);
@@ -193,8 +195,6 @@ export function scanText(
       const contextLine = lines[line - 1] ?? "";
       if (isSuppressed(contextLine)) continue;
 
-      const redactedContext = contextLine.replace(matchStr, redact(matchStr));
-
       const severity =
         sp.lowerSeverityInTestFiles && isTestFilePath(filePath) ? "low" : sp.severity;
 
@@ -209,11 +209,12 @@ export function scanText(
         line,
         column,
         match: redact(matchStr),
-        context: redactedContext.trim().slice(0, 200),
+        context: contextLine,
         fingerprint: fingerprintOf(sp.id, fingerprintPath, matchStr),
         valueHash: fingerprintOf(sp.id, undefined, matchStr),
       };
       findings.push(finding);
+      reported.push(matchStr);
       options.onSecret?.(finding, matchStr);
     }
   }
@@ -234,11 +235,23 @@ export function scanText(
         line,
         column,
         match: redact(hit.value),
-        context: contextLine.replace(hit.value, redact(hit.value)).trim().slice(0, 200),
+        context: contextLine,
         fingerprint: fingerprintOf("high_entropy_secret", fingerprintPath, hit.value),
         valueHash: fingerprintOf("high_entropy_secret", undefined, hit.value),
       });
+      reported.push(hit.value);
     }
+  }
+
+  // A line can hold a second secret, or the same one twice, and a value that spans
+  // lines shows only its first line here: hide every piece of every reported value
+  const pieces = [...new Set(reported.flatMap((value) => value.split("\n")).map((piece) => piece.trim()))]
+    .filter((piece) => piece.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  for (const finding of findings) {
+    let context = finding.context;
+    for (const piece of pieces) context = context.split(piece).join(redact(piece));
+    finding.context = context.trim().slice(0, 200);
   }
 
   return findings;
