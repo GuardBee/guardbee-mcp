@@ -112,6 +112,15 @@ profile: strict
 - write-once storage for the file or the SIEM's archive: S3 Object Lock in compliance mode, Azure immutable blob storage, or GCS bucket lock, with a retention period your policy sets;
 - `verify-audit` on a schedule, and signed reports (`guardbee-proxy report --key`) for what you hand to an auditor.
 
+**Rotation and retention (`audit.rotation`, file sink).** The live file is renamed `audit.<UTC timestamp>.jsonl` when the next event would pass `maxBytes` (at least 1 MiB) or, with `daily: true`, on the first event of a new UTC day; `retainDays` deletes rotated files older than that, at start, at each rotation and every hour. The live file is never deleted, nor any file whose name is not `<name>.<timestamp>.jsonl` next to it. The hash chain runs on across files: check them together, oldest first, with `guardbee-proxy verify-audit audit.*.jsonl audit.jsonl`. After retention has deleted the beginning, `--continued` accepts the first remaining event's `prevHash` and prints it, so you can match it against the copy in your SIEM or archive. On start the gateway reads only the end of the log to continue the chain.
+
+```yaml
+audit:
+  sink: file
+  filePath: /var/log/guardbee/audit.jsonl
+  rotation: { maxBytes: 104857600, daily: true, retainDays: 180 }   # EU AI Act Art. 26(6): at least six months
+```
+
 ## Bypass and Resilience
 
 The gateway only protects calls that go through it. These are the ways around it, how each one shows up and how to close it; each is covered by a test (`approval-replay`, `bypass-visibility`, `isolation`, `secret-leakage`, `batch-queue`, `redis-counters`).

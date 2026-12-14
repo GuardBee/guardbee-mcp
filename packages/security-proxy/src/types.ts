@@ -85,6 +85,14 @@ export type AuditConfig = {
   dashboard?: DashboardSinkConfig;
   /** And to SIEMs: Splunk HEC, Elasticsearch/OpenSearch, syslog (RFC 5424 / CEF), Google SecOps, Microsoft Sentinel. */
   exporters?: ExporterConfig[];
+  /** File sink: start a new file at a size or a new UTC day, and delete rotated files after retainDays. */
+  rotation?: AuditRotation;
+};
+
+export type AuditRotation = {
+  maxBytes?: number;
+  daily?: boolean;
+  retainDays?: number;
 };
 
 export type DashboardSinkConfig = {

@@ -5,6 +5,7 @@ import type { AuditConfig, AuditEvent } from "../types.js";
 import { stable } from "../interceptors/definition-drift.js";
 import { DashboardSink } from "./dashboard-sink.js";
 import { Exporter } from "./exporters.js";
+import { applyRetention, listRotated, rotatedName, utcDay } from "./rotation.js";
 import path from "path";
 
 function packageVersion(): string {
@@ -26,23 +27,44 @@ function chainHash(unhashed: Omit<AuditEvent, "hash">): string {
   return sha256(JSON.stringify(unhashed));
 }
 
-/** The last event hash in an existing JSONL file, so a restart continues the chain. */
+/** How much of the end of a log is read to find its last event: one event line fits many times over. */
+const TAIL_BYTES = 1 << 20;
+
+/**
+ * The last event hash in an existing JSONL file, so a restart continues the
+ * chain. Reads only the end of the file: a log of any size opens at once.
+ */
 function lastHashIn(filePath: string): string {
-  let raw: string;
+  let fd: number;
   try {
-    raw = fs.readFileSync(filePath, "utf8");
+    fd = fs.openSync(filePath, "r");
   } catch {
     return GENESIS;
   }
-  const lines = raw.split("\n").filter((line) => line.trim() !== "");
-  const last = lines[lines.length - 1];
-  if (!last) return GENESIS;
   try {
+    const size = fs.fstatSync(fd).size;
+    const length = Math.min(size, TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    fs.readSync(fd, buffer, 0, length, size - length);
+    const lines = buffer.toString("utf8").split("\n").filter((line) => line.trim() !== "");
+    // The first line of a partial read may be cut; the last one is whole
+    const last = lines[lines.length - 1];
+    if (!last) return GENESIS;
     const hash = (JSON.parse(last) as AuditEvent).hash;
     return typeof hash === "string" ? hash : GENESIS;
   } catch {
     return GENESIS;
+  } finally {
+    fs.closeSync(fd);
   }
+}
+
+/** The previous chain's last hash when the live file is empty but rotated files exist. */
+function lastHashOfChain(filePath: string): string {
+  const live = lastHashIn(filePath);
+  if (live !== GENESIS) return live;
+  const rotated = listRotated(filePath);
+  return rotated.length ? lastHashIn(rotated[rotated.length - 1]!.file) : GENESIS;
 }
 
 /**
@@ -66,12 +88,23 @@ export class AuditLogger {
   private lastHash = GENESIS;
   private readonly dashboard: DashboardSink | null = null;
   private readonly exporters: Exporter[] = [];
+  /** File sink with rotation: bytes in the live file and the UTC day it was started on. */
+  private bytes = 0;
+  private day = "";
+  private retentionTimer: ReturnType<typeof setInterval> | null = null;
+  private rotateWarned = false;
 
   constructor(config: AuditConfig, fetchImpl?: typeof fetch) {
     this.config = config;
     if (config.sink === "file" && config.filePath) {
-      this.lastHash = lastHashIn(config.filePath);
-      this.stream = fs.createWriteStream(config.filePath, { flags: "a" });
+      this.lastHash = config.rotation ? lastHashOfChain(config.filePath) : lastHashIn(config.filePath);
+      this.openLive(config.filePath);
+      if (config.rotation?.retainDays !== undefined) {
+        this.retain();
+        // Also when nothing is logged: a quiet gateway still drops expired files
+        this.retentionTimer = setInterval(() => this.retain(), 3_600_000);
+        this.retentionTimer.unref?.();
+      }
     }
     if (config.enabled && config.dashboard) this.dashboard = new DashboardSink(config.dashboard, fetchImpl);
     if (config.enabled && config.exporters?.length) {
@@ -90,7 +123,10 @@ export class AuditLogger {
     for (const exporter of this.exporters) exporter.push(hashed);
     const line = JSON.stringify(hashed);
     if (this.config.sink === "file" && this.stream) {
+      const bytes = Buffer.byteLength(line) + 1;
+      this.rotateIfDue(bytes);
       this.stream.write(line + "\n");
+      this.bytes += bytes;
     } else if (this.config.sink === "stdout") {
       // Bare JSON per line: Cloud Logging and other collectors parse it as a structured entry
       process.stdout.write(line + "\n");
@@ -99,8 +135,62 @@ export class AuditLogger {
     }
   }
 
+  private openLive(filePath: string): void {
+    let size = 0;
+    let started = new Date();
+    try {
+      const stat = fs.statSync(filePath);
+      size = stat.size;
+      started = stat.birthtimeMs > 0 ? stat.birthtime : stat.mtime;
+    } catch {
+      // a new file
+    }
+    this.bytes = size;
+    this.day = utcDay(started);
+    // Opened now, not on the next tick: a rotation right after start renames a file that exists
+    const fd = fs.openSync(filePath, "a", 0o600);
+    this.stream = fs.createWriteStream("", { fd });
+  }
+
+  /** Start a new live file when this line would pass maxBytes or a new UTC day began. The chain continues across files. */
+  private rotateIfDue(nextBytes: number): void {
+    const rotation = this.config.rotation;
+    const filePath = this.config.filePath;
+    if (!rotation || !filePath || !this.stream || this.bytes === 0) return;
+    const now = new Date();
+    const full = rotation.maxBytes !== undefined && this.bytes + nextBytes > rotation.maxBytes;
+    const newDay = rotation.daily === true && utcDay(now) !== this.day;
+    if (!full && !newDay) return;
+    // Never over an earlier rotated file, even two rotations in one millisecond
+    let at = now.getTime();
+    while (fs.existsSync(rotatedName(filePath, new Date(at)))) at++;
+    const target = rotatedName(filePath, new Date(at));
+    try {
+      // Rename first: writes still queued on the old stream land in the rotated file (same inode)
+      fs.renameSync(filePath, target);
+    } catch (err) {
+      if (!this.rotateWarned) {
+        this.rotateWarned = true;
+        process.stderr.write(`[guardbee-proxy] audit log rotation failed (${(err as Error).message}); writing on to ${filePath}\n`);
+      }
+      return;
+    }
+    this.stream.end();
+    this.openLive(filePath);
+    this.bytes = 0;
+    this.day = utcDay(now);
+    if (rotation.retainDays !== undefined) this.retain();
+  }
+
+  private retain(): void {
+    const { filePath, rotation } = this.config;
+    if (!filePath || rotation?.retainDays === undefined) return;
+    applyRetention(filePath, rotation.retainDays);
+  }
+
   /** Flush the dashboard queue and close the file. */
   async close(): Promise<void> {
+    if (this.retentionTimer) clearInterval(this.retentionTimer);
     await Promise.all([this.dashboard?.close(), ...this.exporters.map((exporter) => exporter.close())]);
     await new Promise<void>((resolve) => (this.stream ? this.stream.end(resolve) : resolve()));
   }
@@ -138,7 +228,14 @@ export type ChainVerification =
  * lines are no longer checked.
  */
 export class AuditChainVerifier {
-  private expectedPrev = GENESIS;
+  private expectedPrev: string | undefined = GENESIS;
+  /** With `continued`: the first event's prevHash, accepted as where this part of the chain starts. */
+  startsAfter: string | undefined;
+
+  /** `continued`: the first event may continue a chain whose earlier files were rotated away or archived. */
+  constructor(options: { continued?: boolean } = {}) {
+    if (options.continued) this.expectedPrev = undefined;
+  }
   private events = 0;
   private broken: { line: number; reason: string } | null = null;
 
@@ -158,6 +255,10 @@ export class AuditChainVerifier {
     }
     if (this.broken) return event as AuditEvent;
     const { hash, ...unhashed } = event as AuditEvent;
+    if (this.expectedPrev === undefined) {
+      this.expectedPrev = unhashed.prevHash ?? GENESIS;
+      if (this.expectedPrev !== GENESIS) this.startsAfter = this.expectedPrev;
+    }
     if (unhashed.prevHash !== this.expectedPrev) {
       this.broken = { line: lineNo, reason: "prevHash does not match the previous event (a line was removed or reordered)" };
     } else if (hash !== chainHash(unhashed)) {
@@ -175,7 +276,7 @@ export class AuditChainVerifier {
 
   /** The hash of the last event checked; what the next event's prevHash must be. */
   get lastHash(): string {
-    return this.expectedPrev;
+    return this.expectedPrev ?? GENESIS;
   }
 
   get result(): ChainVerification {
@@ -184,6 +285,25 @@ export class AuditChainVerifier {
 }
 
 /** Recompute the hash chain of a JSONL audit log. A deleted, inserted or edited line breaks it. */
+/** One chain over several files in order (rotated files oldest first, then the live one). */
+export function verifyAuditFiles(
+  files: { name: string; text: string }[],
+  options: { continued?: boolean } = {},
+): ({ ok: true; events: number; startsAfter?: string } | { ok: false; file: string; line: number; reason: string }) {
+  const verifier = new AuditChainVerifier(options);
+  for (const { name, text } of files) {
+    for (const [index, line] of text.split("\n").entries()) {
+      verifier.push(line, index + 1);
+      if (!verifier.ok) {
+        const broken = verifier.result as { ok: false; line: number; reason: string };
+        return { ok: false, file: name, line: broken.line, reason: broken.reason };
+      }
+    }
+  }
+  const result = verifier.result as { ok: true; events: number };
+  return { ok: true, events: result.events, ...(verifier.startsAfter ? { startsAfter: verifier.startsAfter } : {}) };
+}
+
 export function verifyAuditChain(jsonl: string): ChainVerification {
   const verifier = new AuditChainVerifier();
   for (const [index, line] of jsonl.split("\n").entries()) {
