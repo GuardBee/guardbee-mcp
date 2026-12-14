@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "fs";
+import { readFileSync, statSync, writeFileSync } from "fs";
 import { grade } from "./finding.js";
 import type { Finding } from "./finding.js";
 import type { ScanResult } from "./scanner.js";
@@ -60,9 +60,31 @@ export function createBaseline(result: ScanResult): Baseline {
   };
 }
 
+/** Larger than any baseline the CLI writes. */
+const MAX_BASELINE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * A baseline written by `--update-baseline`. Errors name the path and never
+ * what the file holds: the JSON engine's message quotes the start of the
+ * text, and the path may be any file a caller named.
+ */
 export function readBaseline(path: string): Baseline {
-  const data = JSON.parse(readFileSync(path, "utf8")) as Partial<Baseline>;
-  if (data.tool !== "reverse-shield" || !Array.isArray(data.fingerprints)) throw new Error(`${path} is not a reverse-shield baseline`);
+  const invalid = (why: string) => new Error(`${path} is not a reverse-shield baseline (${why})`);
+  let stat;
+  try {
+    stat = statSync(path);
+  } catch (err) {
+    throw (err as NodeJS.ErrnoException).code === "ENOENT" ? new Error(`${path}: baseline not found`) : invalid("cannot be read");
+  }
+  if (!stat.isFile()) throw invalid("not a regular file");
+  if (stat.size > MAX_BASELINE_BYTES) throw invalid("larger than 16 MiB");
+  let data: Partial<Baseline> | null;
+  try {
+    data = JSON.parse(readFileSync(path, "utf8")) as Partial<Baseline> | null;
+  } catch {
+    throw invalid("not valid JSON");
+  }
+  if (data === null || typeof data !== "object" || data.tool !== "reverse-shield" || !Array.isArray(data.fingerprints)) throw invalid("not written by reverse-shield");
   return data as Baseline;
 }
 
