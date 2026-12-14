@@ -66,13 +66,15 @@ export function registerTools(server: McpServer): void {
         include: z.array(z.string()).optional().describe("Only check files whose path contains one of these strings"),
         exclude: z.array(z.string()).optional().describe("Skip files/dirs whose path contains one of these strings"),
         ignore: z.array(z.string()).optional().describe("Accepted findings to leave out: a rule id, or rule:path-substring (e.g. bundle_secret:firebase-config.js)"),
-        baseline: z.string().optional().describe("Path to a baseline written by `guardbee-reverse-shield scan --update-baseline`; the report then lists new and fixed findings"),
+        baseline: z.string().optional().describe("Path to a .json baseline written by `guardbee-reverse-shield scan --update-baseline`; the report then lists new and fixed findings"),
       }),
     },
     async ({ path, maxFiles, include, exclude, ignore, baseline }) => {
       try {
         const result = scanPath(path, { maxFiles, include, exclude });
         applyIgnores(result, ignore ?? []);
+        // A baseline is a .json file the CLI wrote; no other path is opened
+        if (baseline !== undefined && !/\.json$/i.test(baseline)) throw new Error(`${baseline}: a baseline is the .json file written by \`guardbee-reverse-shield scan --update-baseline\``);
         const diff = baseline ? compareToBaseline(result, readBaseline(baseline)) : undefined;
         return { content: [{ type: "text", text: formatResult(result, diff) }] };
       } catch (err) {
