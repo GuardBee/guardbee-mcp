@@ -120,7 +120,7 @@ describe("decide: decideCallWith", () => {
   it("denies by rule and by default, naming the stage, rule and message", () => {
     const denied = decideCallWith(call({}, { rules: [{ id: "no-mail", match: { upstream: "mail" }, action: "deny" }] }), { session: CLEAN });
     expect(denied.decision).toMatchObject({ action: "block", stage: "policy", ruleId: "no-mail", reason: "denied by policy rule no-mail", message: "Tool call blocked: denied by policy rule no-mail", countsAsRefusal: true, reportsFailure: true });
-    expect(denied.events).toEqual([{ tool: "mail__send", server: "mail", upstream: "mail", labels: [], type: "blocked", input: { to: "a@example.org" }, reason: "denied by policy rule no-mail", ruleId: "no-mail" }]);
+    expect(denied.events).toEqual([{ tool: "mail__send", server: "mail", upstream: "mail", labels: [], type: "blocked", stage: "policy", action: "block", input: { to: "a@example.org" }, reason: "denied by policy rule no-mail", ruleId: "no-mail" }]);
     const byDefault = decideCallWith(call({}, { defaults: { action: "deny" } }), { session: CLEAN }).decision;
     expect(byDefault).toMatchObject({ stage: "policy", reason: "denied by policy rule defaults.action" });
     expect(byDefault.ruleId).toBeUndefined();
@@ -188,6 +188,26 @@ describe("decide: decideCallWith", () => {
     expect(stage(call({ labels: ["egress"], args: { text: TOKEN } }))).toMatchObject({ stage: "egress", ruleId: "egress:credential" });
     const quotas = { quotas: [{ id: "q", match: {}, limit: 1, windowSeconds: 60, per: "session" as const }] };
     expect(stage(call({}, quotas), { quota: { ruleId: "q", reason: "quota q reached", retryAfter: 9 } })).toMatchObject({ stage: "quota", ruleId: "quota:q", countsAsRefusal: false });
+  });
+
+  it("records the pin change on its event, and the action only when the pin store set one", () => {
+    const pin = { kind: "changed" as const, summary: "Tool changed" };
+    // No action from the store: onChange decides, and the event says nothing more, so the decision follows the policy
+    const asked = decideCallWith(call(), { session: CLEAN, pin, approval: "declined" });
+    expect(asked.decision).toMatchObject({ stage: "pin", ruleId: "pin:changed", approval: "declined" });
+    expect(asked.events[0]).toMatchObject({ type: "approval", stage: "pin", action: "approve", ruleId: "pin:changed", pin: { kind: "changed" } });
+    expect(asked.events[0]!.pin).toEqual({ kind: "changed" });
+    const onChangeBlock = { interceptors: { definitionDrift: { enabled: true, onChange: "block" as const } } };
+    expect(decideCallWith(call({}, onChangeBlock), { session: CLEAN, pin }).events[0]).toMatchObject({ type: "blocked", stage: "pin", action: "block", pin: { kind: "changed" } });
+    // A lock under enforce blocks whatever onChange says, and the event keeps that apart from the policy's choice
+    const locked = { kind: "added" as const, summary: "New tool", action: "block" as const, ruleId: "lock:tool-added", fix: "guardbee lock --server=mail" };
+    for (const onChange of ["approve", "warn", "block"] as const) {
+      const trace = decideCallWith(call({}, { interceptors: { definitionDrift: { enabled: true, onChange } } }), { session: CLEAN, pin: locked });
+      expect(trace.decision).toMatchObject({ action: "block", stage: "pin", ruleId: "lock:tool-added" });
+      expect(trace.events).toEqual([expect.objectContaining({ type: "blocked", stage: "pin", action: "block", ruleId: "lock:tool-added", pin: { kind: "added", action: "block" } })]);
+    }
+    const duplicate = decideCallWith(call(), { session: CLEAN, pin: { kind: "duplicate", summary: "Tool listed twice", action: "block", ruleId: "lock:duplicate-name" } });
+    expect(duplicate.events[0]).toMatchObject({ type: "blocked", stage: "pin", ruleId: "lock:duplicate-name", pin: { kind: "duplicate", action: "block" } });
   });
 
   it("never writes a credential into its events", () => {

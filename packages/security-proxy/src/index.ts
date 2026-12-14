@@ -21,6 +21,7 @@ export { ToolDefinitionPin } from "./interceptors/definition-drift.js";
 export { maskPiiInValue, maskPiiInText } from "./interceptors/pii-masker.js";
 export { AuditLogger, verifyAuditChain } from "./audit/logger.js";
 export type { ChainVerification } from "./audit/logger.js";
+export { policyHash, hashGroup, hashGroups, groupSaltFor, GROUP_SALT_ENV } from "./audit/simulation.js";
 export type { ProxyConfig, McpServerConfig, HttpUpstreamConfig, UpstreamConfig, InterceptResult, AuditEvent, AuditConfig, DashboardSinkConfig } from "./types.js";
 export { planInit, runInit, clientConfigPath } from "./init.js";
 export type { ClientName, InitPlan, InitOptions, InitResult } from "./init.js";

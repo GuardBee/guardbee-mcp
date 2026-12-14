@@ -8,8 +8,10 @@ import { AuditLogger } from "../audit/logger.js";
 import { Gateway } from "../gateway/gateway.js";
 import { parseGatewayYaml, type GatewayConfig, type LockConfig } from "../gateway/config.js";
 import { LockBaseline, loadLockBaseline, matchLockEntries, readLockFile } from "../gateway/lock-baseline.js";
+import { decideCallWith, type PinReading } from "../gateway/decide.js";
 import { ProvenanceCache, checkUpstreamProvenance, type CheckOptions } from "../gateway/provenance.js";
 import type { ApprovalOutcome, ApprovalRequest } from "../gateway/approval.js";
+import type { AuditEvent } from "../types.js";
 import { fakeUpstream, gatewayConfig, textOf } from "./fakes.js";
 import { lockText, lockedEntry } from "./lock-fixtures.js";
 
@@ -541,5 +543,64 @@ describe("lock config", () => {
 
   it("no lock section: no lock in the config", () => {
     expect(parseGatewayYaml(yaml("")).lock).toBeUndefined();
+  });
+});
+
+describe("lock pin decisions in the audit log", () => {
+  const CHANGE = { interceptors: { definitionDrift: { enabled: true, onChange: "approve" as const } } };
+
+  /** The pin stage event of the call, and the reading a replay builds from it alone. */
+  async function pinEvent(events: () => Promise<AuditEvent[]>): Promise<{ event: AuditEvent; reading: PinReading }> {
+    const event = (await events()).find((e) => e.stage === "pin")!;
+    const summary = (event.reason ?? "").replace(/^\w[\w-]*: /, "").split("\n")[0]!;
+    return { event, reading: { kind: event.pin!.kind, summary, ...(event.pin!.action ? { action: event.pin!.action } : {}), ...(event.ruleId ? { ruleId: event.ruleId } : {}) } };
+  }
+
+  /** What the core decides for the logged call under onChange, from the logged reading. */
+  const replay = (reading: PinReading, onChange: "approve" | "warn" | "block") =>
+    decideCallWith(
+      { tool: "weather__get_weather", upstreamTool: "get_weather", upstream: "weather", labels: [], args: { city: "Ankara" }, config: gatewayConfig({ interceptors: { definitionDrift: { enabled: true, onChange } } }) },
+      { session: { taint: { untrustedFrom: null, sensitiveFrom: null } }, pin: reading, approval: "declined" },
+    ).decision;
+
+  it("under enforce, records the lock's block, so a replay blocks whatever onChange says", async () => {
+    const dir = tmp();
+    const lock = baseline(dir, "enforce", [lockedEntry("weather", { tools: [WEATHER] })]);
+    const { gateway, events } = run(dir, lock, POISONED, { config: CHANGE, approve: "approved" });
+    await gateway.listTools();
+    await gateway.callTool("weather__get_weather", { city: "Ankara" });
+    const { event, reading } = await pinEvent(events);
+    expect(event).toMatchObject({ type: "blocked", stage: "pin", action: "block", ruleId: "lock:tool-changed", pin: { kind: "changed", action: "block" } });
+    for (const onChange of ["approve", "warn", "block"] as const) expect(replay(reading, onChange)).toMatchObject({ action: "block", stage: "pin", ruleId: "lock:tool-changed" });
+    expect(replay(reading, "approve").approval).toBeUndefined();
+  });
+
+  it("under warn, records no action, so a replay follows onChange", async () => {
+    const dir = tmp();
+    const lock = baseline(dir, "warn", [lockedEntry("weather", { tools: [WEATHER] })]);
+    const { gateway, events } = run(dir, lock, POISONED, { config: CHANGE, approve: "declined" });
+    await gateway.listTools();
+    await gateway.callTool("weather__get_weather", { city: "Ankara" });
+    const { event, reading } = await pinEvent(events);
+    expect(event).toMatchObject({ type: "approval", stage: "pin", action: "approve", ruleId: "lock:tool-changed" });
+    expect(event.pin).toEqual({ kind: "changed" });
+    expect(replay(reading, "approve")).toMatchObject({ stage: "pin", ruleId: "lock:tool-changed", approval: "declined" });
+    expect(replay(reading, "block")).toMatchObject({ action: "block", stage: "pin", ruleId: "lock:tool-changed" });
+    expect(replay(reading, "block").approval).toBeUndefined();
+  });
+
+  it("writes no pin field with audit.simulationFields off", async () => {
+    const dir = tmp();
+    const lock = baseline(dir, "enforce", [lockedEntry("weather", { tools: [WEATHER] })]);
+    const { gateway, events } = run(dir, lock, POISONED, { config: { ...CHANGE, audit: { enabled: false, sink: "console", simulationFields: false } } });
+    await gateway.listTools();
+    await gateway.callTool("weather__get_weather", { city: "Ankara" });
+    // One event when the list is checked, one when the call is refused
+    const blocked = (await events()).filter((e) => e.ruleId === "lock:tool-changed" && e.type === "blocked");
+    expect(blocked).toHaveLength(2);
+    for (const event of blocked) {
+      expect(event).not.toHaveProperty("pin");
+      expect(event).not.toHaveProperty("stage");
+    }
   });
 });

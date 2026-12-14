@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseGatewayYaml } from "../gateway/config.js";
-import { sandboxIssues, sandboxLaunch, seatbeltProfile, type SandboxConfig, type SandboxContext } from "../gateway/sandbox.js";
+import { prepareSaltDirForSandboxes, sandboxIssues, sandboxLaunch, seatbeltProfile, type SandboxConfig, type SandboxContext } from "../gateway/sandbox.js";
 import { connectStdioUpstream, type Upstream } from "../gateway/upstream.js";
 
 const PROBE = fileURLToPath(new URL("./fixtures/probe-server.mjs", import.meta.url));
@@ -91,6 +91,49 @@ describe("sandboxLaunch", () => {
     expect(profile).toContain("\\.env");
     expect(profile).toContain("(deny network*)");
   });
+
+  it("hides the audit log's group salts, wherever XDG_STATE_HOME puts them", () => {
+    const salts = path.join(root, "state", "guardbee", "audit-salts");
+    fs.mkdirSync(salts, { recursive: true });
+    fs.writeFileSync(path.join(salts, "0123.salt"), "salt\n");
+    const env = { ...ctx().env, XDG_STATE_HOME: path.join(root, "state") };
+    const launch = sandboxLaunch(server, sandbox({ runtime: "bwrap", fs: { readOnly: [], readWrite: [work], deny: [] } }), ctx({ env }));
+    expect(launch.args.join(" ")).toContain(`--tmpfs ${salts}`);
+    const profile = seatbeltProfile(sandbox({ runtime: "sandbox-exec", fs: { readOnly: [], readWrite: [work], deny: [] } }), ctx({ platform: "darwin", env }), path.join(home, ".guardbee/sandbox/probe"));
+    expect(profile).toContain(`(subpath "${salts}")`);
+    // Without XDG_STATE_HOME they are under the home directory
+    const fallback = seatbeltProfile(sandbox({ runtime: "sandbox-exec" }), ctx({ platform: "darwin" }), path.join(home, ".guardbee/sandbox/probe"));
+    expect(fallback).toContain(path.join(os.homedir(), ".local", "state", "guardbee", "audit-salts"));
+  });
+});
+
+describe("prepareSaltDirForSandboxes", () => {
+  const audit = { enabled: true, sink: "file" as const, filePath: "audit.jsonl", simulationFields: true };
+
+  it("creates the group salt directory before a sandbox starts, so bwrap can hide it on the first run", () => {
+    const state = path.join(root, "fresh-state");
+    const salts = path.join(state, "guardbee", "audit-salts");
+    const env = { ...ctx().env, XDG_STATE_HOME: state };
+    const bwrap = sandbox({ runtime: "bwrap", fs: { readOnly: [], readWrite: [work], deny: [] } });
+    // Absent at start: nothing to mount over, so the sandbox would see a directory created later
+    expect(fs.existsSync(salts)).toBe(false);
+    expect(sandboxLaunch(server, bwrap, ctx({ env })).args.join(" ")).not.toContain(salts);
+    prepareSaltDirForSandboxes(audit, { probe: { ...server, sandbox: bwrap } }, env);
+    expect(fs.statSync(salts).mode & 0o777).toBe(0o700);
+    expect(fs.statSync(path.dirname(salts)).mode & 0o777).toBe(0o700);
+    expect(sandboxLaunch(server, bwrap, ctx({ env })).args.join(" ")).toContain(`--tmpfs ${salts}`);
+  });
+
+  it("creates nothing with the fields off, the audit log off or no sandbox", () => {
+    const state = path.join(root, "untouched-state");
+    const env = { ...ctx().env, XDG_STATE_HOME: state };
+    const bwrap = { probe: { ...server, sandbox: sandbox({ runtime: "bwrap" }) } };
+    prepareSaltDirForSandboxes({ ...audit, simulationFields: false }, bwrap, env);
+    prepareSaltDirForSandboxes({ ...audit, enabled: false }, bwrap, env);
+    prepareSaltDirForSandboxes(audit, { plain: { ...server } }, env);
+    prepareSaltDirForSandboxes(audit, { none: { ...server, sandbox: sandbox({ runtime: "none" }) } }, env);
+    expect(fs.existsSync(state)).toBe(false);
+  });
 });
 
 describe("sandboxIssues", () => {
@@ -101,6 +144,9 @@ describe("sandboxIssues", () => {
     expect(issues({ runtime: "docker" }, { env: { PATH: root } })).toEqual(expect.arrayContaining([expect.stringMatching(/not on PATH/)]));
     expect(issues({ fs: { readOnly: [], readWrite: ["~"], deny: [] } })).toEqual(expect.arrayContaining([expect.stringMatching(/home directory/)]));
     expect(issues({ fs: { readOnly: ["~/.ssh"], readWrite: [], deny: [] } })).toEqual(expect.arrayContaining([expect.stringMatching(/never shows/)]));
+    expect(issues({ fs: { readOnly: [path.join(root, "state", "guardbee", "audit-salts")], readWrite: [], deny: [] } }, { env: { ...ctx().env, XDG_STATE_HOME: path.join(root, "state") } })).toEqual(
+      expect.arrayContaining([expect.stringMatching(/audit-salts, which a sandbox never shows/)]),
+    );
     expect(issues({ fs: { readOnly: ["./missing"], readWrite: [], deny: [] } })).toEqual(expect.arrayContaining([expect.stringMatching(/does not exist/)]));
     expect(issues({}, {}, { command: "my-server", args: [], env: {} })).toEqual(expect.arrayContaining([expect.stringMatching(/no default image/)]));
   });

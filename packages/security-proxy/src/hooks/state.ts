@@ -12,8 +12,18 @@ import { TaintTracker } from "../gateway/taint.js";
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The proxy's own state directory: `$XDG_STATE_HOME/guardbee`, by default
+ * `~/.local/state/guardbee`. A relative XDG_STATE_HOME is ignored, as the
+ * XDG spec asks, so every process finds the same directory.
+ */
+export function proxyStateDir(env: NodeJS.ProcessEnv = process.env): string {
+  const xdg = env["XDG_STATE_HOME"];
+  return path.join(xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".local", "state"), "guardbee");
+}
+
 export function stateDir(): string {
-  return path.join(process.env["XDG_STATE_HOME"] || path.join(os.homedir(), ".local", "state"), "guardbee", "hooks");
+  return path.join(proxyStateDir(), "hooks");
 }
 
 function fileFor(dir: string, agent: string, session: string): string {
