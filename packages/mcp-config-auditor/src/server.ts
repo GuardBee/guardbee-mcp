@@ -75,12 +75,12 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     "scan_file",
     {
-      description: "Scan one MCP client config file, or a SKILL.md agent skill when the file has that name.",
+      description: "Scan one MCP client config file (.json or .jsonc), or a SKILL.md agent skill when the file has that name. Other files are not read.",
       inputSchema: z.object({ path: z.string().describe("Path to the config file") }),
     },
     async ({ path: filePath }) => {
       const { findings, skipped } = scanConfigFile(filePath);
-      if (skipped) return { content: [{ type: "text", text: `⏭️  File skipped (missing or too large): ${filePath}` }] };
+      if (skipped) return { content: [{ type: "text", text: `⏭️  File skipped: ${filePath} is not a .json or .jsonc config or a SKILL.md, is missing, or is larger than 1 MiB` }] };
       return { content: [{ type: "text", text: formatFindings(findings, 1, 0) }] };
     }
   );
