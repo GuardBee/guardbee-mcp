@@ -110,7 +110,7 @@ describe("--framework", () => {
   it("adds the framework's controls with this period's evidence, signed with the rest", () => {
     const report = buildReport(fs.readFileSync(log, "utf8"), { ...october, framework: "eu-ai-act" });
     const c = report.compliance!;
-    expect(c.framework).toMatchObject({ id: "eu-ai-act", edition: "Regulation (EU) 2024/1689", mappingVersion: "2026-10" });
+    expect(c.framework).toMatchObject({ id: "eu-ai-act", edition: "Regulation (EU) 2024/1689", mappingVersion: "2026-12" });
     const art15 = c.controls.find((x) => x.id === "Art. 15")!;
     expect(art15.citation).toContain("Article 15");
     expect(art15.categories).toEqual(expect.arrayContaining(["Instructions hidden in tool results, resources and prompts", "Sensitive data or credentials on their way out"]));
@@ -124,7 +124,7 @@ describe("--framework", () => {
     expect(renderHtml(signed)).toContain("Compliance mapping: EU AI Act");
   });
 
-  it.each(["iso42001", "soc2", "nist-ai-rmf"] as const)("renders %s", (framework) => {
+  it.each(["iso42001", "soc2", "nist-ai-rmf", "gdpr", "kvkk"] as const)("renders %s", (framework) => {
     const report = buildReport(fs.readFileSync(log, "utf8"), { ...october, framework });
     expect(report.compliance!.controls.length).toBeGreaterThan(5);
     expect(report.compliance!.controls.some((x) => x.findings > 0)).toBe(true);
