@@ -341,3 +341,106 @@ audit:
     expect(() => parseGatewayYaml(`${base}{ type: google-secops, customerId: c, logType: GUARDBEE_MCP, credentialsFile: "${file}" }] }\n`)).toThrow(/not a service account key/);
   });
 });
+
+describe("Microsoft Sentinel exporter", () => {
+  const routes = (handlers: Record<string, (url: string, init?: RequestInit) => Response>) => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      seen.push({ url, ...(init ? { init } : {}) });
+      const key = Object.keys(handlers).find((prefix) => url.startsWith(prefix));
+      return key ? handlers[key]!(url, init) : new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    return { fetchImpl, seen };
+  };
+  const base = {
+    type: "sentinel" as const,
+    endpoint: "https://dce-x.westeurope-1.ingest.monitor.azure.com/",
+    dcrImmutableId: "dcr-0123abcd",
+    stream: "Custom-GuardBeeAudit_CL",
+  };
+
+  it("gets a client-credentials token and posts rows with TimeGenerated and the event", async () => {
+    let issued = 0;
+    const { fetchImpl, seen } = routes({
+      "https://login.microsoftonline.com/": () => new Response(JSON.stringify({ access_token: `tok-${++issued}`, expires_in: 3599 }), { status: 200 }),
+      "https://dce-x.": () => new Response(null, { status: 204 }),
+    });
+    const exporter = new Exporter({ ...base, credentials: { tenantId: "t-1", clientId: "app", clientSecret: "s3cret" } }, { fetchImpl });
+    exporter.push(event());
+    exporter.push(event({ type: "warn" }));
+    await exporter.close();
+
+    expect(seen[0]!.url).toBe("https://login.microsoftonline.com/t-1/oauth2/v2.0/token");
+    const form = new URLSearchParams(String(seen[0]!.init!.body));
+    expect(Object.fromEntries(form)).toEqual({ grant_type: "client_credentials", client_id: "app", client_secret: "s3cret", scope: "https://monitor.azure.com//.default" });
+    expect(seen[1]!.url).toBe("https://dce-x.westeurope-1.ingest.monitor.azure.com/dataCollectionRules/dcr-0123abcd/streams/Custom-GuardBeeAudit_CL?api-version=2023-01-01");
+    expect(new Headers(seen[1]!.init!.headers).get("authorization")).toBe("Bearer tok-1");
+    const rows = JSON.parse(String(seen[1]!.init!.body)) as Record<string, unknown>[];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ TimeGenerated: "2026-10-14T12:00:00.000Z", EventType: "blocked", Severity: 8, Tool: "github__create_pull_request", UserName: "alice@acme.com", RuleId: "no-egress", EventHash: "abc123", PiiHits: { tc_kimlik: 1 }, Event: { type: "blocked" } });
+    expect(rows[1]).toMatchObject({ EventType: "warn", Severity: 5 });
+    expect(issued).toBe(1);
+  });
+
+  it("uses the managed identity without credentials, refreshes on 401 and drops on 403", async () => {
+    let issued = 0;
+    let posts = 0;
+    const { fetchImpl, seen } = routes({
+      "http://169.254.169.254/": () => new Response(JSON.stringify({ access_token: `mi-${++issued}`, expires_in: "3599" }), { status: 200 }),
+      "https://dce-x.": (_url, init) => new Response(null, { status: ++posts === 1 ? 401 : new Headers(init?.headers).get("authorization") === "Bearer mi-2" && posts === 2 ? 204 : 403 }),
+    });
+    const exporter = new Exporter({ ...base, managedIdentityClientId: "uami" }, { fetchImpl });
+    exporter.push(event());
+    await exporter.flush();
+    expect(exporter.pending).toBe(1); // 401: kept, new token next time
+    await exporter.flush();
+    expect(exporter.pending).toBe(0);
+    expect(seen[0]!.url).toBe("http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https%3A%2F%2Fmonitor.azure.com&client_id=uami");
+    expect(new Headers(seen[0]!.init!.headers).get("metadata")).toBe("true");
+
+    const stderr = process.stderr.write;
+    let warned = "";
+    process.stderr.write = ((chunk: string) => ((warned += chunk), true)) as typeof process.stderr.write;
+    try {
+      exporter.push(event());
+      await exporter.close();
+    } finally {
+      process.stderr.write = stderr;
+    }
+    expect(exporter.pending).toBe(0);
+    expect(warned).toContain("Monitoring Metrics Publisher");
+  });
+
+  it("drops batches when Entra ID refuses the app registration", async () => {
+    const { fetchImpl } = routes({
+      "https://login.microsoftonline.com/": () => new Response(JSON.stringify({ error: "invalid_client", error_description: "AADSTS7000215: Invalid client secret provided.\r\nTrace ID: x" }), { status: 401 }),
+    });
+    const exporter = new Exporter({ ...base, credentials: { tenantId: "t", clientId: "c", clientSecret: "wrong" } }, { fetchImpl });
+    const stderr = process.stderr.write;
+    let warned = "";
+    process.stderr.write = ((chunk: string) => ((warned += chunk), true)) as typeof process.stderr.write;
+    try {
+      exporter.push(event());
+      await exporter.close();
+    } finally {
+      process.stderr.write = stderr;
+    }
+    expect(exporter.pending).toBe(0);
+    expect(warned).toContain("AADSTS7000215");
+    expect(warned).not.toContain("Trace ID");
+    expect(warned).not.toContain("wrong");
+  });
+
+  it("parses the config: secret from the environment, credentials all-or-none", () => {
+    process.env["TEST_SENTINEL_SECRET"] = "from-env";
+    const head = "version: 1\nupstreams: { a: { command: x } }\naudit: { exporters: [";
+    const common = 'type: sentinel, endpoint: "https://dce-x.westeurope-1.ingest.monitor.azure.com", dcrImmutableId: dcr-0123abcd, stream: Custom-GuardBeeAudit_CL';
+    const cfg = parseGatewayYaml(`${head}{ ${common}, tenantId: t-1, clientId: app, clientSecretEnv: TEST_SENTINEL_SECRET }] }\n`);
+    expect(cfg.audit.exporters?.[0]).toEqual({ ...base, endpoint: "https://dce-x.westeurope-1.ingest.monitor.azure.com", credentials: { tenantId: "t-1", clientId: "app", clientSecret: "from-env" } });
+    expect(parseGatewayYaml(`${head}{ ${common} }] }\n`).audit.exporters?.[0]).not.toHaveProperty("credentials");
+    expect(() => parseGatewayYaml(`${head}{ ${common}, tenantId: t-1, clientId: app }] }\n`)).toThrow(/go together/);
+    expect(() => parseGatewayYaml(`${head}{ ${common}, tenantId: t, clientId: app, clientSecretEnv: TEST_SENTINEL_SECRET, managedIdentityClientId: m }] }\n`)).toThrow(/not both/);
+    expect(() => parseGatewayYaml(`${head}{ ${common.replace("Custom-GuardBeeAudit_CL", "GuardBeeAudit_CL")} }] }\n`)).toThrow(/input stream/);
+  });
+});

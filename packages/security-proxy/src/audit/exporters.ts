@@ -5,11 +5,13 @@ import os from "os";
 import tls from "tls";
 import type { AuditEvent } from "../types.js";
 import { BatchQueue, type SendOutcome } from "./batch-queue.js";
+import { AzureAuthError, AzureTokenSource, type AzureClientCredentials } from "./azure-auth.js";
 import { GoogleAuthError, GoogleTokenSource, type ServiceAccountKey } from "./google-auth.js";
 
 /**
  * Audit events to a SIEM: Splunk HEC, Elasticsearch/OpenSearch bulk, syslog
- * (RFC 5424 or CEF), or Google Security Operations (Chronicle ingestion API).
+ * (RFC 5424 or CEF), Google Security Operations (Chronicle ingestion API), or
+ * Microsoft Sentinel (Azure Monitor Logs Ingestion API).
  */
 export type ExporterConfig =
   | {
@@ -61,6 +63,21 @@ export type ExporterConfig =
       url?: string;
       /** A service account key; unset, the token comes from the metadata server (Cloud Run, GKE, GCE). */
       credentials?: ServiceAccountKey;
+      batchSize?: number;
+      flushIntervalMs?: number;
+    }
+  | {
+      type: "sentinel";
+      /** The data collection endpoint (or the DCR's own logs ingestion endpoint), e.g. https://dce-x.westeurope-1.ingest.monitor.azure.com */
+      endpoint: string;
+      /** The data collection rule's immutable ID (dcr-…). */
+      dcrImmutableId: string;
+      /** The DCR input stream, e.g. Custom-GuardBeeAudit_CL. */
+      stream: string;
+      /** An Entra ID app registration; unset, the managed identity. */
+      credentials?: AzureClientCredentials;
+      /** A user-assigned managed identity's client ID. */
+      managedIdentityClientId?: string;
       batchSize?: number;
       flushIntervalMs?: number;
     };
@@ -179,6 +196,59 @@ function googleSecops(config: Extract<ExporterConfig, { type: "google-secops" }>
   };
 }
 
+export const MONITOR_RESOURCE = "https://monitor.azure.com";
+
+/** One row of the Sentinel table: the fields analysts filter on as columns, the whole event as `Event` (dynamic). */
+export function toSentinelRecord(event: AuditEvent): Record<string, unknown> {
+  const columns: Record<string, unknown> = {
+    TimeGenerated: event.ts,
+    Computer: HOST,
+    EventType: event.type,
+    Severity: severity(event).cef,
+    Tool: event.tool,
+    Upstream: event.upstream,
+    UserName: event.user,
+    RuleId: event.ruleId,
+    Reason: event.reason,
+    SessionId: event.sessionId,
+    Labels: event.labels,
+    PiiHits: event.piiHits,
+    EventHash: event.hash,
+    Event: event,
+  };
+  return Object.fromEntries(Object.entries(columns).filter(([, value]) => value !== undefined));
+}
+
+export function sentinelUrl(config: Extract<ExporterConfig, { type: "sentinel" }>): string {
+  return `${config.endpoint.replace(/\/$/, "")}/dataCollectionRules/${encodeURIComponent(config.dcrImmutableId)}/streams/${encodeURIComponent(config.stream)}?api-version=2023-01-01`;
+}
+
+function sentinel(config: Extract<ExporterConfig, { type: "sentinel" }>, fetchImpl: typeof fetch) {
+  const tokens = new AzureTokenSource(MONITOR_RESOURCE, config.credentials, config.managedIdentityClientId, fetchImpl);
+  const url = sentinelUrl(config);
+  return async (events: AuditEvent[]): Promise<SendOutcome> => {
+    let token: string;
+    try {
+      token = await tokens.token();
+    } catch (err) {
+      if (err instanceof AzureAuthError) return { drop: true, reason: `${err.message} — check the app registration or managed identity` };
+      return { retry: true };
+    }
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(events.map(toSentinelRecord)),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (response.status === 401) {
+      tokens.invalidate();
+      return { retry: true };
+    }
+    // 403: the identity lacks Monitoring Metrics Publisher on the DCR; 404: wrong DCR ID or stream
+    return httpOutcome(response.status, "Sentinel identity (it needs Monitoring Metrics Publisher on the DCR), DCR ID or stream");
+  };
+}
+
 // A header field may not span lines: a newline would split the syslog message
 const cefHeader = (value: string) => value.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
 const cefValue = (value: string) => value.replace(/\\/g, "\\\\").replace(/=/g, "\\=").replace(/\r\n|\r|\n/g, "\\n");
@@ -264,7 +334,9 @@ export class Exporter {
           ? elastic(config, fetchImpl)
           : config.type === "google-secops"
             ? googleSecops(config, fetchImpl)
-            : syslog(config, options.version ?? "1");
+            : config.type === "sentinel"
+              ? sentinel(config, fetchImpl)
+              : syslog(config, options.version ?? "1");
     this.queue = new BatchQueue(
       { name: config.type, ...(config.batchSize ? { batchSize: config.batchSize } : {}), ...(config.flushIntervalMs ? { flushIntervalMs: config.flushIntervalMs } : {}) },
       send,

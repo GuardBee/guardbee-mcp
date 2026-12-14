@@ -366,6 +366,23 @@ const exporterSchema = z.discriminatedUnion("type", [
     })
     .strict()
     .refine((e) => !(e.region && e.url), "use region or url, not both"),
+  z
+    .object({
+      type: z.literal("sentinel"),
+      endpoint: z.string().regex(/^https:\/\//, "endpoint must start with https://"),
+      dcrImmutableId: z.string().regex(/^dcr-[0-9a-f]+$/, "the data collection rule's immutable ID (dcr-…)"),
+      stream: z.string().regex(/^Custom-[A-Za-z0-9_]+$/, "the DCR input stream, e.g. Custom-GuardBeeAudit_CL"),
+      /** App registration (client credentials); all three or none, the secret from the environment. */
+      tenantId: z.string().min(1).optional(),
+      clientId: z.string().min(1).optional(),
+      clientSecretEnv: envVar.optional(),
+      /** A user-assigned managed identity. */
+      managedIdentityClientId: z.string().min(1).optional(),
+      ...batching,
+    })
+    .strict()
+    .refine((e) => [e.tenantId, e.clientId, e.clientSecretEnv].every((v) => v === undefined) || [e.tenantId, e.clientId, e.clientSecretEnv].every((v) => v !== undefined), "tenantId, clientId and clientSecretEnv go together (or none, for a managed identity)")
+    .refine((e) => !(e.clientId && e.managedIdentityClientId), "use an app registration or a managed identity, not both"),
 ]);
 
 type ExporterYaml = z.infer<typeof exporterSchema>;
@@ -415,6 +432,18 @@ function resolveExporter(exporter: ExporterYaml, index: number): ExporterConfig 
         ...(exporter.region ? { region: exporter.region } : {}),
         ...(exporter.url ? { url: exporter.url } : {}),
         ...(exporter.credentialsFile ? { credentials: readServiceAccountKey(exporter.credentialsFile, index) } : {}),
+        ...batching,
+      };
+    case "sentinel":
+      return {
+        type: "sentinel",
+        endpoint: exporter.endpoint,
+        dcrImmutableId: exporter.dcrImmutableId,
+        stream: exporter.stream,
+        ...(exporter.tenantId && exporter.clientId && exporter.clientSecretEnv
+          ? { credentials: { tenantId: exporter.tenantId, clientId: exporter.clientId, clientSecret: env(exporter.clientSecretEnv, "clientSecretEnv") } }
+          : {}),
+        ...(exporter.managedIdentityClientId ? { managedIdentityClientId: exporter.managedIdentityClientId } : {}),
         ...batching,
       };
   }
