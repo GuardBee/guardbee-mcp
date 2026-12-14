@@ -1,5 +1,13 @@
 # @guardbee/mcp-security-proxy
 
+## 1.47.0
+
+### Minor Changes
+
+- [#373](https://github.com/GuardBee/guardbee-mcp/pull/373) [`98b99f4`](https://github.com/GuardBee/guardbee-mcp/commit/98b99f4a187cb87adf8739057561f9dbfb5d3706) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Audit events can now go to Google Security Operations (Chronicle): `audit.exporters` takes `type: google-secops` with the instance's `customerId`, a `logType`, and a `region` or `url`. The token comes from a service account key file (`credentialsFile`) or the metadata server on Cloud Run, GKE and Compute Engine; a `401` refreshes it and resends the batch.
+
+- [#375](https://github.com/GuardBee/guardbee-mcp/pull/375) [`9be264b`](https://github.com/GuardBee/guardbee-mcp/commit/9be264b001ccd9b5e0ab0e48d185b75059f34598) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Audit events can now go to Microsoft Sentinel: `audit.exporters` takes `type: sentinel` with a data collection endpoint, the DCR's immutable ID and its `Custom-…` stream. Rows carry `TimeGenerated`, the fields analysts filter on as columns and the whole event as `Event`. The token comes from an Entra ID app registration (`tenantId`, `clientId`, `clientSecretEnv`) or the managed identity; a `401` refreshes it and resends the batch.
+
 ## 1.46.0
 
 ### Minor Changes
