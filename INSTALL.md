@@ -10,7 +10,7 @@ Every way to run GuardBee's MCP security tools.
 | **Container** | `docker run -p 8787:8787 -e GUARDBEE_PROXY_KEY=… -v "$PWD/guardbee-proxy.yaml:/etc/guardbee/guardbee-proxy.yaml:ro" ghcr.io/guardbee/mcp-security-proxy:1` |
 | **Kubernetes** | `helm install gateway ./charts/guardbee-gateway --set-file config=guardbee-proxy.yaml --set secret.values.GUARDBEE_PROXY_KEY=…` ([chart](charts/guardbee-gateway/README.md)) |
 
-The image is multi-arch (amd64, arm64) and built from the npm package by [`image.yml`](.github/workflows/image.yml) after each release. It carries an SBOM and SLSA provenance, and is signed with cosign:
+The image is multi-arch (amd64, arm64) and built from the npm package by [`image.yml`](.github/workflows/image.yml) after each release. It is public (no registry login needed), carries an SBOM and SLSA provenance, and is signed with cosign (verify with cosign v3 or later; v2 does not read the bundle format and reports no signatures):
 
 ```bash
 cosign verify ghcr.io/guardbee/mcp-security-proxy:1 \

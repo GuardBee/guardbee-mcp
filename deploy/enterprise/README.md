@@ -5,7 +5,7 @@ The GuardBee MCP gateway the way an enterprise runs it, in one `docker compose` 
 | Service | Stands in for | What it shows |
 |---|---|---|
 | `keycloak` | your identity provider (Okta, Entra ID, Google…) | OIDC users and groups (`listen.oidc`) |
-| `gateway-a`, `gateway-b` | the gateway pods | two replicas of `@guardbee/mcp-security-proxy` 1.48.0, read-only root filesystem, no capabilities |
+| `gateway-a`, `gateway-b` | the gateway pods | two replicas of `@guardbee/mcp-security-proxy` 1.48.1, read-only root filesystem, no capabilities |
 | `redis` | your managed Redis | quotas, LLM budgets and approval replay protection shared by the replicas (`state`) |
 | `lb` | your load balancer | HAProxy that keeps each MCP session on its replica |
 | `everything` | your MCP servers | the MCP reference server, behind the gateway |
