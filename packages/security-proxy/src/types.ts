@@ -82,7 +82,7 @@ export type AuditConfig = {
   simulationFields?: boolean;
   /** Also send every event, batched, to the GuardBee dashboard. */
   dashboard?: DashboardSinkConfig;
-  /** And to SIEMs: Splunk HEC, Elasticsearch/OpenSearch, syslog (RFC 5424 / CEF), Google SecOps. */
+  /** And to SIEMs: Splunk HEC, Elasticsearch/OpenSearch, syslog (RFC 5424 / CEF), Google SecOps, Microsoft Sentinel. */
   exporters?: ExporterConfig[];
 };
 
