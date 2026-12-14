@@ -5,8 +5,12 @@ import os from "os";
 import tls from "tls";
 import type { AuditEvent } from "../types.js";
 import { BatchQueue, type SendOutcome } from "./batch-queue.js";
+import { GoogleAuthError, GoogleTokenSource, type ServiceAccountKey } from "./google-auth.js";
 
-/** Audit events to a SIEM: Splunk HEC, Elasticsearch/OpenSearch bulk, or syslog (RFC 5424 or CEF). */
+/**
+ * Audit events to a SIEM: Splunk HEC, Elasticsearch/OpenSearch bulk, syslog
+ * (RFC 5424 or CEF), or Google Security Operations (Chronicle ingestion API).
+ */
 export type ExporterConfig =
   | {
       type: "splunk";
@@ -42,6 +46,21 @@ export type ExporterConfig =
       appName?: string;
       /** TLS: a CA file for a private CA; certificates are always verified. */
       caFile?: string;
+      batchSize?: number;
+      flushIntervalMs?: number;
+    }
+  | {
+      type: "google-secops";
+      /** The Google SecOps instance (customer) ID. */
+      customerId: string;
+      /** The log type the events are ingested as; a custom log type needs a parser in Google SecOps. */
+      logType: string;
+      /** Regional endpoint prefix, e.g. `europe` or `europe-west12`; unset is the US multi-region. */
+      region?: string;
+      /** Full batchCreate URL, overriding `region`. */
+      url?: string;
+      /** A service account key; unset, the token comes from the metadata server (Cloud Run, GKE, GCE). */
+      credentials?: ServiceAccountKey;
       batchSize?: number;
       flushIntervalMs?: number;
     };
@@ -117,6 +136,46 @@ function elastic(config: Extract<ExporterConfig, { type: "elastic" }>, fetchImpl
     if (failed.length === 0) return outcome;
     if (failed.some((item) => item!.status === 429)) return { retry: true };
     return { drop: true, reason: `bulk item errors (${[...new Set(failed.map((item) => item!.error?.type ?? item!.status))].join(", ")})` };
+  };
+}
+
+export const SECOPS_SCOPE = "https://www.googleapis.com/auth/malachite-ingestion";
+
+export function secopsUrl(config: Extract<ExporterConfig, { type: "google-secops" }>): string {
+  if (config.url) return config.url;
+  const host = config.region ? `${config.region}-malachiteingestion-pa.googleapis.com` : "malachiteingestion-pa.googleapis.com";
+  return `https://${host}/v2/unstructuredlogentries:batchCreate`;
+}
+
+function googleSecops(config: Extract<ExporterConfig, { type: "google-secops" }>, fetchImpl: typeof fetch) {
+  const tokens = new GoogleTokenSource(SECOPS_SCOPE, config.credentials, fetchImpl);
+  const url = secopsUrl(config);
+  return async (events: AuditEvent[]): Promise<SendOutcome> => {
+    let token: string;
+    try {
+      token = await tokens.token();
+    } catch (err) {
+      if (err instanceof GoogleAuthError) return { drop: true, reason: `${err.message} — check the service account key` };
+      return { retry: true };
+    }
+    // Unstructured entries: the JSON event as log text, parsed into UDM by the log type's parser
+    const body = {
+      customer_id: config.customerId,
+      log_type: config.logType,
+      entries: events.map((event) => ({ log_text: JSON.stringify({ host: HOST, source: "guardbee-proxy", ...event }), ts_epoch_microseconds: Date.parse(event.ts) * 1000 })),
+    };
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    // An expired or revoked token: get a new one and send the batch again
+    if (response.status === 401) {
+      tokens.invalidate();
+      return { retry: true };
+    }
+    return httpOutcome(response.status, "Google SecOps service account (it needs the Malachite Ingestion role) or customer ID");
   };
 }
 
@@ -198,7 +257,14 @@ export class Exporter {
 
   constructor(config: ExporterConfig, options: { version?: string; fetchImpl?: typeof fetch } = {}) {
     const fetchImpl = options.fetchImpl ?? fetch;
-    const send = config.type === "splunk" ? splunk(config, fetchImpl) : config.type === "elastic" ? elastic(config, fetchImpl) : syslog(config, options.version ?? "1");
+    const send =
+      config.type === "splunk"
+        ? splunk(config, fetchImpl)
+        : config.type === "elastic"
+          ? elastic(config, fetchImpl)
+          : config.type === "google-secops"
+            ? googleSecops(config, fetchImpl)
+            : syslog(config, options.version ?? "1");
     this.queue = new BatchQueue(
       { name: config.type, ...(config.batchSize ? { batchSize: config.batchSize } : {}), ...(config.flushIntervalMs ? { flushIntervalMs: config.flushIntervalMs } : {}) },
       send,
