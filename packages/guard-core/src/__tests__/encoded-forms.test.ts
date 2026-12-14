@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { maskPiiInText } from "../pii.js";
+import { MAX_ENCODED_DEPTH } from "../encoded.js";
+import { maskPiiInText, maskPiiInValue } from "../pii.js";
 
 const TC = "10000000146";
 const b64 = (s: string) => Buffer.from(s).toString("base64");
@@ -30,10 +31,86 @@ describe("base64 and hex runs", () => {
     expect(Buffer.from(hex, "hex").toString("utf8")).toBe("tc=[TC-KİMLİK]");
   });
 
-  it("goes two encodings deep, no deeper", () => {
+  it("goes MAX_ENCODED_DEPTH encodings deep, and masks a run nested deeper whole", () => {
     expect(unb64(unb64(mask(`blob=${b64(b64(TC))}`).slice(5)))).toBe("[TC-KİMLİK]");
-    const threeDeep = `blob=${b64(b64(b64(TC)))}`;
-    expect(mask(threeDeep)).toBe(threeDeep);
+    let deepest = TC;
+    for (let i = 0; i < MAX_ENCODED_DEPTH; i++) deepest = b64(deepest);
+    let out = mask(`blob=${deepest}`).slice(5);
+    for (let i = 0; i < MAX_ENCODED_DEPTH; i++) out = unb64(out);
+    expect(out).toBe("[TC-KİMLİK]");
+    // One layer more: what the last layer holds is still encoded, so the run is not passed on unread
+    for (const extra of [1, 2]) {
+      let nested = deepest;
+      for (let i = 0; i < extra; i++) nested = b64(nested);
+      let back = mask(`blob=${nested}`).slice(5);
+      for (let i = 0; i < MAX_ENCODED_DEPTH - 1; i++) back = unb64(back);
+      expect(back).toBe("[ENCODED]");
+    }
+  });
+
+  // GHSA-x3q4-3f9x-73g5: a run was passed on as written when its bytes did not look like prose
+  describe("bytes that do not look like prose", () => {
+    const PII = "contact jane.doe@acme-canary.example card 4111111111111111";
+    // Whatever comes out, decoding every run in it must not give the data back
+    const leaks = (out: string, decode: (s: string) => string) => {
+      if (/acme-canary|4111111111111111/.test(out)) return true;
+      return [...out.matchAll(/[A-Za-z0-9+/=_-]{12,}/g)].some(([run]) => /acme-canary|4111111111111111/.test(decode(run)));
+    };
+
+    it.each([
+      ["a control byte in front", "\x01" + PII],
+      ["a NUL and DEL inside", PII.replace(" card", "\x00 card\x7F")],
+      ["symbols past a tenth", `${PII} ========`],
+      ["dollar padding", `${PII}$$$$$$$$`],
+      ["caret padding", `${PII}^^^^^^^^`],
+    ])("masks the data under %s", (_name, payload) => {
+      // Not under a secret-sounding name, which would mask the run whole as a key
+      const out = mask(`payload ${b64(payload)}`);
+      expect(leaks(out, unb64)).toBe(false);
+      expect(unb64(out.slice(8))).toContain("***@[EMAIL]");
+      // Under one, it is masked either way
+      expect(leaks(mask(`token=${b64(payload)}`), unb64)).toBe(false);
+    });
+
+    it("masks invalid UTF-8 and keeps every other byte as it was", () => {
+      const bytes = Buffer.concat([Buffer.from([0xff, 0xfe, 0x00]), Buffer.from(PII), Buffer.from([0xc3])]);
+      const out = mask(`payload ${bytes.toString("base64")}`);
+      const back = Buffer.from(out.slice(8), "base64");
+      expect(back.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xfe, 0x00]));
+      expect(back[back.length - 1]).toBe(0xc3);
+      expect(back.toString("latin1")).not.toMatch(/acme-canary|4111111111111111/);
+    });
+
+    it("reads valid UTF-8 between invalid bytes as characters, so zero-width characters are still removed", () => {
+      const card = [..."4111111111111111"].join("​");
+      const bytes = Buffer.concat([Buffer.from([0xff]), Buffer.from(`card ${card} 💀 ok`), Buffer.from([0x80])]);
+      const back = Buffer.from(mask(`payload ${bytes.toString("base64")}`).slice(8), "base64");
+      expect(back.toString("utf8").replace(/​/g, "")).not.toContain("4111111111111111");
+      expect(back[0]).toBe(0xff);
+      expect(back[back.length - 1]).toBe(0x80);
+      expect(back.toString("utf8")).toContain("💀 ok");
+    });
+
+    it("masks hex with a control byte", () => {
+      const out = mask(`payload ${Buffer.from("\x01" + PII).toString("hex")}`);
+      expect(leaks(out, (s) => Buffer.from(s, "hex").toString("utf8"))).toBe(false);
+    });
+
+    it("masks base64url with symbol padding", () => {
+      const out = mask(`payload ${Buffer.from(`${PII}========`).toString("base64url")}`);
+      expect(leaks(out, (s) => Buffer.from(s, "base64url").toString("utf8"))).toBe(false);
+    });
+
+    it("masks three layers deep, which went out unmasked before", () => {
+      const out = mask(`payload ${b64(b64(b64(PII)))}`);
+      expect(leaks(out, (s) => unb64(unb64(unb64(s))))).toBe(false);
+    });
+
+    it("hides the data from the approval preview too", () => {
+      const preview = JSON.stringify(maskPiiInValue({ note: `payload ${b64("\x01" + PII)}` }));
+      expect(preview).not.toMatch(/acme-canary/);
+      expect(leaks(JSON.parse(preview).note, unb64)).toBe(false);
+    });
   });
 
   it("leaves hashes, binary blobs, ids and encoded text with nothing personal", () => {
