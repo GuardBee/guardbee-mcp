@@ -34,4 +34,11 @@ describe("discover against a crafted Codex config.toml", () => {
     const result = discoverCodex('[mcp_servers.notes]\ncommand = "node"\ncommand = "sh"\n');
     expect(result.findings.map((f) => f.patternId)).toContain("shadow_config_unreadable");
   });
+
+  it("says where a file is not valid TOML, never what its lines hold", () => {
+    const result = discoverCodex('[mcp_servers.notes]\ncommand = "node"\nAPI_KEY = sk-live-1234567890 x\n');
+    const unreadable = result.findings.find((f) => f.patternId === "shadow_config_unreadable")!;
+    expect(unreadable.match).toMatch(/Not valid TOML at line 3, column \d+$/);
+    expect(JSON.stringify(result)).not.toContain("sk-live");
+  });
 });

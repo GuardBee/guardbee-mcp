@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import { homedir, platform } from "os";
 import { join } from "path";
-import { parse as parseToml } from "smol-toml";
+import { parse as parseToml, TomlError } from "smol-toml";
 import { isScalarRecord, isStringList, jsonErrorMessage, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
 import type { ConfigFinding, ParsedServer } from "./types.js";
 
@@ -266,7 +266,8 @@ export function parseHostConfig(client: string, text: string): { groups: Array<{
     try {
       return { groups: [{ client, servers: parseCodexToml(text) }] };
     } catch (err) {
-      return { groups: [], error: err instanceof Error ? err.message : String(err) };
+      // The parser's message quotes the lines around the error; only where it is leaves here, as for JSON
+      return { groups: [], error: err instanceof TomlError ? `Not valid TOML at line ${err.line}, column ${err.column}` : err instanceof Error ? err.message : String(err) };
     }
   }
   let root: Record<string, unknown> | null;
