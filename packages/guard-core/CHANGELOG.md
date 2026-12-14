@@ -1,5 +1,11 @@
 # @guardbee/guard-core
 
+## 1.12.0
+
+### Minor Changes
+
+- [#377](https://github.com/GuardBee/guardbee-mcp/pull/377) [`2eb97e1`](https://github.com/GuardBee/guardbee-mcp/commit/2eb97e157641595a17fb56febb55f96e3f73b183) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Signed reports can now map the gateway's evidence to the GDPR and Türkiye's KVKK (Law No. 6698): `guardbee-proxy report --framework gdpr | kvkk`. GDPR cites Articles 5, 25, 28, 32 and 33; KVKK cites Articles 4(2)(ç) and 12 and the KVKK Board's Personal Data Security Guide. The mapping version is now `2026-12`.
+
 ## 1.11.2
 
 ### Patch Changes
