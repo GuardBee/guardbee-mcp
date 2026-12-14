@@ -86,8 +86,8 @@ async function runInspect(rawArgs: string[]): Promise<void> {
   const results: TlsInspectResult[] = [];
   for (const arg of hosts) {
     const { host, port: p } = parseHostPort(arg, port);
-    const result = await inspectHost(host, p, 10_000, { probes: parsed.probes });
-    const hsts = await checkHsts(host, p);
+    const result = await inspectHost(host, p, 10_000, { probes: parsed.probes, allowPrivate: true });
+    const hsts = await checkHsts(host, p, { allowPrivate: true });
     result.supportsHsts = hsts.enabled;
     result.hstsMaxAge = hsts.maxAge;
     result.hstsIncludesSubdomains = hsts.includesSubdomains;
@@ -127,7 +127,7 @@ async function runExpiry(rawArgs: string[]): Promise<void> {
   const entries: Array<{ host: string; port: number; daysUntilExpiry?: number; error?: string }> = [];
   for (const arg of hosts) {
     const { host, port: p } = parseHostPort(arg, port);
-    const result = await inspectHost(host, p, 10_000, { probes: false, caa: false });
+    const result = await inspectHost(host, p, 10_000, { probes: false, caa: false, allowPrivate: true });
     entries.push({ host, port: p, daysUntilExpiry: result.cert?.daysUntilExpiry, error: result.error });
   }
 

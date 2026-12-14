@@ -3,9 +3,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import * as tls from "tls";
+import * as net from "net";
 import type { AddressInfo } from "net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inspectHost } from "../inspector.js";
+import { ALLOW_PRIVATE_ENV, allowPrivateFromEnv, checkHsts, inspectHost } from "../inspector.js";
 import { cipherBits, weakSignature } from "../probes.js";
 
 /**
@@ -55,7 +56,7 @@ async function serve(options: tls.TlsOptions & { leaf: string }): Promise<number
 }
 
 const codes = (r: Awaited<ReturnType<typeof inspectHost>>) => r.findings.map((f) => f.code);
-const inspect = (port: number) => inspectHost("localhost", port, 5000, { caa: false });
+const inspect = (port: number) => inspectHost("localhost", port, 5000, { caa: false, allowPrivate: true });
 
 describe("probes against local servers", { timeout: 30_000 }, () => {
   it("a modern server: TLS 1.2-1.3 only, forward secrecy only, no legacy findings", async () => {
@@ -112,7 +113,7 @@ describe("probes against local servers", { timeout: 30_000 }, () => {
 
   it("can skip the probes", async () => {
     const port = await serve({ leaf: "good", minVersion: "TLSv1", ciphers: "ALL:@SECLEVEL=0" });
-    const r = await inspectHost("localhost", port, 5000, { probes: false, caa: false });
+    const r = await inspectHost("localhost", port, 5000, { probes: false, caa: false, allowPrivate: true });
     expect(r.probes).toBeUndefined();
     expect(codes(r)).not.toContain("DEPRECATED_PROTOCOL");
   });
@@ -130,5 +131,53 @@ describe("cipher and signature helpers", () => {
   it("reads a weak signature from the DER", () => {
     expect(weakSignature(Buffer.from("3000" + "06092a864886f70d010105" + "00", "hex"))).toBe("SHA-1 with RSA");
     expect(weakSignature(Buffer.from("3000" + "06092a864886f70d01010b" + "00", "hex"))).toBeNull(); // sha256WithRSA
+  });
+});
+
+// GHSA-rfmm-xm8g-vf37: a client of the MCP server could make it connect into the network it runs in
+describe("addresses the inspector does not connect to", { timeout: 30_000 }, () => {
+  /** A listener on loopback that counts the connections it gets. */
+  async function listener(): Promise<{ port: number; connections: () => number }> {
+    let count = 0;
+    const server = net.createServer((socket) => {
+      count++;
+      socket.destroy();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    servers.push(server as unknown as tls.Server);
+    return { port: (server.address() as AddressInfo).port, connections: () => count };
+  }
+
+  it("refuses loopback and private addresses by default, by name and as a literal", async () => {
+    const target = await listener();
+    for (const host of ["localhost", "127.0.0.1", "::1", "[::1]", "10.0.0.1", "192.168.1.1"]) {
+      const r = await inspectHost(host, target.port, 2000, { caa: false });
+      expect(r.reachable).toBe(false);
+      expect(codes(r)).toEqual(["ADDRESS_REFUSED"]);
+      expect(r.findings[0]!.message).toContain(ALLOW_PRIVATE_ENV);
+    }
+    expect(await checkHsts("localhost", target.port)).toEqual({ enabled: false });
+    expect(target.connections()).toBe(0);
+  });
+
+  it("refuses cloud metadata, unspecified and reserved addresses even with private addresses allowed", async () => {
+    for (const host of ["169.254.169.254", "fd00:ec2::254", "0.0.0.0", "240.0.0.1"]) {
+      const r = await inspectHost(host, 443, 2000, { caa: false, allowPrivate: true });
+      expect(codes(r)).toEqual(["ADDRESS_REFUSED"]);
+      expect(r.findings[0]!.message).not.toContain(ALLOW_PRIVATE_ENV);
+    }
+  });
+
+  it("connects to loopback when private addresses are allowed", async () => {
+    const target = await listener();
+    await inspectHost("localhost", target.port, 2000, { probes: false, caa: false, allowPrivate: true });
+    expect(target.connections()).toBeGreaterThan(0);
+  });
+
+  it(`reads ${ALLOW_PRIVATE_ENV} for the MCP server`, () => {
+    expect(allowPrivateFromEnv({})).toBe(false);
+    expect(allowPrivateFromEnv({ [ALLOW_PRIVATE_ENV]: "0" })).toBe(false);
+    expect(allowPrivateFromEnv({ [ALLOW_PRIVATE_ENV]: "1" })).toBe(true);
+    expect(allowPrivateFromEnv({ [ALLOW_PRIVATE_ENV]: "true" })).toBe(true);
   });
 });

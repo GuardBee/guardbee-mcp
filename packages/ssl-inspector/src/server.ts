@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
-import { inspectHost, checkHsts, formatInspectReport } from "./inspector.js";
+import { allowPrivateFromEnv, inspectHost, checkHsts, formatInspectReport } from "./inspector.js";
 
 export async function startServer() {
   serveStdio(() => {
@@ -34,10 +34,10 @@ export function registerTools(server: McpServer): void {
     },
     async ({ host, port = 443, checkHsts: doHsts = true, probes = true }) => {
       const start = Date.now();
-      const result = await inspectHost(host, port, 10_000, { probes });
+      const result = await inspectHost(host, port, 10_000, { probes, allowPrivate: allowPrivateFromEnv() });
 
       if (doHsts && result.reachable) {
-        const hsts = await checkHsts(host, port);
+        const hsts = await checkHsts(host, port, { allowPrivate: allowPrivateFromEnv() });
         result.supportsHsts = hsts.enabled;
         result.hstsMaxAge = hsts.maxAge;
         result.hstsIncludesSubdomains = hsts.includesSubdomains;
@@ -67,7 +67,7 @@ export function registerTools(server: McpServer): void {
     },
     async ({ hosts, port = 443, probes = false }) => {
       const start = Date.now();
-      const results = await Promise.all(hosts.map((h) => inspectHost(h, port, 10_000, { probes })));
+      const results = await Promise.all(hosts.map((h) => inspectHost(h, port, 10_000, { probes, allowPrivate: allowPrivateFromEnv() })));
 
       const totalIssues = results.reduce(
         (sum, r) => sum + r.findings.filter((f) => f.code !== "OK").length,
@@ -90,7 +90,7 @@ export function registerTools(server: McpServer): void {
       }),
     },
     async ({ hosts, warnDays = 30 }) => {
-      const results = await Promise.all(hosts.map((h) => inspectHost(h, 443, 10_000, { probes: false, caa: false })));
+      const results = await Promise.all(hosts.map((h) => inspectHost(h, 443, 10_000, { probes: false, caa: false, allowPrivate: allowPrivateFromEnv() })));
       const lines: string[] = [`Certificate Expiry Report\n${"─".repeat(40)}`];
 
       for (const r of results) {
@@ -118,7 +118,7 @@ export function registerTools(server: McpServer): void {
       }),
     },
     async ({ host, port = 443 }) => {
-      const result = await inspectHost(host, port, 10_000, { probes: false, caa: false });
+      const result = await inspectHost(host, port, 10_000, { probes: false, caa: false, allowPrivate: allowPrivateFromEnv() });
 
       if (!result.reachable) {
         return { content: [{ type: "text", text: `Cannot reach ${host}:${port} — ${result.error ?? "unknown error"}` }] };

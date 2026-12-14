@@ -54,6 +54,10 @@ Add to `claude_desktop_config.json`:
 | `check_cert_expiry` | Checks certificate expiry dates for N domains |
 | `get_cert_info` | Detailed certificate info for a domain (fingerprint, SAN, chain, serial number) |
 
+### Internal hosts
+
+The MCP server connects only to public addresses. Loopback and private addresses (`localhost`, `10.0.0.0/8`, `192.168.0.0/16` and the like) are refused, whether named directly or reached through a name that resolves to one. This stops a client from making the server connect into the network it runs in. To inspect internal services, set `GUARDBEE_SSL_ALLOW_PRIVATE=1` in the server's `env`. Link-local addresses, where cloud metadata answers, and unspecified and reserved addresses are always refused. The CLI runs for the person who started it, so it reaches private addresses without the setting.
+
 ### Example Usage
 
 You can ask Claude:

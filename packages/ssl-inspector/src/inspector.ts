@@ -1,7 +1,44 @@
 import * as tls from "tls";
 import { X509Certificate } from "crypto";
 import { promises as dns } from "dns";
+import { isIP } from "net";
+import { checkAddress, guardedFetch, guardedLookup, normalizeHost, type EgressBlockedError, type EgressPolicy } from "@guardbee/guard-core";
 import { cipherBits, probeHost, weakSignature, type ProbeResult } from "./probes.js";
+
+/**
+ * Lets the MCP server reach loopback and private addresses, to inspect
+ * internal services. Off by default: a client of the server could otherwise
+ * make it connect into the network it runs in.
+ */
+export const ALLOW_PRIVATE_ENV = "GUARDBEE_SSL_ALLOW_PRIVATE";
+
+/** Whether the environment turns on private addresses for the MCP server. */
+export function allowPrivateFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return ["1", "true", "yes"].includes((env[ALLOW_PRIVATE_ENV] ?? "").toLowerCase());
+}
+
+/**
+ * Where a connection may go. Link-local addresses, where cloud metadata
+ * answers, and unspecified and reserved addresses are always refused;
+ * loopback and private ones unless `allowPrivate`.
+ */
+export function egressPolicy(allowPrivate = false): EgressPolicy {
+  return { mode: "open", blockPrivate: !allowPrivate };
+}
+
+/** A literal IP never reaches the socket's lookup, so it is checked here; undefined when it may be contacted. */
+function refusedLiteral(host: string, policy: EgressPolicy): EgressBlockedError | undefined {
+  const name = normalizeHost(host);
+  return isIP(name) ? checkAddress(name, name, policy) : undefined;
+}
+
+const isBlocked = (err: unknown): err is EgressBlockedError => (err as { code?: string } | null)?.code === "EGRESS_BLOCKED";
+
+/** What a refused address is reported as; a private one says how to allow it. */
+function refusal(err: EgressBlockedError): Finding {
+  const hint = err.rule === "network:private" ? ` To inspect internal hosts with the MCP server, set ${ALLOW_PRIVATE_ENV}=1.` : "";
+  return { severity: "high", code: "ADDRESS_REFUSED", message: `Not connected: ${err.message}.${hint}` };
+}
 
 export interface CertInfo {
   subject: Record<string, string>;
@@ -125,9 +162,20 @@ export async function inspectHost(
     probes?: boolean;
     /** DNS CAA lookup (default true). */
     caa?: boolean;
+    /** Connect to loopback and private addresses too (default false). Cloud metadata and reserved addresses are always refused. */
+    allowPrivate?: boolean;
   } = {},
 ): Promise<TlsInspectResult> {
   const result: TlsInspectResult = { host, port, reachable: false, findings: [] };
+  const policy = egressPolicy(options.allowPrivate);
+  const literal = refusedLiteral(host, policy);
+  if (literal) {
+    result.error = literal.message;
+    result.findings.push(refusal(literal));
+    return result;
+  }
+  // Every address the name resolves to is checked in the socket's own lookup, so a DNS answer cannot change in between
+  const lookup = guardedLookup(policy);
 
   return new Promise((resolve) => {
     let ocspStapled = false;
@@ -143,6 +191,7 @@ export async function inspectHost(
         host,
         port,
         servername: host,
+        lookup,
         rejectUnauthorized: false,
         timeout: timeoutMs,
         // A server that only speaks TLS 1.0 must still be inspected, not reported unreachable
@@ -290,7 +339,7 @@ export async function inspectHost(
       }
 
       if (options.probes !== false) {
-        const probes = await probeHost(host, port, timeoutMs);
+        const probes = await probeHost(host, port, timeoutMs, { lookup });
         result.probes = probes;
         // The main handshake landing on TLS 1.0/1.1 already produced this finding
         const legacy = [probes.tls10 && "TLS 1.0", probes.tls11 && "TLS 1.1"].filter((v): v is string => Boolean(v));
@@ -327,6 +376,11 @@ export async function inspectHost(
     socket.on("error", (err: Error) => {
       clearTimeout(timer);
       result.error = err.message;
+      if (isBlocked(err)) {
+        result.findings.push(refusal(err));
+        resolve(result);
+        return;
+      }
       // A handshake failure here, with every protocol and cipher this runtime has on offer,
       // usually means the server only speaks something it cannot (RC4, 3DES, SSLv3)
       const hint = /handshake failure|no shared cipher|unsupported protocol|wrong version number/i.test(err.message)
@@ -348,9 +402,10 @@ export async function inspectHost(
 
 // ── HSTS check via HTTP HEAD ──────────────────────────────────────────────────
 
-export async function checkHsts(host: string, port: number = 443): Promise<{ enabled: boolean; maxAge?: number; includesSubdomains?: boolean }> {
+export async function checkHsts(host: string, port: number = 443, options: { allowPrivate?: boolean } = {}): Promise<{ enabled: boolean; maxAge?: number; includesSubdomains?: boolean }> {
   try {
-    const res = await fetch(`https://${host}:${port}/`, {
+    // The same addresses as the handshake; a redirect is never followed
+    const res = await guardedFetch(egressPolicy(options.allowPrivate))(`https://${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}/`, {
       method: "HEAD",
       redirect: "manual",
       signal: AbortSignal.timeout(8_000),

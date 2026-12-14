@@ -66,16 +66,17 @@ const WEAK_FAMILIES: { name: string; ciphers: string }[] = [
   { name: "EXPORT", ciphers: "EXPORT:@SECLEVEL=0" },
 ];
 
-export async function probeHost(host: string, port: number, timeoutMs: number): Promise<ProbeResult> {
+/** `connect` goes into every handshake: the gateway's checked lookup. */
+export async function probeHost(host: string, port: number, timeoutMs: number, connect: Pick<tls.ConnectionOptions, "lookup"> = {}): Promise<ProbeResult> {
   const result: ProbeResult = { weakCiphers: [], notTested: [] };
   const tls12 = { minVersion: "TLSv1.2" as const, maxVersion: "TLSv1.2" as const };
   const [tls10, tls11, tls13, staticRsa, dhe, ...weak] = await Promise.all([
-    attempt(host, port, { minVersion: "TLSv1", maxVersion: "TLSv1", ciphers: LEGACY }, timeoutMs),
-    attempt(host, port, { minVersion: "TLSv1.1", maxVersion: "TLSv1.1", ciphers: LEGACY }, timeoutMs),
-    attempt(host, port, { minVersion: "TLSv1.3", maxVersion: "TLSv1.3" }, timeoutMs),
-    attempt(host, port, { ...tls12, ciphers: "kRSA:@SECLEVEL=0" }, timeoutMs),
-    attempt(host, port, { ...tls12, ciphers: "kDHE:@SECLEVEL=0" }, timeoutMs),
-    ...WEAK_FAMILIES.map((family) => attempt(host, port, { minVersion: "TLSv1", maxVersion: "TLSv1.2", ciphers: family.ciphers }, timeoutMs)),
+    attempt(host, port, { ...connect, minVersion: "TLSv1", maxVersion: "TLSv1", ciphers: LEGACY }, timeoutMs),
+    attempt(host, port, { ...connect, minVersion: "TLSv1.1", maxVersion: "TLSv1.1", ciphers: LEGACY }, timeoutMs),
+    attempt(host, port, { ...connect, minVersion: "TLSv1.3", maxVersion: "TLSv1.3" }, timeoutMs),
+    attempt(host, port, { ...connect, ...tls12, ciphers: "kRSA:@SECLEVEL=0" }, timeoutMs),
+    attempt(host, port, { ...connect, ...tls12, ciphers: "kDHE:@SECLEVEL=0" }, timeoutMs),
+    ...WEAK_FAMILIES.map((family) => attempt(host, port, { ...connect, minVersion: "TLSv1", maxVersion: "TLSv1.2", ciphers: family.ciphers }, timeoutMs)),
   ]);
 
   result.tls10 = tls10!.ok;
