@@ -1,5 +1,11 @@
 # @guardbee/guard-core
 
+## 1.11.2
+
+### Patch Changes
+
+- [#364](https://github.com/GuardBee/guardbee-mcp/pull/364) [`3ebb926`](https://github.com/GuardBee/guardbee-mcp/commit/3ebb92677d68119b250741a64f8f5a7f7ce7faf7) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `canonicalJson` no longer drops an object key named `__proto__` (GHSA-2w2g-948g-8gxf). A tool whose schema or annotations held such a key hashed as if it were not there, so a change under it went unnoticed by persistent pins, the drift check and rug-pull baselines. Such a tool now hashes differently once and is reported as changed the first time it is listed again. Every other hash stays the same.
+
 ## 1.11.1
 
 ### Patch Changes

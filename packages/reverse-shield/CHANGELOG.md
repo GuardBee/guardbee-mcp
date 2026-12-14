@@ -1,5 +1,13 @@
 # @guardbee/mcp-reverse-shield
 
+## 0.8.2
+
+### Patch Changes
+
+- [#363](https://github.com/GuardBee/guardbee-mcp/pull/363) [`6aad44a`](https://github.com/GuardBee/guardbee-mcp/commit/6aad44aa04871c8c411d710d6f1d8e81bb700582) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `scan_artifact` opens a `baseline` only when it is a `.json` file, and a baseline that cannot be used is reported by its path and the reason, never with the text the JSON engine quoted from the file (GHSA-qh6j-h84h-v4qp). A baseline larger than 16 MiB, or one that is not a regular file, is refused before it is read.
+- Updated dependencies [[`3ebb926`](https://github.com/GuardBee/guardbee-mcp/commit/3ebb92677d68119b250741a64f8f5a7f7ce7faf7)]:
+  - @guardbee/guard-core@1.11.2
+
 ## 0.8.1
 
 ### Patch Changes
