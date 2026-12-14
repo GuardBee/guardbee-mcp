@@ -2,7 +2,9 @@ import type { ThreatCategoryKey } from "./frameworks.js";
 
 /**
  * Where GuardBee's controls and findings sit in the frameworks AI governance
- * is audited against: the EU AI Act, ISO/IEC 42001, SOC 2 and the NIST AI RMF.
+ * is audited against: the EU AI Act, ISO/IEC 42001, SOC 2, the NIST AI RMF,
+ * and the data protection laws that apply to what agents touch: the GDPR and
+ * Türkiye's KVKK (Law No. 6698).
  *
  * These tables are GuardBee's reading of the texts, versioned in
  * COMPLIANCE_MAPPING_VERSION. They show which requirement a control or a
@@ -10,9 +12,9 @@ import type { ThreatCategoryKey } from "./frameworks.js";
  * compliance with anything. Every entry cites the article or control it
  * refers to.
  */
-export const COMPLIANCE_MAPPING_VERSION = "2026-10";
+export const COMPLIANCE_MAPPING_VERSION = "2026-12";
 
-export type ComplianceFrameworkId = "eu-ai-act" | "iso42001" | "soc2" | "nist-ai-rmf";
+export type ComplianceFrameworkId = "eu-ai-act" | "iso42001" | "soc2" | "nist-ai-rmf" | "gdpr" | "kvkk";
 
 export interface ComplianceControl {
   id: string;
@@ -188,11 +190,81 @@ const NIST_AI_RMF: ComplianceFramework = {
   },
 };
 
+const GDPR: ComplianceFramework = {
+  id: "gdpr",
+  name: "GDPR",
+  edition: "Regulation (EU) 2016/679",
+  controls: controls([
+    ["Art. 5(1)(c)", "Data minimisation", "Regulation (EU) 2016/679, Article 5(1)(c)"],
+    ["Art. 5(1)(f)", "Integrity and confidentiality", "Regulation (EU) 2016/679, Article 5(1)(f)"],
+    ["Art. 5(2)", "Accountability: able to demonstrate compliance", "Regulation (EU) 2016/679, Article 5(2)"],
+    ["Art. 25", "Data protection by design and by default", "Regulation (EU) 2016/679, Article 25"],
+    ["Art. 28(1)", "Processors providing sufficient guarantees", "Regulation (EU) 2016/679, Article 28(1)"],
+    ["Art. 32", "Security of processing", "Regulation (EU) 2016/679, Article 32 (incl. 32(1)(b): confidentiality, integrity, availability and resilience)"],
+    ["Art. 32(1)(a)", "Pseudonymisation and encryption of personal data", "Regulation (EU) 2016/679, Article 32(1)(a)"],
+    ["Art. 33", "Personal data breach: notification and documentation", "Regulation (EU) 2016/679, Article 33 (incl. 33(5): documenting breaches)"],
+  ]),
+  findings: {
+    directInjection: ["Art. 32", "Art. 5(1)(f)"],
+    indirectInjection: ["Art. 32", "Art. 5(1)(f)"],
+    promptLeak: ["Art. 32", "Art. 5(1)(f)"],
+    toolPoisoning: ["Art. 28(1)", "Art. 32"],
+    rugPull: ["Art. 28(1)", "Art. 32"],
+    dataLeak: ["Art. 5(1)(f)", "Art. 32", "Art. 33"],
+    excessiveAgency: ["Art. 25", "Art. 32"],
+    consumption: ["Art. 32"],
+  },
+  capabilities: {
+    auditLog: ["Art. 5(2)", "Art. 33"],
+    humanApproval: ["Art. 25", "Art. 32"],
+    accessControl: ["Art. 25", "Art. 32"],
+    supplyChain: ["Art. 28(1)"],
+    dataMasking: ["Art. 5(1)(c)", "Art. 25", "Art. 32(1)(a)"],
+    monitoring: ["Art. 32", "Art. 33"],
+  },
+};
+
+const KVKK: ComplianceFramework = {
+  id: "kvkk",
+  name: "KVKK",
+  edition: "Law No. 6698 on the Protection of Personal Data (Kişisel Verilerin Korunması Kanunu)",
+  controls: controls([
+    ["Art. 4(2)(ç)", "Processing limited to and proportionate for its purpose (sınırlı ve ölçülü olma)", "Law No. 6698 (KVKK), Article 4(2)(ç)"],
+    ["Art. 12(1)(a)", "Preventing unlawful processing (hukuka aykırı işlenmesini önlemek)", "Law No. 6698 (KVKK), Article 12(1)(a)"],
+    ["Art. 12(1)(b)", "Preventing unlawful access (hukuka aykırı erişilmesini önlemek)", "Law No. 6698 (KVKK), Article 12(1)(b)"],
+    ["Art. 12(1)(c)", "Safekeeping of personal data (muhafazasını sağlamak)", "Law No. 6698 (KVKK), Article 12(1)(c)"],
+    ["Art. 12(2)", "Joint responsibility with data processors (veri işleyenle müşterek sorumluluk)", "Law No. 6698 (KVKK), Article 12(2)"],
+    ["Art. 12(3)", "Audits of the measures (denetim)", "Law No. 6698 (KVKK), Article 12(3)"],
+    ["Art. 12(5)", "Breach notification to the data subject and the Board (ihlal bildirimi)", "Law No. 6698 (KVKK), Article 12(5); Board Decision 2019/10 (72 hours)"],
+    ["Security Guide", "Technical measures: logging, access control, data masking, attack detection", "KVKK Board, Personal Data Security Guide (Technical and Organisational Measures)"],
+  ]),
+  findings: {
+    directInjection: ["Art. 12(1)(a)", "Security Guide"],
+    indirectInjection: ["Art. 12(1)(a)", "Security Guide"],
+    promptLeak: ["Art. 12(1)(b)", "Art. 12(1)(c)"],
+    toolPoisoning: ["Art. 12(2)", "Art. 12(1)(a)"],
+    rugPull: ["Art. 12(2)", "Art. 12(1)(a)"],
+    dataLeak: ["Art. 12(1)(b)", "Art. 12(1)(c)", "Art. 12(5)"],
+    excessiveAgency: ["Art. 12(1)(a)", "Art. 4(2)(ç)"],
+    consumption: ["Art. 12(1)(c)"],
+  },
+  capabilities: {
+    auditLog: ["Art. 12(3)", "Security Guide"],
+    humanApproval: ["Art. 12(1)(a)"],
+    accessControl: ["Art. 12(1)(b)", "Security Guide"],
+    supplyChain: ["Art. 12(2)"],
+    dataMasking: ["Art. 4(2)(ç)", "Art. 12(1)(b)", "Security Guide"],
+    monitoring: ["Art. 12(5)", "Art. 12(3)", "Security Guide"],
+  },
+};
+
 export const COMPLIANCE_FRAMEWORKS: Record<ComplianceFrameworkId, ComplianceFramework> = {
   "eu-ai-act": EU_AI_ACT,
   iso42001: ISO_42001,
   soc2: SOC2,
   "nist-ai-rmf": NIST_AI_RMF,
+  gdpr: GDPR,
+  kvkk: KVKK,
 };
 
 export const COMPLIANCE_FRAMEWORK_IDS = Object.keys(COMPLIANCE_FRAMEWORKS) as ComplianceFrameworkId[];

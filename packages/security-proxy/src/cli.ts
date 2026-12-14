@@ -99,7 +99,7 @@ function parseDate(value: string, name: string): Date {
 function report(args: string[]): void {
   const file = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
   if (!file) {
-    throw new Error("Usage: guardbee-proxy report <audit.jsonl> [--days 30 | --from 2026-10-01 --to 2026-11-01] [--format md|html|json] [--lang en|tr] [--framework eu-ai-act|iso42001|soc2|nist-ai-rmf] [--key ed25519.pem] [--out report.html]");
+    throw new Error("Usage: guardbee-proxy report <audit.jsonl> [--days 30 | --from 2026-10-01 --to 2026-11-01] [--format md|html|json] [--lang en|tr] [--framework eu-ai-act|iso42001|soc2|nist-ai-rmf|gdpr|kvkk] [--key ed25519.pem] [--out report.html]");
   }
   const to = flag(args, "--to") ? parseDate(flag(args, "--to")!, "--to") : new Date();
   const from = flag(args, "--from") ? parseDate(flag(args, "--from")!, "--from") : new Date(to.getTime() - Number(flag(args, "--days") ?? 30) * 86_400_000);
@@ -251,7 +251,7 @@ Usage:
   guardbee-proxy aibom [--config <file>] [--out aibom.cdx.json]
                                                    CycloneDX 1.6 AI bill of materials: servers, pinned tools, LLM routes
   guardbee-proxy report <audit.jsonl> [--days 30 | --from <date> --to <date>] [--format md|html|json]
-                 [--lang en|tr] [--framework eu-ai-act|iso42001|soc2|nist-ai-rmf] [--key ed25519.pem] [--out <file>]
+                 [--lang en|tr] [--framework eu-ai-act|iso42001|soc2|nist-ai-rmf|gdpr|kvkk] [--key ed25519.pem] [--out <file>]
                                                    Signed OWASP / MITRE ATLAS report from an audit log
   guardbee-proxy verify-report <report> [--pubkey ed25519.pub.pem]
                                                    Check a report's signature
