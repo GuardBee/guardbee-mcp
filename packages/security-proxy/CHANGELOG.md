@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.52.0
+
+### Minor Changes
+
+- [#395](https://github.com/GuardBee/guardbee-mcp/pull/395) [`a57e6df`](https://github.com/GuardBee/guardbee-mcp/commit/a57e6dfd287a762eb95a8356ca2ca4bca89cded0) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `tenant` for one gateway per tenant: `tenant.id` is written into every audit event (inside its hash) and keeps the tenant's Redis keys (`{<keyPrefix>:tenant:<id>}`), tool pins and upstream tokens apart from other tenants' gateways sharing the same Redis or disk; with `listen.oidc`, `tenant.claim` (and `value`) refuses tokens the same identity provider issued for another tenant, with an `auth:tenant_mismatch` audit event. Without `tenant`, nothing changes.
+
 ## 1.51.0
 
 ### Minor Changes
