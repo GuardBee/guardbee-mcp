@@ -1,5 +1,5 @@
 import type http from "http";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import {
   MODEL_PII,
   MODEL_PII_REPLACEMENT,
@@ -95,10 +95,7 @@ class HttpError extends Error {
   }
 }
 
-// Keys are compared as fixed-length MACs under a key that lives only in this process,
-// so timingSafeEqual can compare them; keys are random tokens, not passwords to stretch.
-const compareKey = randomBytes(32);
-const digest = (value: string) => createHmac("sha256", compareKey).update(value).digest();
+const digest = (value: string) => createHash("sha256").update(value).digest();
 
 function readBody(req: http.IncomingMessage): Promise<Json> {
   return new Promise((resolve, reject) => {

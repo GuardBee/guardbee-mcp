@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 
 /** Who is calling over HTTP. API keys carry no user; OIDC tokens do. */
@@ -36,10 +36,7 @@ export interface TenantMismatch {
 
 export type Authenticate = (authorization: string | undefined) => Promise<Identity | null>;
 
-// Keys are compared as fixed-length MACs under a key that lives only in this process,
-// so timingSafeEqual can compare them; keys are random tokens, not passwords to stretch.
-const compareKey = randomBytes(32);
-const digest = (value: string) => createHmac("sha256", compareKey).update(value).digest();
+const digest = (value: string) => createHash("sha256").update(value).digest();
 
 function bearer(authorization: string | undefined): string | null {
   const match = /^Bearer\s+(.+)$/i.exec(authorization ?? "");
