@@ -1,5 +1,11 @@
 # @guardbee/mcp-config-auditor
 
+## 0.14.0
+
+### Minor Changes
+
+- [#390](https://github.com/GuardBee/guardbee-mcp/pull/390) [`9e91620`](https://github.com/GuardBee/guardbee-mcp/commit/9e916209f57dd81c0b975140ab93285ba0b83804) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `--upload` and `--allowlist-from-dashboard` read the API key from the file `GUARDBEE_API_KEY_FILE` names when `GUARDBEE_API_KEY` is not set, and warn when that file is readable by other users. The fleet install scripts in `deploy/mdm` (Jamf and other macOS MDMs, Intune, Linux) use it, so the key is never in a scheduled-task definition or a process listing.
+
 ## 0.13.0
 
 ### Minor Changes
