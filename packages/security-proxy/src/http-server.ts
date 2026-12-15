@@ -122,7 +122,19 @@ export async function startHttpGateway(
   const sessions = new Map<string, Session>();
   // One set of quota counters for every session of this process (or of every replica, with state.backend: redis)
   const quotas = new QuotaStore(Date.now, options.counters);
-  const tokenAuth = options.authenticate ?? createAuthenticator(listen.apiKeys, listen.oidc);
+  const tokenAuth =
+    options.authenticate ??
+    createAuthenticator(listen.apiKeys, listen.oidc, {
+      // A valid token from the same identity provider, for another tenant
+      onTenantMismatch: ({ user, claimed }) =>
+        audit.log({
+          ts: new Date().toISOString(),
+          type: "blocked",
+          ruleId: "auth:tenant_mismatch",
+          ...(user ? { user } : {}),
+          reason: claimed === undefined ? `token has no ${listen.oidc?.tenant?.claim} claim` : `token for tenant ${JSON.stringify(claimed)}`,
+        }),
+    });
   // The directory adds groups to a known user; it never makes a caller known
   const directory = listen.ldap ? createDirectory(listen.ldap, options.ldapClient) : null;
   const groupsFor = (user: string | undefined, groups: string[]) => withDirectoryGroups(directory, listen.ldap?.onError ?? "deny", user, groups);

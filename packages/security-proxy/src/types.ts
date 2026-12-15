@@ -64,6 +64,8 @@ export function isHttpUpstream(config: UpstreamConfig): config is HttpUpstreamCo
 
 export type AuditConfig = {
   enabled: boolean;
+  /** tenant.id: written into every event (inside its hash), so a shared SIEM can tell tenants apart. */
+  tenant?: string;
   /** console: stderr with a prefix; file: filePath; stdout: bare JSON lines for log collectors (Cloud Logging, Kubernetes). */
   sink: "console" | "file" | "stdout";
   filePath?: string;
@@ -212,6 +214,8 @@ export type InterceptResult =
 
 export type AuditEvent = {
   ts: string;
+  /** The gateway's tenant.id, when it has one. */
+  tenant?: string;
   type: "tool_call" | "tool_response" | "blocked" | "warn" | "toxic_flow" | "resource_read" | "approval";
   /** MCP session (HTTP mode); absent over stdio, where the process is the session. */
   sessionId?: string;

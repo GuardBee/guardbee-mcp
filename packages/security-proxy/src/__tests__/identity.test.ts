@@ -4,7 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { AuditLogger } from "../audit/logger.js";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { AuditLogger, verifyAuditFiles } from "../audit/logger.js";
 import { createAuthenticator, type OidcConfig } from "../auth.js";
 import { parseGatewayYaml, type GatewayConfig } from "../gateway/config.js";
 import { startHttpGateway } from "../http-server.js";
@@ -113,6 +116,19 @@ describe("authenticator", () => {
     for (const t of refused) expect(await auth(`Bearer ${t}`)).toBeNull();
   });
 
+  it("with a tenant claim, accepts only that tenant's tokens and reports the others", async () => {
+    const idp = await identityProvider();
+    const mismatches: unknown[] = [];
+    const auth = createAuthenticator([], oidc(idp.issuer, { tenant: { claim: "tid", value: "acme" } }), { onTenantMismatch: (m) => mismatches.push(m) });
+    expect(await auth(`Bearer ${await token(idp.issuer, { sub: "ayse", tid: "acme" })}`)).toMatchObject({ via: "oidc", user: "ayse" });
+    expect(await auth(`Bearer ${await token(idp.issuer, { sub: "mallory", tid: "globex" })}`)).toBeNull();
+    expect(await auth(`Bearer ${await token(idp.issuer, { sub: "nobody" })}`)).toBeNull();
+    expect(await auth(`Bearer ${await token(idp.issuer, { sub: "eve", tid: ["acme"] })}`)).toBeNull();
+    // A token that fails its signature check is not a tenant mismatch: nothing about it is trusted
+    expect(await auth(`Bearer ${await token(idp.issuer, { sub: "x", tid: "globex" }, { key: stranger })}`)).toBeNull();
+    expect(mismatches).toEqual([{ user: "mallory", claimed: "globex" }, { user: "nobody" }, { user: "eve" }]);
+  });
+
   it("accepts an API key next to OIDC", async () => {
     const idp = await identityProvider();
     const auth = createAuthenticator(["ops-key"], oidc(idp.issuer));
@@ -121,13 +137,13 @@ describe("authenticator", () => {
 });
 
 describe("HTTP gateway with OIDC", () => {
-  async function gateway(overrides: Partial<GatewayConfig> = {}) {
+  async function gateway(overrides: Partial<GatewayConfig> = {}, oidcExtra: Partial<OidcConfig> = {}) {
     const idp = await identityProvider();
     const crm = fakeUpstream("crm", [{ name: "export_all", returns: "exported" }, { name: "search", returns: "3 results" }]);
     const logger = new AuditLogger({ enabled: false, sink: "console" });
     const events: AuditEvent[] = [];
     vi.spyOn(logger, "log").mockImplementation((event) => void events.push(event));
-    const listen = { transport: "http" as const, host: "127.0.0.1", port: 0, path: "/mcp", apiKeys: [], oidc: oidc(idp.issuer), maxSessions: 10 };
+    const listen = { transport: "http" as const, host: "127.0.0.1", port: 0, path: "/mcp", apiKeys: [], oidc: oidc(idp.issuer, oidcExtra), maxSessions: 10 };
     const gw = await startHttpGateway([crm], gatewayConfig(overrides), logger, listen);
     cleanups.push(() => gw.close());
     return { gw, idp, crm, events };
@@ -173,6 +189,23 @@ describe("HTTP gateway with OIDC", () => {
     expect(events).toContainEqual(expect.objectContaining({ type: "blocked", user: "ali@acme.test", ruleId: "no-exports" }));
   });
 
+  it("refuses a token the same provider issued for another tenant, and logs the attempt", async () => {
+    const { gw, idp, events } = await gateway({}, { tenant: { claim: "tid", value: "acme" } });
+    const ayse = await connect(gw.url, await token(idp.issuer, { sub: "ayse", tid: "acme" }));
+    expect((await ayse.listTools()).tools.length).toBeGreaterThan(0);
+
+    const post = async (bearer: string) =>
+      fetch(gw.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "x", version: "0" } } }),
+      });
+    expect((await post(await token(idp.issuer, { sub: "mallory", tid: "globex" }))).status).toBe(401);
+    expect((await post(await token(idp.issuer, { sub: "nobody" }))).status).toBe(401);
+    expect(events).toContainEqual(expect.objectContaining({ type: "blocked", ruleId: "auth:tenant_mismatch", user: "mallory", reason: 'token for tenant "globex"' }));
+    expect(events).toContainEqual(expect.objectContaining({ ruleId: "auth:tenant_mismatch", user: "nobody", reason: "token has no tid claim" }));
+  });
+
   it("does not let another user's token continue a session", async () => {
     const { gw, idp } = await gateway();
     const transport = new StreamableHTTPClientTransport(new URL(gw.url), {
@@ -215,5 +248,71 @@ describe("listen.oidc config", () => {
   it("parses user and group in rules", () => {
     const config = parseGatewayYaml(`${base}rules:\n  - match: { group: finance, user: "*@acme.test" }\n    action: allow\n`);
     expect(config.rules[0]?.match).toEqual({ group: "finance", user: "*@acme.test" });
+  });
+});
+
+describe("tenant", () => {
+  const base = "version: 1\nupstreams:\n  crm:\n    command: node\n";
+  const http = "listen:\n  transport: http\n  oidc:\n    issuer: https://login.acme.test\n    audience: guardbee-gateway\n";
+  const redis = "state:\n  backend: redis\n  url: redis://127.0.0.1:6379\n";
+
+  it("binds tokens to the tenant and keeps Redis keys, pins and upstream tokens apart", () => {
+    const previous = process.env["GB_TEST_KEY"];
+    process.env["GB_TEST_KEY"] = Buffer.alloc(32, 7).toString("base64");
+    try {
+      const config = parseGatewayYaml(
+        `${base}tenant:\n  id: acme\n  claim: tid\n  value: 9188040d-6c67-4c5b-b112-36a304b66dad\n${http}${redis}upstreamAuth:\n  publicUrl: https://gw.acme.test\n  encryptionKeyEnv: GB_TEST_KEY\n`,
+      );
+      expect(config.listen).toMatchObject({ oidc: { tenant: { claim: "tid", value: "9188040d-6c67-4c5b-b112-36a304b66dad" } } });
+      expect(config.state?.keyPrefix).toBe("guardbee:tenant:acme");
+      expect(config.audit.tenant).toBe("acme");
+      expect(config.pins?.file).toBe(path.join(os.homedir(), ".guardbee", "pins.acme.json"));
+      expect(config.upstreamAuth?.tokenFile).toBe(path.join(os.homedir(), ".guardbee", "upstream-tokens.acme.enc"));
+      expect(config.tenant).toEqual({ id: "acme", claim: "tid", value: "9188040d-6c67-4c5b-b112-36a304b66dad" });
+    } finally {
+      if (previous === undefined) delete process.env["GB_TEST_KEY"];
+      else process.env["GB_TEST_KEY"] = previous;
+    }
+  });
+
+  it("keeps files that are set, defaults value to id, and changes nothing without a tenant", () => {
+    const set = parseGatewayYaml(`${base}tenant:\n  id: acme\n  claim: org_id\n${http}pins:\n  file: /data/pins.json\n`);
+    expect(set.pins?.file).toBe("/data/pins.json");
+    expect(set.listen).toMatchObject({ oidc: { tenant: { claim: "org_id", value: "acme" } } });
+    // id alone: audit tag and separate keys, tokens checked by issuer and audience only
+    const tagOnly = parseGatewayYaml(`${base}tenant:\n  id: acme\n${http}`);
+    expect(tagOnly.listen).not.toHaveProperty("oidc.tenant");
+    const none = parseGatewayYaml(`${base}${http}${redis}`);
+    expect(none.state?.keyPrefix).toBe("guardbee");
+    expect(none.audit.tenant).toBeUndefined();
+    expect(none.pins).toBeUndefined();
+    expect(none.tenant).toBeUndefined();
+  });
+
+  it("refuses a claim without OIDC, a value without a claim, and an id that is not a key segment", () => {
+    expect(() => parseGatewayYaml(`${base}tenant:\n  id: acme\n  claim: tid\n`)).toThrow(/tenant.claim: tenant.claim checks OIDC tokens: set listen.oidc/);
+    expect(() => parseGatewayYaml(`${base}tenant:\n  id: acme\n  value: x\n${http}`)).toThrow(/tenant.value: value needs claim/);
+    expect(() => parseGatewayYaml(`${base}tenant:\n  id: "acme:prod"\n`)).toThrow(/tenant.id/);
+    expect(() => parseGatewayYaml(`${base}tenant:\n  id: acme\n  other: 1\n`)).toThrow(/tenant/);
+  });
+
+  it("writes the tenant into every audit event, inside the hash chain", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gb-tenant-"));
+    try {
+      const filePath = path.join(dir, "audit.jsonl");
+      const logger = new AuditLogger({ enabled: true, sink: "file", filePath, tenant: "acme" });
+      logger.log({ ts: "2026-12-15T10:00:00.000Z", type: "tool_call", tool: "crm__search" });
+      logger.log({ ts: "2026-12-15T10:00:01.000Z", type: "blocked", tool: "crm__export_all", ruleId: "no-exports" });
+      await logger.close();
+      const text = fs.readFileSync(filePath, "utf8");
+      const events = text.trim().split("\n").map((line) => JSON.parse(line) as AuditEvent);
+      expect(events.map((e) => e.tenant)).toEqual(["acme", "acme"]);
+      expect(verifyAuditFiles([{ name: "audit.jsonl", text }])).toMatchObject({ ok: true, events: 2 });
+      // Changing the tenant of a recorded event breaks the chain
+      const forged = text.replace('"tenant":"acme"', '"tenant":"globex"');
+      expect(verifyAuditFiles([{ name: "audit.jsonl", text: forged }])).toMatchObject({ ok: false, line: 1 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

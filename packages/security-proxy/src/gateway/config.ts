@@ -4,6 +4,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { LOCKFILE_NAME, lockedServerConfig, gatewayConfigDigest, toPosixPath, SAFETY_CATEGORIES, checkTopicReferences, judgeConfigIssue, policyShape, type ServerLaunchConfig, type SafetyCategory, type SafetyFormat, type TopicDefinition } from "@guardbee/guard-core";
 import type { UpstreamAuth } from "./upstream-auth.js";
+import { defaultPinFile } from "./pin-store.js";
 import { loadProxyConfig } from "../config.js";
 import os from "os";
 import type { AuditConfig, HttpTransport, McpServerConfig, ProxyConfig, UpstreamConfig, UpstreamNetworkConfig, UpstreamProtocol } from "../types.js";
@@ -113,6 +114,8 @@ export interface GatewayConfig {
   contentSafety?: ContentSafetyConfig;
   /** Consent page and token store for upstreams.<name>.auth (oauth-per-user). */
   upstreamAuth?: { publicUrl: string; encryptionKey: Buffer; tokenFile: string };
+  /** The one tenant this gateway serves (see tenantSchema). */
+  tenant?: { id: string; claim?: string; value?: string };
 }
 
 /**
@@ -536,9 +539,27 @@ const listenSchema = z
   })
   .strict();
 
+/**
+ * One gateway per tenant: `id` tags every audit event and keeps this tenant's
+ * Redis keys, tool pins and upstream tokens apart from other tenants' gateways
+ * sharing the same Redis or disk; `claim` (with listen.oidc) refuses tokens
+ * the same identity provider issued for another tenant.
+ */
+const tenantSchema = z
+  .object({
+    id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/, "letters, digits, _ . - (up to 64), starting with a letter or digit"),
+    /** The token claim naming the tenant: tid (Entra ID), org_id (Auth0, Okta), hd (Google Workspace)… */
+    claim: z.string().min(1).optional(),
+    /** The claim's value for this tenant; default id. */
+    value: z.string().min(1).optional(),
+  })
+  .strict()
+  .refine((t) => t.value === undefined || t.claim !== undefined, { message: "value needs claim", path: ["value"] });
+
 const yamlSchema = z
   .object({
     version: z.literal(1),
+    tenant: tenantSchema.optional(),
     /** strict: unverified packages do not start and checks that cannot run refuse (see profile.ts). */
     profile: z.enum(PROFILES).optional(),
     upstreams: z.record(z.string(), upstreamSchema).default({}).superRefine((upstreams, ctx) => {
@@ -749,6 +770,9 @@ const yamlSchema = z
     if (lockOn && value.interceptors?.definitionDrift?.enabled === false) {
       ctx.addIssue({ code: "custom", path: ["lock"], message: "the lock is checked through the tool definition pins: it needs interceptors.definitionDrift enabled" });
     }
+    if (value.tenant?.claim && !value.listen.oidc) {
+      ctx.addIssue({ code: "custom", path: ["tenant", "claim"], message: "tenant.claim checks OIDC tokens: set listen.oidc" });
+    }
     if (Object.keys(value.upstreams).length === 0 && !value.llm && !value.hooks && !value.a2a) {
       ctx.addIssue({ code: "custom", path: ["upstreams"], message: "at least one upstream is required (or an llm, a2a or hooks section)" });
     }
@@ -846,12 +870,16 @@ function interpolateUpstream(
   };
 }
 
+function defaultTokenFile(): string {
+  return path.join(os.homedir(), ".guardbee", "upstream-tokens.enc");
+}
+
 function resolveUpstreamAuthConfig(config: { publicUrl: string; encryptionKeyEnv: string; tokenFile?: string }): NonNullable<GatewayConfig["upstreamAuth"]> {
   const raw = process.env[config.encryptionKeyEnv];
   if (!raw) throw new Error(`Environment variable ${config.encryptionKeyEnv} (upstreamAuth.encryptionKeyEnv) is not set`);
   const encryptionKey = Buffer.from(raw, "base64");
   if (encryptionKey.length !== 32) throw new Error(`upstreamAuth.encryptionKeyEnv: ${config.encryptionKeyEnv} must be 32 bytes, base64 (openssl rand -base64 32)`);
-  return { publicUrl: config.publicUrl.replace(/\/$/, ""), encryptionKey, tokenFile: config.tokenFile ?? path.join(os.homedir(), ".guardbee", "upstream-tokens.enc") };
+  return { publicUrl: config.publicUrl.replace(/\/$/, ""), encryptionKey, tokenFile: config.tokenFile ?? defaultTokenFile() };
 }
 
 function resolveStateKey(name: string): string {
@@ -942,6 +970,9 @@ export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yam
   }
   // The directory password is resolved from the environment, like every other secret
   const { ldap: rawLdap, stateKeyEnv, ...listenRest } = cfg.listen;
+  const tenant = cfg.tenant;
+  // Another tenant's gateway may share this Redis or this disk: keep the keys and files apart
+  const perTenant = (file: string) => (tenant ? file.replace(/(\.[^./]+)$/, `.${tenant.id}$1`) : file);
   return {
     upstreams: Object.fromEntries(
       Object.entries(cfg.upstreams).map(([name, upstream]) => [name, interpolateUpstream(name, upstream)]),
@@ -953,6 +984,7 @@ export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yam
             ...listenRest,
             transport: "http",
             apiKeys: listenRest.apiKeys.map((key) => interpolate(key, "listen.apiKeys")),
+            ...(listenRest.oidc && tenant?.claim ? { oidc: { ...listenRest.oidc, tenant: { claim: tenant.claim, value: tenant.value ?? tenant.id } } } : {}),
             ...(rawLdap ? { ldap: resolveLdap(rawLdap) } : {}),
             ...(stateKeyEnv ? { stateKey: resolveStateKey(stateKeyEnv) } : {}),
           }
@@ -966,16 +998,21 @@ export function parseGatewayYaml(source: string, fileLabel = "guardbee-proxy.yam
     taint: cfg.taint,
     approval: cfg.approval,
     defaults: cfg.defaults,
-    audit: { ...cfg.audit, dashboard: resolveDashboard(cfg.audit.dashboard), exporters: cfg.audit.exporters.map(resolveExporter) },
+    audit: { ...cfg.audit, dashboard: resolveDashboard(cfg.audit.dashboard), exporters: cfg.audit.exporters.map(resolveExporter), ...(tenant ? { tenant: tenant.id } : {}) },
     interceptors: cfg.interceptors,
     ...(cfg.llm ? { llm: resolveLlmConfig(cfg.llm) } : {}),
     ...(cfg.a2a ? { a2a: resolveA2aConfig(cfg.a2a, interpolate) } : {}),
     ...(cfg.ner ? { ner: resolveNer(cfg.ner) } : {}),
-    ...(cfg.pins ? { pins: cfg.pins } : {}),
+    ...(cfg.pins?.file ? { pins: cfg.pins } : tenant && !process.env["GUARDBEE_PINS_FILE"] ? { pins: { file: perTenant(defaultPinFile()) } } : cfg.pins ? { pins: cfg.pins } : {}),
     provenance: cfg.provenance ?? { mode: "warn", offline: false },
     ...(cfg.lock ? { lock: resolveLock(cfg.lock, cfg.upstreams, configFile, rawUpstreams(document)) } : {}),
-    ...(cfg.state && cfg.state.backend === "redis" ? { state: { ...cfg.state, url: interpolate(cfg.state.url!, "state.url") } } : {}),
-    ...(cfg.upstreamAuth ? { upstreamAuth: resolveUpstreamAuthConfig(cfg.upstreamAuth) } : {}),
+    ...(cfg.state && cfg.state.backend === "redis"
+      ? { state: { ...cfg.state, url: interpolate(cfg.state.url!, "state.url"), ...(tenant ? { keyPrefix: `${cfg.state.keyPrefix}:tenant:${tenant.id}` } : {}) } }
+      : {}),
+    ...(cfg.upstreamAuth
+      ? { upstreamAuth: resolveUpstreamAuthConfig({ ...cfg.upstreamAuth, ...(tenant && !cfg.upstreamAuth.tokenFile ? { tokenFile: perTenant(defaultTokenFile()) } : {}) }) }
+      : {}),
+    ...(tenant ? { tenant: { id: tenant.id, ...(tenant.claim ? { claim: tenant.claim, value: tenant.value ?? tenant.id } : {}) } } : {}),
     ...(cfg.classifier ? { classifier: resolveClassifier(cfg.classifier) } : {}),
     ...(cfg.judge ? { judge: { ...cfg.judge, ...(cfg.judge.apiKey ? { apiKey: interpolate(cfg.judge.apiKey, "judge.apiKey") } : {}) } } : {}),
     ...(cfg.contentSafety

@@ -69,6 +69,7 @@ An MCP 2025-era session lives on one replica: the replica that answers `initiali
 Identity and access
 - [ ] `listen.oidc` points at your identity provider over `https://`, with an `audience` only the gateway accepts.
 - [ ] No `listen.apiKeys` alongside OIDC unless a service account needs one; rotate any you keep.
+- [ ] Several tenants: one gateway (Helm release, namespace) per tenant, each with `tenant.id`, and `tenant.claim` when they share an identity provider's issuer.
 - [ ] Group rules for who may call which tools; `approve` for destructive and egress tools.
 
 Secrets

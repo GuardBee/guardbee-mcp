@@ -115,7 +115,7 @@ export class AuditLogger {
 
   log(event: AuditEvent): void {
     if (!this.config.enabled) return;
-    const unhashed: Omit<AuditEvent, "hash"> = { ...this.redact(event), prevHash: this.lastHash };
+    const unhashed: Omit<AuditEvent, "hash"> = { ...(this.config.tenant ? { tenant: this.config.tenant } : {}), ...this.redact(event), prevHash: this.lastHash };
     const hash = chainHash(unhashed);
     this.lastHash = hash;
     const hashed = { ...unhashed, hash };
