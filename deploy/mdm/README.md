@@ -55,7 +55,17 @@ Exit codes: 0 installed (or, on macOS, nobody logged in), 2 bad input, 3 no Node
 
 ## Tested
 
-- [`test/e2e.sh`](test/e2e.sh), against the published auditor and a mock dashboard ([`test/mock-dashboard.mjs`](test/mock-dashboard.mjs)) that accepts only the key from the file: macOS, the LaunchAgent's exact command line with the plist's environment; Linux, `install.sh` as root for another user in a Debian container, then the service's `ExecStart` as that user. Both uploads arrive, with a server configured next to the gateway reported as `proxy_bypass`, and `uninstall` leaves no file behind.
-- `shellcheck` clean; `plutil -lint` on the plist; `systemd-analyze verify` on the units.
-- Windows: parsed and run with `-DryRun` in PowerShell 7 on macOS (the key file, the task's command line, the exit codes). **Not yet run on a Windows machine**: the scheduled task, the ACL and `conhost --headless` are untested.
-- Not tested: `launchctl bootstrap` and `systemctl --user enable` themselves (the tests stop before scheduling), and the MDM consoles.
+[`.github/workflows/mdm-scripts.yml`](../../.github/workflows/mdm-scripts.yml) installs the scripts for real on GitHub's runners, against a mock dashboard ([`test/mock-dashboard.mjs`](test/mock-dashboard.mjs)) that accepts only the key from the key file, with a config that has one server next to the gateway:
+
+| | Ubuntu | macOS | Windows Server |
+|---|---|---|---|
+| Install | as root for another user, with a real systemd user instance (`loginctl enable-linger`) | as the user: `launchctl bootstrap` | as the user: `Register-ScheduledTask` |
+| Key file | `600`, owned by the user | `600` | ACL: the user and SYSTEM only; the key is not in the task definition |
+| Upload | from the service the timer starts | from the LaunchAgent (`RunAtLoad`) | from the task's command line (`conhost --headless`) |
+| Inventory | `proxy_bypass` reported, `summary.bypass` = 1 | same | same |
+| Re-run | "up to date", no second upload | same | |
+| Uninstall | nothing left | nothing left, agent unloaded | task and key removed |
+
+Also `shellcheck`, `systemd-analyze verify`, PowerShell parsing; and [`test/e2e.sh`](test/e2e.sh) runs the macOS and Linux paths locally. Last run: auditor 0.14.1, all three green.
+
+Not tested: the MDM consoles themselves (Jamf, Intune), and on Windows whether the task starts on its own schedule in an interactive session (the runner has none; the test runs the task's action).
