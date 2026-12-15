@@ -42,7 +42,7 @@ export const DECISION_SETTINGS = {
  * lock set for it.
  */
 export const OTHER_SETTINGS = {
-  gateway: ["version", "profile", "hooks", "upstreams", "policy", "listen", "namespaced", "policyVersion", "audit", "llm", "a2a", "ner", "pins", "lock", "provenance", "state", "contentSafety", "upstreamAuth"],
+  gateway: ["version", "profile", "hooks", "upstreams", "policy", "listen", "namespaced", "policyVersion", "audit", "llm", "a2a", "ner", "pins", "lock", "provenance", "state", "contentSafety", "upstreamAuth", "tenant"],
   judge: ["endpoint", "apiKey", "allowRemote", "budgetMs", "cacheSize"],
   classifier: ["url", "token", "modelDir", "timeoutMs"],
 } as const;

@@ -23,6 +23,15 @@ export interface OidcConfig {
   groupsClaim: string;
   /** This gateway's public URL, advertised in the protected resource metadata. */
   resource?: string;
+  /** tenant.claim: only tokens whose `claim` equals `value` are accepted (e.g. Entra ID `tid`, Auth0 `org_id`). */
+  tenant?: { claim: string; value: string };
+}
+
+/** A signed, valid token for another tenant: refused, and worth an audit event. */
+export interface TenantMismatch {
+  user?: string;
+  /** The token's tenant claim (cut to 128 characters), or undefined when it has none. */
+  claimed?: string;
 }
 
 export type Authenticate = (authorization: string | undefined) => Promise<Identity | null>;
@@ -76,7 +85,7 @@ function keySet(oidc: OidcConfig, fetchImpl: typeof fetch): JWTVerifyGetKey {
 export function createAuthenticator(
   apiKeys: readonly string[],
   oidc?: OidcConfig,
-  options: { fetchImpl?: typeof fetch; keys?: JWTVerifyGetKey } = {},
+  options: { fetchImpl?: typeof fetch; keys?: JWTVerifyGetKey; onTenantMismatch?: (mismatch: TenantMismatch) => void } = {},
 ): Authenticate {
   const keyDigests = apiKeys.map(digest);
   const keys = oidc ? (options.keys ?? keySet(oidc, options.fetchImpl ?? fetch)) : null;
@@ -95,6 +104,11 @@ export function createAuthenticator(
     try {
       const { payload } = await jwtVerify(presented, keys, { issuer: oidc.issuer, audience: oidc.audience });
       const user = claimText(payload, oidc.userClaim);
+      if (oidc.tenant && claimText(payload, oidc.tenant.claim) !== oidc.tenant.value) {
+        const claimed = claimText(payload, oidc.tenant.claim)?.slice(0, 128);
+        options.onTenantMismatch?.({ ...(user ? { user } : {}), ...(claimed !== undefined ? { claimed } : {}) });
+        return null;
+      }
       if (!user) return null;
       return { via: "oidc", user, groups: claimList(payload, oidc.groupsClaim), token: presented };
     } catch {
