@@ -33,7 +33,7 @@ export interface InventoryReport {
   collectedAt: string;
   source: { host: string; os: string; user?: string };
   servers: InventoryEntry[];
-  summary: { configs: number; servers: number; shadow: number; unreviewed: number };
+  summary: { configs: number; servers: number; shadow: number; unreviewed: number; bypass: number };
 }
 
 export { redactArgs, sanitizeUrl };
@@ -82,6 +82,8 @@ export function buildInventory(result: DiscoverResult, options: { includeUser?: 
       servers: servers.length,
       shadow: servers.filter((s) => s.findings.includes("shadow_mcp_server")).length,
       unreviewed: servers.filter((s) => s.findings.includes("unreviewed_mcp_server")).length,
+      /** Servers that run next to the GuardBee gateway, so their calls skip its policy and audit log. */
+      bypass: servers.filter((s) => s.findings.includes("proxy_bypass")).length,
     },
   };
 }

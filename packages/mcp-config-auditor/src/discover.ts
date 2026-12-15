@@ -3,6 +3,7 @@ import { homedir, platform } from "os";
 import { join } from "path";
 import { parse as parseToml, TomlError } from "smol-toml";
 import { isScalarRecord, isStringList, jsonErrorMessage, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
+import { findProxyBypass } from "./rules.js";
 import type { ConfigFinding, ParsedServer } from "./types.js";
 
 export interface HostConfigPath {
@@ -465,6 +466,9 @@ export function discoverShadowMcp(options: {
 
     if (options.includeContentAudit && options.contentAudit && host.groups.some((group) => group.servers.length > 0)) {
       findings.push(...options.contentAudit(text, entry.path));
+    } else {
+      // Always, so a fleet inventory shows servers that run next to the gateway instead of behind it
+      for (const group of host.groups) findings.push(...findProxyBypass(group.servers, text, entry.path));
     }
     for (const group of host.groups) {
       for (const server of group.servers) {

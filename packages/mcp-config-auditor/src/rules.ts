@@ -252,7 +252,7 @@ function isGuardBeeProxy(server: ParsedServer): boolean {
  * servers reach the agent directly, so the gateway's policy, masking and audit
  * log never see their calls (OWASP MCP09). Disabled entries are not started.
  */
-function findProxyBypass(servers: ParsedServer[], text: string, file?: string): ConfigFinding[] {
+export function findProxyBypass(servers: ParsedServer[], text: string, file?: string): ConfigFinding[] {
   if (!servers.some(isGuardBeeProxy)) return [];
   return servers
     .filter((server) => !isGuardBeeProxy(server) && !server.disabled)
