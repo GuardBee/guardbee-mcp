@@ -1,3 +1,4 @@
+import { readFileSync, statSync } from "fs";
 import { hostname, platform, userInfo } from "os";
 import { isPinnedVersion, packageSpec, splitPackageSpec } from "./parseConfig.js";
 import { redactArgs, sanitizeUrl } from "@guardbee/guard-core";
@@ -122,4 +123,26 @@ export async function fetchDashboardAllowlist(options: { apiKey: string; url?: s
   if (!response.ok || !body.data) throw new Error(`dashboard allowlist: HTTP ${response.status}${body.error ? ` ${body.error}` : ""}`);
   const list = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
   return { names: list(body.data.names), packages: list(body.data.packages), hosts: list(body.data.hosts) };
+}
+
+/**
+ * The workspace API key: `GUARDBEE_API_KEY`, or the first line of the file `GUARDBEE_API_KEY_FILE`
+ * names. A file keeps the key out of scheduled-task definitions and process listings, which
+ * other users of the machine can read.
+ */
+export function apiKeyFromEnv(env: NodeJS.ProcessEnv = process.env, warn: (line: string) => void = (line) => process.stderr.write(line + "\n")): string | undefined {
+  const direct = env["GUARDBEE_API_KEY"]?.trim();
+  if (direct) return direct;
+  const file = env["GUARDBEE_API_KEY_FILE"];
+  if (!file) return undefined;
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (err) {
+    throw new Error(`GUARDBEE_API_KEY_FILE: cannot read ${file} (${(err as NodeJS.ErrnoException).code ?? String(err)})`);
+  }
+  if (platform() !== "win32" && (statSync(file).mode & 0o077) !== 0) warn(`GUARDBEE_API_KEY_FILE: ${file} is readable by other users; chmod 600 it`);
+  const key = text.split(/\r?\n/)[0]!.trim();
+  if (!key) throw new Error(`GUARDBEE_API_KEY_FILE: ${file} is empty`);
+  return key;
 }

@@ -6,7 +6,7 @@ import http from "http";
 import { promisify } from "util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultHostConfigPaths, discoverShadowMcp, parseHostConfig, stripJsonc } from "../discover.js";
-import { allowlistUrlFor, buildInventory, fetchDashboardAllowlist, inventoryKey, redactArgs, sanitizeUrl, uploadInventory } from "../inventory.js";
+import { allowlistUrlFor, apiKeyFromEnv, buildInventory, fetchDashboardAllowlist, inventoryKey, redactArgs, sanitizeUrl, uploadInventory } from "../inventory.js";
 
 let home: string;
 beforeEach(() => {
@@ -75,6 +75,26 @@ describe("inventory", () => {
       "API_TOKEN=[redacted]",
     ]);
     expect(sanitizeUrl(`https://user:${"pa" + "ss"}@mcp.acme.com/sse?token=abc&team=x#frag`)).toBe("https://mcp.acme.com/sse?token=%E2%80%A6&team=%E2%80%A6");
+  });
+
+  it("reads the API key from GUARDBEE_API_KEY, or from the file GUARDBEE_API_KEY_FILE names", () => {
+    const file = join(home, "api-key");
+    writeFileSync(file, "gb_fromfile\r\nignored\n", { mode: 0o600 });
+    const warnings: string[] = [];
+    const warn = (line: string) => warnings.push(line);
+    expect(apiKeyFromEnv({ GUARDBEE_API_KEY: "gb_direct", GUARDBEE_API_KEY_FILE: file }, warn)).toBe("gb_direct");
+    expect(apiKeyFromEnv({ GUARDBEE_API_KEY_FILE: file }, warn)).toBe("gb_fromfile");
+    expect(apiKeyFromEnv({}, warn)).toBeUndefined();
+    expect(warnings).toEqual([]);
+    expect(() => apiKeyFromEnv({ GUARDBEE_API_KEY_FILE: join(home, "missing") }, warn)).toThrow(/cannot read .*ENOENT/);
+    writeFileSync(join(home, "empty"), "\n", { mode: 0o600 });
+    expect(() => apiKeyFromEnv({ GUARDBEE_API_KEY_FILE: join(home, "empty") }, warn)).toThrow(/is empty/);
+    if (process.platform !== "win32") {
+      const open = join(home, "open-key");
+      writeFileSync(open, "gb_open\n", { mode: 0o644 });
+      expect(apiKeyFromEnv({ GUARDBEE_API_KEY_FILE: open }, warn)).toBe("gb_open");
+      expect(warnings).toEqual([`GUARDBEE_API_KEY_FILE: ${open} is readable by other users; chmod 600 it`]);
+    }
   });
 
   it("marks servers that run next to the GuardBee gateway, without the content audit", () => {

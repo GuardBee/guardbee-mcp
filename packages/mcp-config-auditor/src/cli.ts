@@ -6,7 +6,7 @@ import { configFilePath, loadConfig } from "./config.js";
 import { buildSarif } from "./sarif.js";
 import { discoverHostMcp, loadAllowlistFile, scanConfigFile, scanDirectory, scanInventory, type Allowlist } from "./scanner.js";
 import { parseAllowlist } from "./discover.js";
-import { allowlistUrlFor, buildInventory, fetchDashboardAllowlist, inventoryKey, uploadInventory } from "./inventory.js";
+import { allowlistUrlFor, apiKeyFromEnv, buildInventory, fetchDashboardAllowlist, inventoryKey, uploadInventory } from "./inventory.js";
 import { isMcpGrade, type McpGrade } from "@guardbee/guard-core";
 import { formatGrades, gradeFindings, gradeServer, loadIndexForGrades, type ServerGrade } from "./grades.js";
 import { parseMcpConfig } from "./parseConfig.js";
@@ -20,6 +20,15 @@ if (process.argv[2] && process.argv[2] !== "serve") {
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function cliApiKey(): string | undefined {
+  try {
+    return apiKeyFromEnv();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(2);
+  }
+}
 
 function getVersion(): string {
   try {
@@ -233,9 +242,9 @@ async function runDiscover(rawArgs: string[]): Promise<void> {
   }
   // The organization allowlist from the dashboard, merged with a local file if both are given
   if (rawArgs.includes("--allowlist-from-dashboard")) {
-    const apiKey = process.env["GUARDBEE_API_KEY"];
+    const apiKey = cliApiKey();
     if (!apiKey) {
-      console.error("--allowlist-from-dashboard needs GUARDBEE_API_KEY (a workspace API key with the gateway.read or gateway.write scope)");
+      console.error("--allowlist-from-dashboard needs GUARDBEE_API_KEY or GUARDBEE_API_KEY_FILE (a workspace API key with the gateway.read or gateway.write scope)");
       process.exit(2);
     }
     try {
@@ -260,9 +269,9 @@ async function runDiscover(rawArgs: string[]): Promise<void> {
   const inventory = buildInventory(result, { includeUser, ...(parsedArgs.grades ? { grades: gradeMap } : {}) });
 
   if (upload) {
-    const apiKey = process.env["GUARDBEE_API_KEY"];
+    const apiKey = cliApiKey();
     if (!apiKey) {
-      console.error("--upload needs GUARDBEE_API_KEY (a workspace API key with the gateway.write scope)");
+      console.error("--upload needs GUARDBEE_API_KEY or GUARDBEE_API_KEY_FILE (a workspace API key with the gateway.write scope)");
       process.exit(2);
     }
     const sent = await uploadInventory(inventory, { apiKey, ...(uploadUrl ? { url: uploadUrl } : {}) });
@@ -323,7 +332,8 @@ Options:
   --allowlist=<file>  Allowlist JSON or line file (discover)
   --home=<dir>        Override home for well-known paths (discover)
   --include-content-audit  Also run content checks on discovered configs (discover)
-  --upload            Send the inventory to the GuardBee dashboard (GUARDBEE_API_KEY, scope gateway.write)
+  --upload            Send the inventory to the GuardBee dashboard (GUARDBEE_API_KEY, or GUARDBEE_API_KEY_FILE
+                      naming a file that holds it; scope gateway.write)
   --upload-url=<url>  Another dashboard endpoint (implies --upload)
   --allowlist-from-dashboard  Use the organization allowlist managed in the dashboard (discover;
                       GUARDBEE_API_KEY with gateway.read or gateway.write); merged with --allowlist

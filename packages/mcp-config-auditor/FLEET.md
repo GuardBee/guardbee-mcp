@@ -24,55 +24,14 @@ GUARDBEE_API_KEY=gb_… npx -y @guardbee/mcp-config-auditor discover \
 
 MCP client configs live in each user's home directory, so **run discover as the logged-in user**, not as root or SYSTEM.
 
-## macOS: Jamf Pro
+**Install it with your MDM:** [`deploy/mdm`](../../deploy/mdm) has tested install and uninstall scripts for Jamf Pro and other macOS MDMs (LaunchAgent), Microsoft Intune (scheduled task) and Linux (systemd user timer). They keep the API key in a file only the user can read (`GUARDBEE_API_KEY_FILE`), pin the auditor version, spread uploads over the day and run once right after the install.
 
-A policy with this script (parameter 4 = the API key), triggered on recurring check-in, once a day:
+For a one-off run, or your own scheduler:
 
 ```bash
-#!/bin/bash
-# Jamf runs scripts as root: run discover as the logged-in user, whose home holds the MCP configs.
-API_KEY="$4"
-USER_NAME=$(stat -f%Su /dev/console)
-[ "$USER_NAME" = "root" ] || [ -z "$USER_NAME" ] && exit 0
-USER_ID=$(id -u "$USER_NAME")
-launchctl asuser "$USER_ID" sudo -u "$USER_NAME" env GUARDBEE_API_KEY="$API_KEY" PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" \
-  npx -y @guardbee/mcp-config-auditor@^0 discover --upload --allowlist-from-dashboard --grades --fail-on=none --format=json >/dev/null
+GUARDBEE_API_KEY_FILE=~/.config/guardbee/api-key \
+  npx -y @guardbee/mcp-config-auditor@0.14.0 discover --upload --allowlist-from-dashboard --grades --fail-on=none --format=json >/dev/null
 ```
-
-Node.js must be installed: `npx` is how the auditor runs. Deploy Node with Jamf if your developers do not already have it.
-
-## Windows: Microsoft Intune
-
-A platform script (Devices → Scripts and remediations → Platform scripts) set to **Run this script using the logged on credentials: Yes**. It registers a daily scheduled task for the user:
-
-```powershell
-$key = "gb_…"   # or read it from a value your MDM sets, e.g. a registry key under HKCU
-$action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c set GUARDBEE_API_KEY=$key&& npx -y @guardbee/mcp-config-auditor@^0 discover --upload --allowlist-from-dashboard --grades --fail-on=none --format=json > NUL"
-$trigger = New-ScheduledTaskTrigger -Daily -At 10:00
-Register-ScheduledTask -TaskName "GuardBee MCP inventory" -Action $action -Trigger $trigger -Description "Uploads the MCP server inventory to GuardBee" -Force
-Start-ScheduledTask -TaskName "GuardBee MCP inventory"
-```
-
-To run it once instead, use a remediation script with the same `npx` line.
-
-## Linux: systemd user timer
-
-```ini
-# ~/.config/systemd/user/guardbee-mcp-inventory.service
-[Service]
-Type=oneshot
-EnvironmentFile=%h/.config/guardbee/env      # GUARDBEE_API_KEY=gb_…, mode 0600
-ExecStart=/usr/bin/env npx -y @guardbee/mcp-config-auditor@^0 discover --upload --allowlist-from-dashboard --grades --fail-on=none --format=json
-
-# ~/.config/systemd/user/guardbee-mcp-inventory.timer
-[Timer]
-OnCalendar=daily
-Persistent=true
-[Install]
-WantedBy=timers.target
-```
-
-`systemctl --user enable --now guardbee-mcp-inventory.timer`
 
 ## CI: MCP configs committed to repositories
 
