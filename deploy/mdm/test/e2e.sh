@@ -3,10 +3,10 @@
 #   macOS:  the LaunchAgent's own command line, run with the plist's environment (no launchctl)
 #   Linux:  install.sh as root for a user in a Debian container, then the service's ExecStart as that user
 #   both:   uninstall.sh leaves nothing behind
-#   VERSION=0.14.0 ./test/e2e.sh
+#   VERSION=0.14.1 ./test/e2e.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-0.14.0}"
+VERSION="${VERSION:-0.14.1}"
 KEY=gb_test123
 PORT=18787
 WORK="$(mktemp -d)"

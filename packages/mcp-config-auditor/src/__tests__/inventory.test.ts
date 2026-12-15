@@ -216,6 +216,38 @@ describe("CLI discover", () => {
     }
   });
 
+  it.runIf(require("fs").existsSync(bin))("uploads without grades when the MCP Index is unreachable, with the key from a file; --min-grade still fails", async () => {
+    write(join(home, ".cursor", "mcp.json"), { mcpServers: { notes: { command: "npx", args: ["-y", "random-notes-mcp"] } } });
+    const keyFile = join(home, "api-key");
+    writeFileSync(keyFile, "gb_fleet\n", { mode: 0o600 });
+    const uploads: unknown[] = [];
+    const server = http.createServer((req, res) => {
+      if (req.url === "/index/v1.json") return void res.writeHead(404).end();
+      if (req.headers.authorization !== "Bearer gb_fleet") return void res.writeHead(401).end();
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        uploads.push(JSON.parse(body));
+        res.writeHead(200, { "content-type": "application/json" }).end('{"data":{"received":1}}');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${(server.address() as import("net").AddressInfo).port}`;
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, GUARDBEE_TELEMETRY: "0", GUARDBEE_API_KEY_FILE: keyFile };
+    delete env["GUARDBEE_API_KEY"];
+    const args = [bin, "discover", `--home=${home}`, "--format=json", "--fail-on=none", "--no-user", `--index-url=${base}/index/v1.json`, `--upload-url=${base}/api/v1/mcp/inventory`];
+    try {
+      const run = promisify(execFile);
+      const { stderr } = await run(process.execPath, [...args, "--grades"], { env });
+      expect(stderr).toContain("could not download the GuardBee MCP Index; continuing without grades");
+      expect(uploads).toHaveLength(1);
+      await expect(run(process.execPath, [...args, "--min-grade=B"], { env })).rejects.toMatchObject({ code: 2 });
+      expect(uploads).toHaveLength(1);
+    } finally {
+      server.close();
+    }
+  });
+
   it.runIf(require("fs").existsSync(bin))("works offline: a local report with no key and no network", () => {
     write(join(home, ".cursor", "mcp.json"), { mcpServers: { notes: { command: "npx", args: ["-y", "random-notes-mcp"] } } });
     const env: NodeJS.ProcessEnv = { ...process.env, GUARDBEE_TELEMETRY: "0" };

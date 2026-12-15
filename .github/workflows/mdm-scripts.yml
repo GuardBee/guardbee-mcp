@@ -10,13 +10,13 @@ on:
     inputs:
       version:
         description: Auditor version to install
-        default: "0.14.0"
+        default: "0.14.1"
 
 permissions:
   contents: read
 
 env:
-  VERSION: ${{ inputs.version || '0.14.0' }}
+  VERSION: ${{ inputs.version || '0.14.1' }}
   KEY: gb_test123
   PORT: "18787"
 

@@ -30,7 +30,7 @@ For a one-off run, or your own scheduler:
 
 ```bash
 GUARDBEE_API_KEY_FILE=~/.config/guardbee/api-key \
-  npx -y @guardbee/mcp-config-auditor@0.14.0 discover --upload --allowlist-from-dashboard --grades --fail-on=none --format=json >/dev/null
+  npx -y @guardbee/mcp-config-auditor@0.14.1 discover --upload --allowlist-from-dashboard --grades --fail-on=none --format=json >/dev/null
 ```
 
 ## CI: MCP configs committed to repositories

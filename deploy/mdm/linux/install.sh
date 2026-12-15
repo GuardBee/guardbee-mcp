@@ -12,11 +12,11 @@
 # GUARDBEE_NO_LOAD=1 (write the files, do not enable the timer).
 set -euo pipefail
 
-VERSION="${GUARDBEE_AUDITOR_VERSION:-0.14.0}"
+VERSION="${GUARDBEE_AUDITOR_VERSION:-0.14.1}"
 UNIT="guardbee-mcp-inventory"
 KEY="${1:-${GUARDBEE_API_KEY:-}}"
 [[ -n "$KEY" ]] || { echo "No API key: the first argument or GUARDBEE_API_KEY" >&2; exit 2; }
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "GUARDBEE_AUDITOR_VERSION must be an exact version, e.g. 0.14.0" >&2; exit 2; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "GUARDBEE_AUDITOR_VERSION must be an exact version, e.g. 0.14.1" >&2; exit 2; }
 
 if [[ $EUID -eq 0 ]]; then
   USER_NAME="${GUARDBEE_USER:-${SUDO_USER:-}}"

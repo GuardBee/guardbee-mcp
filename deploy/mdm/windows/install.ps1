@@ -12,7 +12,7 @@ every user of the machine can list.
 #>
 param(
   [string]$ApiKey = $env:GUARDBEE_API_KEY,
-  [string]$Version = $(if ($env:GUARDBEE_AUDITOR_VERSION) { $env:GUARDBEE_AUDITOR_VERSION } else { "0.14.0" }),
+  [string]$Version = $(if ($env:GUARDBEE_AUDITOR_VERSION) { $env:GUARDBEE_AUDITOR_VERSION } else { "0.14.1" }),
   [string]$UploadUrl = $env:GUARDBEE_UPLOAD_URL,
   # Write the files and print the task instead of registering it
   [switch]$DryRun
@@ -23,7 +23,7 @@ $TaskName = "GuardBee MCP inventory"
 function Fail([string]$message, [int]$code) { [Console]::Error.WriteLine($message); exit $code }
 
 if (-not $ApiKey) { Fail "No API key: -ApiKey or GUARDBEE_API_KEY" 2 }
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "Version must be exact, e.g. 0.14.0" 2 }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "Version must be exact, e.g. 0.14.1" 2 }
 $onWindows = [System.Environment]::OSVersion.Platform -eq "Win32NT"
 if ($onWindows) {
   $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()

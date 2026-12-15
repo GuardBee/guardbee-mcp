@@ -12,12 +12,12 @@
 # GUARDBEE_NO_LOAD=1 (write the files, do not start the agent).
 set -euo pipefail
 
-VERSION="${GUARDBEE_AUDITOR_VERSION:-0.14.0}"
+VERSION="${GUARDBEE_AUDITOR_VERSION:-0.14.1}"
 LABEL="ai.guardbee.mcp-inventory"
 # Jamf passes mount point, computer name and user as $1–$3, our parameter as $4
 if [[ $# -ge 4 ]]; then KEY="$4"; else KEY="${1:-${GUARDBEE_API_KEY:-}}"; fi
 [[ -n "$KEY" ]] || { echo "No API key: Jamf parameter 4, the first argument, or GUARDBEE_API_KEY" >&2; exit 2; }
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "GUARDBEE_AUDITOR_VERSION must be an exact version, e.g. 0.14.0" >&2; exit 2; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "GUARDBEE_AUDITOR_VERSION must be an exact version, e.g. 0.14.1" >&2; exit 2; }
 
 if [[ $EUID -eq 0 ]]; then
   USER_NAME="$(stat -f%Su /dev/console)"
