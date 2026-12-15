@@ -1,0 +1,154 @@
+name: MDM scripts
+
+# Installs the fleet scripts in deploy/mdm for real on each OS (scheduled task, LaunchAgent,
+# systemd user timer), against a mock dashboard. The upload checks need the auditor version
+# the scripts pin to be published; before that, they are skipped and the rest still runs.
+on:
+  pull_request:
+    paths: ["deploy/mdm/**", ".github/workflows/mdm-scripts.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Auditor version to install
+        default: "0.14.0"
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || '0.14.0' }}
+  KEY: gb_test123
+  PORT: "18787"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Static checks
+        run: |
+          shellcheck deploy/mdm/macos/*.sh deploy/mdm/linux/*.sh deploy/mdm/test/*.sh
+          pwsh -NoProfile -Command '$e=$null; foreach ($f in Get-ChildItem deploy/mdm/windows/*.ps1) { [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null; if ($e.Count) { $e; exit 1 } }'
+      - name: Install as root for another user, with a real systemd user instance
+        run: |
+          echo "PUBLISHED=$(npm view "@guardbee/mcp-config-auditor@$VERSION" version 2>/dev/null)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/out" && chmod 777 "$RUNNER_TEMP/out"
+          node deploy/mdm/test/mock-dashboard.mjs "$PORT" "$KEY" "$RUNNER_TEMP/out" &
+          sudo useradd -m alice
+          sudo -u alice mkdir -p /home/alice/.cursor
+          sudo -u alice tee /home/alice/.cursor/mcp.json >/dev/null <<'JSON'
+          { "mcpServers": { "guardbee": { "command": "npx", "args": ["-y", "@guardbee/mcp-security-proxy@1"] },
+            "slack": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-slack@1.0.0"] } } }
+          JSON
+          sudo loginctl enable-linger alice
+          for _ in $(seq 30); do [ -S /run/user/$(id -u alice)/bus ] && break; sleep 1; done
+          sudo GUARDBEE_API_KEY="$KEY" GUARDBEE_USER=alice GUARDBEE_AUDITOR_VERSION="$VERSION" \
+            GUARDBEE_UPLOAD_URL="http://127.0.0.1:$PORT/api/v1/mcp/inventory" deploy/mdm/linux/install.sh
+          sudo stat -c '%a %U %n' /home/alice/.config/guardbee /home/alice/.config/guardbee/api-key
+          U=/home/alice/.config/systemd/user
+          sudo systemd-analyze verify "$U/guardbee-mcp-inventory.service" "$U/guardbee-mcp-inventory.timer"
+          sudo -u alice XDG_RUNTIME_DIR=/run/user/$(id -u alice) systemctl --user is-enabled guardbee-mcp-inventory.timer
+          # A second run changes nothing and does not upload again
+          sudo GUARDBEE_API_KEY="$KEY" GUARDBEE_USER=alice GUARDBEE_AUDITOR_VERSION="$VERSION" \
+            GUARDBEE_UPLOAD_URL="http://127.0.0.1:$PORT/api/v1/mcp/inventory" deploy/mdm/linux/install.sh | grep "up to date"
+      - name: The service uploads the inventory
+        if: env.PUBLISHED != ''
+        run: |
+          for _ in $(seq 120); do [ -f "$RUNNER_TEMP/out/upload-1.json" ] && break; sleep 2; done
+          sudo journalctl --no-pager _UID=$(id -u alice) | tail -20
+          node -e 'const i=require(process.argv[1]); if (i.summary.bypass!==1||i.source.os!=="linux") { console.error(i.summary, i.source); process.exit(1) } console.log(i.summary)' "$RUNNER_TEMP/out/upload-1.json"
+          sleep 5; test ! -f "$RUNNER_TEMP/out/upload-2.json"
+      - name: Uninstall leaves nothing behind
+        run: |
+          sudo GUARDBEE_USER=alice deploy/mdm/linux/uninstall.sh
+          test -z "$(sudo find /home/alice/.config -type f)"
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the LaunchAgent
+        run: |
+          echo "PUBLISHED=$(npm view "@guardbee/mcp-config-auditor@$VERSION" version 2>/dev/null)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/out" ~/.cursor
+          node deploy/mdm/test/mock-dashboard.mjs "$PORT" "$KEY" "$RUNNER_TEMP/out" &
+          cat > ~/.cursor/mcp.json <<'JSON'
+          { "mcpServers": { "guardbee": { "command": "npx", "args": ["-y", "@guardbee/mcp-security-proxy@1"] },
+            "slack": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-slack@1.0.0"] } } }
+          JSON
+          GUARDBEE_API_KEY="$KEY" GUARDBEE_AUDITOR_VERSION="$VERSION" \
+            GUARDBEE_UPLOAD_URL="http://127.0.0.1:$PORT/api/v1/mcp/inventory" deploy/mdm/macos/install.sh
+          stat -f '%Sp %N' ~/"Library/Application Support/GuardBee/api-key"
+          launchctl print "gui/$(id -u)/ai.guardbee.mcp-inventory" | head -20
+      - name: The agent uploads the inventory
+        if: env.PUBLISHED != ''
+        run: |
+          for _ in $(seq 120); do [ -f "$RUNNER_TEMP/out/upload-1.json" ] && break; sleep 2; done
+          cat ~/Library/Logs/GuardBee/mcp-inventory.log
+          node -e 'const i=require(process.argv[1]); if (i.summary.bypass!==1||i.source.os!=="darwin") { console.error(i.summary, i.source); process.exit(1) } console.log(i.summary)' "$RUNNER_TEMP/out/upload-1.json"
+          GUARDBEE_API_KEY="$KEY" GUARDBEE_AUDITOR_VERSION="$VERSION" \
+            GUARDBEE_UPLOAD_URL="http://127.0.0.1:$PORT/api/v1/mcp/inventory" deploy/mdm/macos/install.sh | grep "up to date"
+          sleep 5; test ! -f "$RUNNER_TEMP/out/upload-2.json"
+      - name: Uninstall leaves nothing behind
+        run: |
+          deploy/mdm/macos/uninstall.sh
+          ! launchctl print "gui/$(id -u)/ai.guardbee.mcp-inventory" 2>/dev/null
+          test ! -e ~/Library/LaunchAgents/ai.guardbee.mcp-inventory.plist
+          test ! -e ~/"Library/Application Support/GuardBee/api-key"
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the scheduled task
+        run: |
+          $published = npm view "@guardbee/mcp-config-auditor@$env:VERSION" version 2>$null
+          "PUBLISHED=$published" | Out-File -Append $env:GITHUB_ENV
+          $out = Join-Path $env:RUNNER_TEMP "out"; New-Item -ItemType Directory -Force $out | Out-Null
+          Start-Process node -ArgumentList "deploy/mdm/test/mock-dashboard.mjs", $env:PORT, $env:KEY, $out -WindowStyle Hidden
+          New-Item -ItemType Directory -Force "$HOME\.cursor" | Out-Null
+          '{ "mcpServers": { "guardbee": { "command": "npx", "args": ["-y", "@guardbee/mcp-security-proxy@1"] }, "slack": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-slack@1.0.0"] } } }' | Set-Content "$HOME\.cursor\mcp.json"
+          ./deploy/mdm/windows/install.ps1 -ApiKey $env:KEY -Version $env:VERSION -UploadUrl "http://127.0.0.1:$($env:PORT)/api/v1/mcp/inventory"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $task = Get-ScheduledTask -TaskName "GuardBee MCP inventory"
+          $task.Actions[0] | Format-List Execute, Arguments
+          if ($task.Actions[0].Arguments -match $env:KEY) { throw "the key is in the task definition" }
+          $acl = icacls "$env:LOCALAPPDATA\GuardBee\api-key"; $acl
+          if (($acl | Select-String "BUILTIN\\Users|Everyone|Authenticated Users")) { throw "the key file is readable by other users" }
+      - name: The task's command line uploads the inventory
+        if: env.PUBLISHED != ''
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "out"
+          # Start-ScheduledTask may not run an Interactive task in the runner's service session; run its action directly
+          if (-not (Test-Path "$out\upload-1.json")) {
+            $a = (Get-ScheduledTask -TaskName "GuardBee MCP inventory").Actions[0]
+            Start-Process $a.Execute -ArgumentList $a.Arguments -Wait
+          }
+          foreach ($i in 1..60) { if (Test-Path "$out\upload-1.json") { break }; Start-Sleep 2 }
+          Get-Content "$env:LOCALAPPDATA\GuardBee\mcp-inventory.log" -ErrorAction SilentlyContinue
+          $inv = Get-Content "$out\upload-1.json" | ConvertFrom-Json
+          $inv.summary
+          if ($inv.summary.bypass -ne 1 -or $inv.source.os -ne "win32") { throw "unexpected inventory" }
+      - name: Uninstall leaves nothing behind
+        run: |
+          ./deploy/mdm/windows/uninstall.ps1
+          if (Get-ScheduledTask -TaskName "GuardBee MCP inventory" -ErrorAction SilentlyContinue) { throw "task still registered" }
+          if (Test-Path "$env:LOCALAPPDATA\GuardBee\api-key") { throw "key still there" }
