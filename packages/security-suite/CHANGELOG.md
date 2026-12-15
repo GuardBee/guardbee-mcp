@@ -1,5 +1,13 @@
 # @guardbee/security-suite
 
+## 0.9.2
+
+### Patch Changes
+
+- Updated dependencies [[`04d7414`](https://github.com/GuardBee/guardbee-mcp/commit/04d7414ae9e4b1ae9b159da2a4a81a210b600ae4)]:
+  - @guardbee/mcp-config-auditor@0.13.0
+  - @guardbee/mcp-owasp-scan@0.7.3
+
 ## 0.9.1
 
 ### Patch Changes
