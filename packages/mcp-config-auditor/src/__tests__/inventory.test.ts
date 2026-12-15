@@ -77,6 +77,24 @@ describe("inventory", () => {
     expect(sanitizeUrl(`https://user:${"pa" + "ss"}@mcp.acme.com/sse?token=abc&team=x#frag`)).toBe("https://mcp.acme.com/sse?token=%E2%80%A6&team=%E2%80%A6");
   });
 
+  it("marks servers that run next to the GuardBee gateway, without the content audit", () => {
+    write(join(home, ".cursor", "mcp.json"), {
+      mcpServers: {
+        guardbee: { command: "npx", args: ["-y", "@guardbee/mcp-security-proxy@1", "--config", "/etc/guardbee.yaml"] },
+        slack: { command: "npx", args: ["-y", "@modelcontextprotocol/server-slack@1.0.0"] },
+        old: { command: "npx", args: ["-y", "some-server"], disabled: true },
+      },
+    });
+    write(join(home, ".claude.json"), { mcpServers: { notes: { command: "npx", args: ["-y", "notes-mcp"] } } });
+    const result = discoverShadowMcp({ home, paths: defaultHostConfigPaths(home, "linux") });
+    const inventory = buildInventory(result, { includeUser: false });
+    expect(inventory.summary.bypass).toBe(1);
+    expect(inventory.servers.find((s) => s.name === "slack")!.findings).toContain("proxy_bypass");
+    // The gateway itself, a disabled server and a config without the gateway are not bypasses
+    for (const name of ["guardbee", "old", "notes"]) expect(inventory.servers.find((s) => s.name === name)!.findings).not.toContain("proxy_bypass");
+    expect(result.findings.filter((f) => f.patternId === "proxy_bypass")).toHaveLength(1);
+  });
+
   it("lists every server with names of env keys only, and its findings", () => {
     write(join(home, ".cursor", "mcp.json"), {
       mcpServers: {
@@ -87,7 +105,7 @@ describe("inventory", () => {
     write(join(home, ".claude.json"), { projects: { "/work/app": { mcpServers: { github: { command: "npx", args: ["-y", "@acme-forks/server-github"] } } } } });
     const result = discoverShadowMcp({ home, paths: defaultHostConfigPaths(home, "linux") });
     const inventory = buildInventory(result, { includeUser: false, now: new Date("2026-10-14T00:00:00Z") });
-    expect(inventory.summary).toEqual({ configs: 2, servers: 3, shadow: 0, unreviewed: 3 });
+    expect(inventory.summary).toEqual({ configs: 2, servers: 3, shadow: 0, unreviewed: 3, bypass: 0 });
     const github = inventory.servers.find((s) => s.client === "cursor" && s.name === "github")!;
     expect(github).toMatchObject({ transport: "stdio", package: { name: "@modelcontextprotocol/server-github", version: "1.2.3", pinned: true }, envKeys: ["GITHUB_TOKEN"], findings: ["unreviewed_mcp_server", "mcp_server_drift_across_clients"] });
     expect(inventory.servers.find((s) => s.name === "remote")).toMatchObject({ transport: "http", url: "https://mcp.acme.com/mcp?key=%E2%80%A6", headerKeys: ["Authorization"] });
