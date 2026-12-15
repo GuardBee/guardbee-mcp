@@ -1,5 +1,11 @@
 # @guardbee/mcp-config-auditor
 
+## 0.14.1
+
+### Patch Changes
+
+- [#392](https://github.com/GuardBee/guardbee-mcp/pull/392) [`f130d0a`](https://github.com/GuardBee/guardbee-mcp/commit/f130d0ac4a13705b77b50110d25f91ed97816d37) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `--grades` no longer stops `discover` when the MCP Index cannot be downloaded: it warns and goes on without grades, so `--upload` still sends the inventory. `--min-grade` still exits 2 without the index, since it is a gate. The fleet install scripts pin 0.14.1.
+
 ## 0.14.0
 
 ### Minor Changes
