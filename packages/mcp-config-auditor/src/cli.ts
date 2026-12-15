@@ -153,8 +153,15 @@ async function gradeStep(servers: Array<{ server: ParsedServer; file?: string }>
   try {
     index = await loadIndexForGrades({ ...(args.indexUrl ? { url: args.indexUrl } : {}), offline: args.offline });
   } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(2);
+    const message = err instanceof Error ? err.message : String(err);
+    // --min-grade is a gate: without the index it cannot pass. --grades alone only adds a column,
+    // so a fleet upload still goes out without it.
+    if (args.minGrade) {
+      console.error(message);
+      process.exit(2);
+    }
+    process.stderr.write(`[guardbee] ${message}; continuing without grades\n`);
+    return { grades: [], findings: [] };
   }
   const grades = servers.map(({ server, file }) => gradeServer(index, server, file));
   if (format === "text") console.log(`${formatGrades(grades)}\n`);

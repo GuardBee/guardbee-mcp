@@ -13,7 +13,7 @@ Each has an `uninstall` script next to it that removes the job, the key and the 
 ## What every install does
 
 - **Key kept off the command line.** The workspace API key (scope `gateway.write`, Settings → API keys) is written to a file only that user can read: `~/Library/Application Support/GuardBee/api-key`, `%LOCALAPPDATA%\GuardBee\api-key` (ACL: the user and SYSTEM) or `~/.config/guardbee/api-key`, mode 600. The job passes `GUARDBEE_API_KEY_FILE` (auditor 0.14.0 or later), so the key is not in the plist, the task definition, which every user of a Windows machine can list, or the process list.
-- **Pinned version.** It runs `@guardbee/mcp-config-auditor@0.14.0`, not a range: an update reaches your fleet when you change `GUARDBEE_AUDITOR_VERSION` (or `-Version`) and push the script again.
+- **Pinned version.** It runs `@guardbee/mcp-config-auditor@0.14.1`, not a range: an update reaches your fleet when you change `GUARDBEE_AUDITOR_VERSION` (or `-Version`) and push the script again.
 - **Spread over the day.** Each machine picks its own time (09:00 plus up to 8 hours), and a day missed while the machine was off or asleep runs when it is back.
 - **Once now.** The first upload starts right after the install, so the machine appears in the dashboard within minutes.
 - **Quiet.** Low CPU and I/O priority; on Windows no console window appears (`conhost --headless`). Errors go to a log: `~/Library/Logs/GuardBee/mcp-inventory.log`, `%LOCALAPPDATA%\GuardBee\mcp-inventory.log`, `journalctl --user -u guardbee-mcp-inventory`.
@@ -46,7 +46,7 @@ The timer runs while the user's systemd instance runs, which is while they are l
 | Variable (PowerShell parameter) | Default | |
 |---|---|---|
 | `GUARDBEE_API_KEY` (`-ApiKey`) | | the key; or the first argument (Jamf: parameter 4) |
-| `GUARDBEE_AUDITOR_VERSION` (`-Version`) | `0.14.0` | an exact version |
+| `GUARDBEE_AUDITOR_VERSION` (`-Version`) | `0.14.1` | an exact version |
 | `GUARDBEE_UPLOAD_URL` (`-UploadUrl`) | the GuardBee dashboard | a self-hosted dashboard's `/api/v1/mcp/inventory` |
 | `GUARDBEE_USER` (Linux, as root) | `$SUDO_USER` | the developer's account |
 | `GUARDBEE_NO_LOAD=1` (`-DryRun`) | | write the files and stop: nothing is scheduled |
