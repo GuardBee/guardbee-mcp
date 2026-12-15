@@ -1,3 +1,4 @@
+import os from "os";
 import { validatePolicy, type GatewayPolicy } from "@guardbee/guard-core";
 import type { DashboardSinkConfig } from "../types.js";
 import type { GatewayConfig } from "./config.js";
@@ -18,6 +19,8 @@ export type RefreshResult = "updated" | "unchanged" | "none" | "invalid" | "unre
  */
 export class PolicySync {
   private readonly endpoint: string;
+  /** Names this gateway to the dashboard, as its events do: a staged rollout picks the same gateways every time. */
+  readonly gatewayId: string;
   private etag: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   version: number | null = null;
@@ -30,6 +33,7 @@ export class PolicySync {
     private readonly log: (message: string) => void = (message) => process.stderr.write(`[guardbee-proxy] ${message}\n`),
   ) {
     this.endpoint = new URL("policy", dashboard.url).toString();
+    this.gatewayId = dashboard.source ?? os.hostname();
   }
 
   /** First fetch (awaited, so the proxy starts with the dashboard policy when there is one), then periodic refresh. */
@@ -51,6 +55,7 @@ export class PolicySync {
       res = await this.fetchImpl(this.endpoint, {
         headers: {
           authorization: `Bearer ${this.dashboard.apiKey}`,
+          "x-guardbee-gateway-id": this.gatewayId,
           ...(this.etag ? { "if-none-match": this.etag } : {}),
         },
         signal: AbortSignal.timeout(10_000),

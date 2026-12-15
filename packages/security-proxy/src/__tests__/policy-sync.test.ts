@@ -8,10 +8,10 @@ const dashboard = { url: "https://dash.test/api/v1/gateway/events", apiKey: "gb_
 type Reply = { status: number; body?: unknown; etag?: string } | "offline";
 
 function fakeDashboard(replies: Reply[]) {
-  const requests: { url: string; auth: string | null; ifNoneMatch: string | null }[] = [];
+  const requests: { url: string; auth: string | null; ifNoneMatch: string | null; gatewayId: string | null }[] = [];
   const impl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
-    requests.push({ url: String(url), auth: headers.get("authorization"), ifNoneMatch: headers.get("if-none-match") });
+    requests.push({ url: String(url), auth: headers.get("authorization"), ifNoneMatch: headers.get("if-none-match"), gatewayId: headers.get("x-guardbee-gateway-id") });
     const reply = replies.shift() ?? { status: 304 };
     if (reply === "offline") throw new Error("ECONNREFUSED");
     return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
@@ -105,5 +105,20 @@ describe("policy.source config", () => {
     );
     expect(cfg.policy).toEqual({ source: "dashboard", refreshSeconds: 30 });
     delete process.env["TEST_GB_POLICY_KEY"];
+  });
+
+  it("names itself for staged rollouts and follows a rollback to an older version", async () => {
+    const older = { ...remotePolicy, rules: [{ id: "older", match: { tool: "*" }, action: "warn" }] };
+    const { config, sync, requests } = setup([
+      { status: 200, body: { data: { version: 5, policy: remotePolicy } }, etag: '"v5"' },
+      { status: 200, body: { data: { version: 4, policy: older } }, etag: '"v4"' },
+    ]);
+    expect(await sync.refresh()).toBe("updated");
+    expect(requests[0]!.gatewayId).toBe("laptop");
+    expect(config.policyVersion).toBe(5);
+    expect(await sync.refresh()).toBe("updated");
+    expect(requests[1]!.ifNoneMatch).toBe('"v5"');
+    expect(config.policyVersion).toBe(4);
+    expect(config.rules.map((r) => r.id)).toEqual(["older"]);
   });
 });
