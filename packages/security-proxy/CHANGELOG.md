@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.51.0
+
+### Minor Changes
+
+- [#386](https://github.com/GuardBee/guardbee-mcp/pull/386) [`b87dd31`](https://github.com/GuardBee/guardbee-mcp/commit/b87dd31a798b6c1b926b163e5785056b0580ed80) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - With `policy.source: dashboard`, the gateway sends its name (`audit.dashboard.source`, the host name by default) as `x-guardbee-gateway-id`, so the dashboard's staged rollout gives a new policy version to the same share of gateways every time, and a rollback reaches every gateway on its next refresh.
+
 ## 1.50.0
 
 ### Minor Changes
