@@ -1,5 +1,11 @@
 # @guardbee/mcp-config-auditor
 
+## 0.13.0
+
+### Minor Changes
+
+- [#388](https://github.com/GuardBee/guardbee-mcp/pull/388) [`04d7414`](https://github.com/GuardBee/guardbee-mcp/commit/04d7414ae9e4b1ae9b159da2a4a81a210b600ae4) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `discover` now always reports `proxy_bypass` (a server configured next to the GuardBee gateway instead of behind it), not only with `--include-content-audit`, and the inventory counts them in `summary.bypass`. A fleet inventory uploaded to the dashboard now shows the machines where agents reach MCP servers around the gateway.
+
 ## 0.12.2
 
 ### Patch Changes
