@@ -130,6 +130,34 @@ describe("--framework", () => {
     expect(report.compliance!.controls.some((x) => x.findings > 0)).toBe(true);
   });
 
+  it("renders a KVKK report in Turkish with the law's wording, keeping the signed English report and the citations", () => {
+    const signed = signReport(buildReport(fs.readFileSync(log, "utf8"), { ...october, framework: "kvkk" }));
+    for (const out of [renderMarkdown(signed, "tr"), renderHtml(signed, "tr")]) {
+      expect(out).toContain("6698 sayılı Kişisel Verilerin Korunması Kanunu");
+      expect(out).toContain("Kişisel verilere hukuka aykırı olarak erişilmesini önlemek");
+      expect(out).toContain("Dışarı çıkmak üzere olan hassas veri veya kimlik bilgileri");
+      expect(out).toContain("Her tool çağrısının, reddin ve onayın hash zincirli audit kaydı");
+      expect(out).toContain("Law No. 6698 (KVKK), Article 12(1)(b)");
+      expect(out).toContain("uyumluluk sertifikası değildir");
+      const visible = out.replace(/<!-- guardbee-report[\s\S]*|<script type="application\/json"[\s\S]*/, "");
+      expect(visible).not.toContain("Preventing unlawful access");
+      expect(visible).not.toContain("Sensitive data or credentials on their way out");
+      // the embedded report is the signed English one, so it still verifies
+      expect(extractSigned(out)).toEqual(signed);
+      expect(verifyReport(extractSigned(out)).ok).toBe(true);
+    }
+    expect(renderMarkdown(signed)).toContain("Preventing unlawful access");
+  });
+
+  it("keeps titles it has no Turkish for as written", () => {
+    const signed = signReport(buildReport(fs.readFileSync(log, "utf8"), { ...october, framework: "gdpr" }));
+    const control = signed.report.compliance!.controls[0]!;
+    const older = { ...signed, report: { ...signed.report, compliance: { ...signed.report.compliance!, controls: [{ ...control, id: "Art. 99", name: "A control from another version", capabilities: ["Some capability"] }] } } };
+    const md = renderMarkdown(older, "tr");
+    expect(md).toContain("**Art. 99** A control from another version");
+    expect(md).toContain("Some capability");
+  });
+
   it("leaves the report as it was without --framework", () => {
     expect(buildReport(fs.readFileSync(log, "utf8"), october)).not.toHaveProperty("compliance");
   });

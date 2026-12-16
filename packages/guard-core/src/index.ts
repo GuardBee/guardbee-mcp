@@ -133,7 +133,7 @@ export { checkNpmProvenance, checkOciProvenance, checkPypiProvenance, commandBas
 export { bundleCertificate, fulcioIdentity, verificationMaterialCount } from "./fulcio.js";
 export type { FulcioIdentity } from "./fulcio.js";
 export type { BundleSigner, BundleVerifier, LaunchRegistries, LaunchTarget, NpmProvenanceOptions, ProvenanceResult, ProvenanceStatus, PypiProvenanceOptions, OciProvenanceOptions } from "./provenance.js";
-export { CAPABILITY_TITLES, COMPLIANCE_FRAMEWORKS, COMPLIANCE_FRAMEWORK_IDS, COMPLIANCE_MAPPING_VERSION } from "./compliance.js";
+export { CAPABILITY_TITLES, CAPABILITY_TITLES_TR, COMPLIANCE_FRAMEWORKS, COMPLIANCE_FRAMEWORK_IDS, COMPLIANCE_MAPPING_VERSION } from "./compliance.js";
 export type { ComplianceCapability, ComplianceControl, ComplianceFramework, ComplianceFrameworkId } from "./compliance.js";
 export { DEFAULT_MCP_INDEX_URL, MCP_GRADES, gradeBelow, imageRepository, isMcpGrade, loadMcpIndex, lookupMcpGrade } from "./mcp-index.js";
 export type { LoadMcpIndexOptions, LoadedMcpIndex, McpGrade, McpIndex, McpIndexEntry, McpIndexMatch, McpIndexPackage, McpIndexReason } from "./mcp-index.js";
