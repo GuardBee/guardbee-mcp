@@ -35,26 +35,28 @@ export const MITRE_ATLAS: Record<string, FrameworkRef> = {
 export interface ThreatCategory {
   id: string;
   title: string;
+  titleTr: string;
   owasp: FrameworkRef[];
   atlas: FrameworkRef[];
 }
 
-const cat = (id: string, title: string, owasp: (keyof typeof OWASP_LLM)[], atlas: (keyof typeof MITRE_ATLAS)[]): ThreatCategory => ({
+const cat = (id: string, title: string, titleTr: string, owasp: (keyof typeof OWASP_LLM)[], atlas: (keyof typeof MITRE_ATLAS)[]): ThreatCategory => ({
   id,
   title,
+  titleTr,
   owasp: owasp.map((key) => OWASP_LLM[key]!),
   atlas: atlas.map((key) => MITRE_ATLAS[key]!),
 });
 
 export const THREAT_CATEGORIES = {
-  directInjection: cat("direct-injection", "Prompt injection in arguments and prompts", ["LLM01"], ["T0051.000", "T0054"]),
-  indirectInjection: cat("indirect-injection", "Instructions hidden in tool results, resources and prompts", ["LLM01", "LLM05"], ["T0051.001"]),
-  promptLeak: cat("prompt-leak", "Attempts to extract the system prompt", ["LLM07", "LLM01"], ["T0056"]),
-  toolPoisoning: cat("tool-poisoning", "Poisoned tool definitions", ["LLM01", "LLM03"], ["T0051.001", "T0053"]),
-  rugPull: cat("rug-pull", "Tool definitions changed after approval", ["LLM03"], ["T0010", "T0053"]),
-  dataLeak: cat("data-leak", "Sensitive data or credentials on their way out", ["LLM02", "LLM06"], ["T0057"]),
-  excessiveAgency: cat("excessive-agency", "Calls refused or held by policy", ["LLM06"], ["T0053"]),
-  consumption: cat("consumption", "Bursts, quotas and budgets", ["LLM10"], ["T0029", "T0034"]),
+  directInjection: cat("direct-injection", "Prompt injection in arguments and prompts", "Argümanlarda ve prompt'larda prompt injection", ["LLM01"], ["T0051.000", "T0054"]),
+  indirectInjection: cat("indirect-injection", "Instructions hidden in tool results, resources and prompts", "Tool sonuçlarına, kaynaklara ve prompt'lara gizlenmiş talimatlar", ["LLM01", "LLM05"], ["T0051.001"]),
+  promptLeak: cat("prompt-leak", "Attempts to extract the system prompt", "Sistem prompt'unu çıkarma girişimleri", ["LLM07", "LLM01"], ["T0056"]),
+  toolPoisoning: cat("tool-poisoning", "Poisoned tool definitions", "Zehirlenmiş tool tanımları", ["LLM01", "LLM03"], ["T0051.001", "T0053"]),
+  rugPull: cat("rug-pull", "Tool definitions changed after approval", "Onaydan sonra değişen tool tanımları", ["LLM03"], ["T0010", "T0053"]),
+  dataLeak: cat("data-leak", "Sensitive data or credentials on their way out", "Dışarı çıkmak üzere olan hassas veri veya kimlik bilgileri", ["LLM02", "LLM06"], ["T0057"]),
+  excessiveAgency: cat("excessive-agency", "Calls refused or held by policy", "Politikanın reddettiği veya beklettiği çağrılar", ["LLM06"], ["T0053"]),
+  consumption: cat("consumption", "Bursts, quotas and budgets", "Ani çağrı artışları, kotalar ve bütçeler", ["LLM10"], ["T0029", "T0034"]),
 } as const;
 
 export type ThreatCategoryKey = keyof typeof THREAT_CATEGORIES;

@@ -1,3 +1,4 @@
+import { CAPABILITY_TITLES, CAPABILITY_TITLES_TR, COMPLIANCE_FRAMEWORKS, THREAT_CATEGORIES } from "@guardbee/guard-core";
 import type { SecurityReport, SignedReport } from "./report.js";
 
 export type Lang = "en" | "tr";
@@ -85,13 +86,45 @@ const TEXT = {
   },
 } as const;
 
+/**
+ * The signed report keeps the English titles; a Turkish rendering looks the
+ * Turkish ones up by id or by the English title, and keeps anything it does
+ * not know (a report from another version) as written. Citations stay as written.
+ */
+const TR_TITLES = new Map<string, string>([
+  ...Object.values(THREAT_CATEGORIES).flatMap((c) => [[c.id, c.titleTr], [c.title, c.titleTr]] as [string, string][]),
+  ...(Object.keys(CAPABILITY_TITLES) as (keyof typeof CAPABILITY_TITLES)[]).map((k) => [CAPABILITY_TITLES[k], CAPABILITY_TITLES_TR[k]] as [string, string]),
+]);
+
+function localize(r: SecurityReport, lang: Lang): SecurityReport {
+  if (lang === "en") return r;
+  const tr = (s: string) => TR_TITLES.get(s) ?? s;
+  const c = r.compliance;
+  const framework = c && COMPLIANCE_FRAMEWORKS[c.framework.id];
+  return {
+    ...r,
+    categories: r.categories.map((cat) => ({ ...cat, title: TR_TITLES.get(cat.id) ?? cat.title })),
+    compliance: c && {
+      ...c,
+      framework: { ...c.framework, edition: framework?.editionTr ?? c.framework.edition },
+      controls: c.controls.map((control) => ({
+        ...control,
+        name: framework?.controls[control.id]?.nameTr ?? control.name,
+        capabilities: control.capabilities.map(tr),
+        categories: control.categories.map(tr),
+      })),
+      disclaimer: `GuardBee'nin kontrollerini ve bulgularını ${c.framework.name} ile eşlemesi (${c.framework.mappingVersion}): bir değerlendirme için kanıttır, uyumluluk sertifikası değildir.`,
+    },
+  };
+}
+
 /** Text inside a Markdown table cell or list item: backslashes and pipes escaped. */
 const mdCell = (s: string) => s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 const refs = (list: { id: string; name: string }[]) => list.map((r) => `${r.id} ${r.name}`).join("; ");
 
 export function renderMarkdown(signed: SignedReport, lang: Lang = "en"): string {
   const t = TEXT[lang];
-  const r: SecurityReport = signed.report;
+  const r: SecurityReport = localize(signed.report, lang);
   const lines = [
     `# ${t.title}`,
     "",
@@ -156,7 +189,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 export function renderHtml(signed: SignedReport, lang: Lang = "en"): string {
   const t = TEXT[lang];
-  const r = signed.report;
+  const r = localize(signed.report, lang);
   const stat = (label: string, value: number) => `<div class="stat"><b>${value}</b><span>${esc(label)}</span></div>`;
   const rows = r.categories
     .map(
