@@ -35,6 +35,8 @@ A run writes `results/gateway-<platform>-<arch>.json` and `.md`, and stops with 
 | `document` (4 KB, masked) | +2.81 / +4.58 / +5.76 ms | 3.02 ms | 343 | 162 MiB |
 | `injected` (refused) | +0.28 / +0.46 / +0.83 ms | 0.34 ms | 3379 | 153 MiB |
 
+On a GitHub-hosted runner (Intel Xeon Platinum 8573C, 4 vCPUs, shared; Node 22; [full table](results/gateway-linux-x64.md)) every number is about three times higher: `echo` +1.05 / +1.75 / +3.53 ms, `document` +4.11 / +7.66 / +8.06 ms and 217 calls/s, `injected` +0.83 / +1.41 / +2.66 ms. Size a deployment from runs on your own hardware.
+
 What this shows:
 - **Calls with small payloads cost well under a millisecond.** Refusing an injected result is no slower than passing a clean one.
 - **Masking is the expensive part, and it grows with the size of the result.** A 4 KB result with personal data costs about 3 ms of CPU. The gateway runs its checks on one thread, so one process serves about 330 such calls per second; past that, calls queue (p50 about 23 ms with 8 concurrent sessions). Run more replicas (see [`deploy/enterprise`](../../deploy/enterprise)) when the traffic is mostly large results.
@@ -42,7 +44,7 @@ What this shows:
 
 ## Limitations
 
-- **One machine per file.** Numbers depend on the CPU, the OS and Node; compare rows from the same file only. CI runs the benchmark on a GitHub-hosted Linux runner (see the `gateway-bench` workflow); shared runners are noisy, so treat their p99 as an upper bound.
+- **One machine per file.** Numbers depend on the CPU, the OS and Node; compare rows from the same file only. CI runs the benchmark on a GitHub-hosted Linux runner (the `gateway-bench` workflow); shared runners are noisy, so treat their p99 as an upper bound.
 - **The server is trivial.** Direct calls take about 0.05 ms, so the added latency is close to the gateway's total. Real MCP servers take milliseconds to seconds, and the gateway's share is smaller.
 - **Loopback only.** No network between client, gateway and server; a real deployment adds its own network latency on both sides.
 - **The defaults only.** The classifier model, the NER name model, the LLM judge, Redis-backed quotas and the remote exporters each add their own cost and are not in these rows. Measure them with `--config-extra`.
