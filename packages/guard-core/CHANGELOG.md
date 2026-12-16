@@ -1,5 +1,11 @@
 # @guardbee/guard-core
 
+## 1.13.0
+
+### Minor Changes
+
+- [#397](https://github.com/GuardBee/guardbee-mcp/pull/397) [`d5d575d`](https://github.com/GuardBee/guardbee-mcp/commit/d5d575dd238ddb8ca92e34a2166d8d9f91fe71d4) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `guardbee-proxy report --lang tr` now renders the compliance section in Turkish: control names (`nameTr`), the gateway's capabilities (`CAPABILITY_TITLES_TR`), threat category titles (`titleTr`) and the disclaimer. KVKK controls use the wording of Law No. 6698 and the Board's Personal Data Security Guide; citations stay as written. The signed report is unchanged, so reports verify as before. The English KVKK control names drop their Turkish parentheticals.
+
 ## 1.12.0
 
 ### Minor Changes
