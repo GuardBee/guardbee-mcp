@@ -35,7 +35,7 @@ A run writes `results/gateway-<platform>-<arch>.json` and `.md`, and stops with 
 | `document` (4 KB, masked) | +1.99 / +3.35 / +4.60 ms | 2.14 ms | 489 | 172 MiB |
 | `injected` (refused) | +0.28 / +0.65 / +3.09 ms | 0.38 ms | 3375 | 152 MiB |
 
-On a GitHub-hosted runner (Intel Xeon Platinum 8573C, 4 vCPUs, shared; Node 22; [full table](results/gateway-linux-x64.md)) every number is about three times higher: `echo` +1.05 / +1.75 / +3.53 ms, `document` +4.11 / +7.66 / +8.06 ms and 217 calls/s, `injected` +0.83 / +1.41 / +2.66 ms. Size a deployment from runs on your own hardware.
+On a GitHub-hosted runner (AMD EPYC 7763, 4 vCPUs, shared; Node 22; gateway 1.53.1; [full table](results/gateway-linux-x64.md)) the numbers are two to three times higher: `echo` +1.01 / +1.47 / +2.87 ms, `document` +3.24 / +4.97 / +5.38 ms and 283 calls/s, `injected` +0.92 / +1.23 / +2.29 ms. GitHub assigns different CPUs to different runs (an earlier run got an Intel Xeon Platinum 8573C), so compare runner tables only when the CPU line matches. Size a deployment from runs on your own hardware.
 
 **It already found a fix.** Profiling this workload showed the session's data fingerprints scanning every result for personal data a second time; 1.53.1 reuses the masker's findings (#400): CPU per masked 4 KB call went from 3.02 to 2.14 ms and calls per second from 343 to 489.
 
