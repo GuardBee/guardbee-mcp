@@ -488,7 +488,7 @@ export class Gateway {
     }
   }
 
-  private async protect<T>(value: T, force: boolean, where: { upstream: string; tool: string }): Promise<{ value: T; piiFound: boolean; hits: PiiHits }> {
+  private async protect<T>(value: T, force: boolean, where: { upstream: string; tool: string }): Promise<{ value: T; piiFound: boolean; hits: PiiHits; detected: [string, string][] }> {
     const enabled = this.interceptors.piiMasking?.enabled !== false || force;
     // Names first: the model is asked once for every string in the value. When it
     // cannot answer, nothing goes out — the value may hold a name no regex knows.
@@ -505,6 +505,8 @@ export class Gateway {
     const scopes = this.piiScopes(where.upstream);
     const org = orgPatternsFor(this.interceptors.piiMasking);
     const hits: PiiHits = {};
+    /** Every value a detector found, for the session's data fingerprints */
+    const detected: [string, string][] = [];
     const onEvent = (event: OrgPatternEvent) =>
       this.log({
         ...where,
@@ -519,6 +521,7 @@ export class Gateway {
       // Every detector counts (taint, piiHits); only the selected ones and org block patterns mask
       const redacted = org.withEvents(onEvent, () =>
         maskPiiInValue(value, (name, match) => {
+          detected.push([name, match]);
           const custom = org.categories.has(name);
           const category = custom ? name : PERSONAL_DATA.has(name) ? name : "secret";
           hits[category] = (hits[category] ?? 0) + 1;
@@ -527,9 +530,9 @@ export class Gateway {
         }, scopes.detect, org, names),
       ) as T;
       const piiFound = Object.keys(hits).length > 0;
-      if (!piiFound || !enabled) return { value, piiFound, hits };
+      if (!piiFound || !enabled) return { value, piiFound, hits, detected };
       const tokenize = this.interceptors.piiMasking?.mode === "tokenize";
-      return { value: tokenize ? this.vault.tokenize(value, scopes.mask, org, names) : redacted, piiFound, hits };
+      return { value: tokenize ? this.vault.tokenize(value, scopes.mask, org, names) : redacted, piiFound, hits, detected };
     } catch (err) {
       // Fail closed: a detector that threw or a block pattern that did not finish may have
       // missed something. The error's own message may quote the result, so it goes nowhere.
@@ -872,9 +875,11 @@ export class Gateway {
     let piiFound = text.piiFound;
     // structuredContent usually repeats the text content: count the larger of the two, not both
     let hits = text.hits;
+    const detected = text.detected;
     if (result.structuredContent) {
       const structured = await this.protect(result.structuredContent, force, { upstream: upstream.name, tool: name });
       out.structuredContent = structured.value;
+      detected.push(...structured.detected);
       piiFound ||= structured.piiFound;
       for (const [category, count] of Object.entries(structured.hits)) hits[category] = Math.max(hits[category] ?? 0, count);
     }
@@ -886,7 +891,8 @@ export class Gateway {
     if (topical.maskFields) out = maskFields(out, topical.maskFields);
 
     this.taint.observe(name, labels, piiFound);
-    if (labels.includes("sensitive") || piiFound) this.fingerprints.add(name, [result.content, result.structuredContent ?? null]);
+    // protect() read exactly these strings: its detections are the personal data to remember
+    if (labels.includes("sensitive") || piiFound) this.fingerprints.add(name, [result.content, result.structuredContent ?? null], detected);
     else if (this.config.taint.basis === "data") this.fingerprints.addOrdinary([result.content, result.structuredContent ?? null]);
     // Upstreams with per-user auth: who the upstream saw, next to `user` (who called the gateway)
     const upstreamIdentity = currentCaller()?.upstreamIdentity;
