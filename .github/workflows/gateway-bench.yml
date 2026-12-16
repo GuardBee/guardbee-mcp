@@ -1,0 +1,40 @@
+name: gateway-bench
+
+# Gateway overhead on a GitHub-hosted Linux runner: the numbers anyone can
+# reproduce on the same hardware class. Shared runners are noisy; the result
+# is an upload, not a gate.
+on:
+  workflow_dispatch:
+    inputs:
+      calls:
+        description: Measured calls per row
+        default: "2000"
+  pull_request:
+    paths:
+      - packages/gateway-bench/**
+      - .github/workflows/gateway-bench.yml
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter @guardbee/mcp-security-proxy...
+      - run: pnpm --filter @guardbee/gateway-bench bench -- --calls "${CALLS}" --out "$RUNNER_TEMP/gateway-bench"
+        env:
+          CALLS: ${{ inputs.calls || '2000' }}
+      - run: cat "$RUNNER_TEMP/gateway-bench/gateway-linux-x64.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-bench-linux-x64
+          path: ${{ runner.temp }}/gateway-bench

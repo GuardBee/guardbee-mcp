@@ -1,0 +1,50 @@
+# Gateway overhead benchmark
+
+What putting `@guardbee/mcp-security-proxy` in front of an MCP server costs: the latency it adds at p50, p95 and p99, the gateway's CPU time and memory, how many calls per second one gateway process serves, and the compute cost per call. It is the performance half of the evidence package (#308); detection quality is measured by [`mcp-bench`](../mcp-bench), [`injection-bench`](../injection-bench) and [`pii-bench`](../pii-bench).
+
+Not published to npm; it lives in the monorepo next to the gateway it measures.
+
+```bash
+pnpm turbo run build --filter @guardbee/mcp-security-proxy
+pnpm --filter @guardbee/gateway-bench bench                        # 2000 calls per row, HTTP with 1 and 8 sessions
+pnpm --filter @guardbee/gateway-bench bench -- --calls 5000 --concurrency 1,4,16
+pnpm --filter @guardbee/gateway-bench bench -- --proxy /path/to/node_modules/@guardbee/mcp-security-proxy/dist/cli.js   # a published version
+pnpm --filter @guardbee/gateway-bench bench -- --config-extra my-settings.yaml   # top-level YAML added to the gateway config
+```
+
+A run writes `results/gateway-<platform>-<arch>.json` and `.md`, and stops with an error if a gateway row did not mask the document or did not refuse the injected result, so it never reports the speed of a gateway that did nothing.
+
+## Method
+
+- **The same MCP server on every path.** [`src/upstream.ts`](src/upstream.ts) is a stdio MCP server with three tools that return fixed payloads ([`src/payloads.ts`](src/payloads.ts)). The client is the official MCP TypeScript SDK.
+- **Paths.** `direct`: the client starts the server and calls it over stdio. `gateway, stdio`: the client starts the gateway, which starts the server. `gateway, Streamable HTTP`: the gateway listens on 127.0.0.1 and the client opens 1 or more sessions; each session calls sequentially, sessions run concurrently.
+- **Workloads.** `echo`: a short clean argument and result. `document`: a 4 KB Turkish support ticket with a TC Kimlik No, an IBAN and an e-mail address, which the gateway masks. `injected`: a page with a prompt injection, which the gateway refuses.
+- **Gateway config.** The defaults (PII and secret masking, injection scan of results, poisoning scan of `tools/list`, the toxic-flow check, a hash-chained audit log written to a file), no classifier model, no LLM judge. `--config-extra` measures other settings; say which when you publish numbers.
+- **Measured.** Warm-up calls first (200 by default), then the measured calls. Latency is wall time per `tools/call` at the client (`performance.now()`), percentiles by nearest rank. CPU time is read from the OS (`/proc/<pid>/stat` on Linux, `ps` elsewhere) before and after the measured calls, for the process the client talks to. Memory is its resident set, sampled every 50 ms.
+- **Added latency** is the gateway row's percentile minus the direct row's percentile.
+- **Cost** is the gateway's CPU time per call at a vCPU-second price (`--vcpu-second-price`, default $0.000018, Cloud Run instance-based billing, Tier 1, list price, December 2026). Memory, requests and idle instances are not in it; for a monthly figure see [`deploy/gcp`](../../deploy/gcp/README.md#costs).
+- **Sandboxed.** Each run gets its own home directory, so pins, caches and the audit log never touch yours, and telemetry is off.
+
+## Results
+
+[`results/`](results) holds one file per machine. Apple M1 Max, Node 23, gateway 1.53.0, 2000 calls per row ([full table](results/gateway-darwin-arm64.md)); a second run on the same machine was within 5% on every median:
+
+| Workload | Added p50 / p95 / p99, stdio | Gateway CPU per call | Calls/s, one process (HTTP, 8 sessions) | Peak RSS |
+| --- | --- | --- | --- | --- |
+| `echo` | +0.35 / +0.62 / +1.12 ms | 0.42 ms | 2632 | 153 MiB |
+| `document` (4 KB, masked) | +2.81 / +4.58 / +5.76 ms | 3.02 ms | 343 | 162 MiB |
+| `injected` (refused) | +0.28 / +0.46 / +0.83 ms | 0.34 ms | 3379 | 153 MiB |
+
+What this shows:
+- **Calls with small payloads cost well under a millisecond.** Refusing an injected result is no slower than passing a clean one.
+- **Masking is the expensive part, and it grows with the size of the result.** A 4 KB result with personal data costs about 3 ms of CPU. The gateway runs its checks on one thread, so one process serves about 330 such calls per second; past that, calls queue (p50 about 23 ms with 8 concurrent sessions). Run more replicas (see [`deploy/enterprise`](../../deploy/enterprise)) when the traffic is mostly large results.
+- **Compute cost is small next to the instance.** At list price, a million masked 4 KB calls is about $0.06 of CPU; the always-on instance (about $47 a month on Cloud Run) is the real cost.
+
+## Limitations
+
+- **One machine per file.** Numbers depend on the CPU, the OS and Node; compare rows from the same file only. CI runs the benchmark on a GitHub-hosted Linux runner (see the `gateway-bench` workflow); shared runners are noisy, so treat their p99 as an upper bound.
+- **The server is trivial.** Direct calls take about 0.05 ms, so the added latency is close to the gateway's total. Real MCP servers take milliseconds to seconds, and the gateway's share is smaller.
+- **Loopback only.** No network between client, gateway and server; a real deployment adds its own network latency on both sides.
+- **The defaults only.** The classifier model, the NER name model, the LLM judge, Redis-backed quotas and the remote exporters each add their own cost and are not in these rows. Measure them with `--config-extra`.
+- **CPU time of the gateway process only.** The MCP server it starts is a separate process and is not counted.
+- **Vendor-run.** GuardBee wrote and ran this. The harness, the payloads and the config are here so anyone can rerun it; independent runs are welcome as PRs to `results/`.

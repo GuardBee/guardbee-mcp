@@ -1,0 +1,18 @@
+{
+  "name": "@guardbee/gateway-bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Gateway overhead benchmark for @guardbee/mcp-security-proxy: added p50/p95/p99 latency, gateway CPU time and memory, and the compute cost per call, measured with a real MCP client and server, direct and through the gateway",
+  "type": "module",
+  "scripts": {
+    "bench": "tsx src/run.ts",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@guardbee/mcp-security-proxy": "workspace:^",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "zod": "catalog:"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,245 @@
+{
+  "environment": {
+    "date": "2026-12-16",
+    "gateway": "1.53.0",
+    "node": "v23.11.0",
+    "os": "Darwin 25.6.0 arm64",
+    "cpu": "Apple M1 Max",
+    "cores": 10,
+    "memoryGiB": 32,
+    "calls": 2000,
+    "warmup": 200,
+    "config": "defaults (masking, injection scan, poisoning scan, audit log to a file)",
+    "vcpuSecondPrice": 0.000018
+  },
+  "results": [
+    {
+      "path": "direct",
+      "workload": "echo",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.059635653999998026,
+        "p50": 0.045624999999972715,
+        "p95": 0.09579199999996035,
+        "p99": 0.1599580000000742,
+        "max": 3.6094999999999686
+      },
+      "callsPerSecond": 16714.70402960174,
+      "cpuMsPerCall": 0.05,
+      "rssMiB": {
+        "idle": 109.25,
+        "peak": 126.515625
+      }
+    },
+    {
+      "path": "gateway-stdio",
+      "workload": "echo",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.4642026134999979,
+        "p50": 0.39562500000010914,
+        "p95": 0.7162909999999556,
+        "p99": 1.2767499999999927,
+        "max": 4.996374999999944
+      },
+      "callsPerSecond": 2153.1197366281544,
+      "cpuMsPerCall": 0.42,
+      "rssMiB": {
+        "idle": 110.875,
+        "peak": 133.4375
+      }
+    },
+    {
+      "path": "gateway-http",
+      "workload": "echo",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.9282766845000056,
+        "p50": 0.8134170000002996,
+        "p95": 1.3644999999996799,
+        "p99": 3.8656670000000304,
+        "max": 10.290667000000212
+      },
+      "callsPerSecond": 1077.0161218370956,
+      "cpuMsPerCall": 0.6999999999999998,
+      "rssMiB": {
+        "idle": 116.375,
+        "peak": 151.4375
+      }
+    },
+    {
+      "path": "gateway-http",
+      "workload": "echo",
+      "concurrency": 8,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 3.0247335569999962,
+        "p50": 2.754874999999629,
+        "p95": 5.411583000000064,
+        "p99": 7.549208999999792,
+        "max": 9.177875000000313
+      },
+      "callsPerSecond": 2632.1349547075843,
+      "cpuMsPerCall": 0.51,
+      "rssMiB": {
+        "idle": 119.03125,
+        "peak": 153.1875
+      }
+    },
+    {
+      "path": "direct",
+      "workload": "document",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.07193149649998486,
+        "p50": 0.062291999999615655,
+        "p95": 0.08995899999990797,
+        "p99": 0.1395409999995536,
+        "max": 4.133790999999292
+      },
+      "callsPerSecond": 13874.580727513705,
+      "cpuMsPerCall": 0.055,
+      "rssMiB": {
+        "idle": 114.9375,
+        "peak": 132.953125
+      }
+    },
+    {
+      "path": "gateway-stdio",
+      "workload": "document",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 3.155675543000014,
+        "p50": 2.8762919999990118,
+        "p95": 4.672708000000057,
+        "p99": 5.899750000000495,
+        "max": 8.042750000000524
+      },
+      "callsPerSecond": 316.8653963915804,
+      "cpuMsPerCall": 3.02,
+      "rssMiB": {
+        "idle": 120.484375,
+        "peak": 152.53125
+      }
+    },
+    {
+      "path": "gateway-http",
+      "workload": "document",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 3.65864741099994,
+        "p50": 3.3959580000009737,
+        "p95": 5.114790999999968,
+        "p99": 6.621624999999767,
+        "max": 13.935832999999548
+      },
+      "callsPerSecond": 273.31024035172163,
+      "cpuMsPerCall": 3.33,
+      "rssMiB": {
+        "idle": 126.90625,
+        "peak": 155.34375
+      }
+    },
+    {
+      "path": "gateway-http",
+      "workload": "document",
+      "concurrency": 8,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 23.265223383000027,
+        "p50": 22.709499999997206,
+        "p95": 29.88433300000179,
+        "p99": 33.347374999997555,
+        "max": 46.591417000003275
+      },
+      "callsPerSecond": 343.0392525559987,
+      "cpuMsPerCall": 3.12,
+      "rssMiB": {
+        "idle": 125.390625,
+        "peak": 161.875
+      }
+    },
+    {
+      "path": "direct",
+      "workload": "injected",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.051771774999993796,
+        "p50": 0.04345900000043912,
+        "p95": 0.06658299999980954,
+        "p99": 0.11475000000064028,
+        "max": 3.5857079999987036
+      },
+      "callsPerSecond": 19265.943471313618,
+      "cpuMsPerCall": 0.045,
+      "rssMiB": {
+        "idle": 112.921875,
+        "peak": 131.390625
+      }
+    },
+    {
+      "path": "gateway-stdio",
+      "workload": "injected",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.37389924800001606,
+        "p50": 0.32254200000170385,
+        "p95": 0.5215830000015558,
+        "p99": 0.9479580000042915,
+        "max": 3.7923329999975977
+      },
+      "callsPerSecond": 2673.3439348440506,
+      "cpuMsPerCall": 0.345,
+      "rssMiB": {
+        "idle": 111.390625,
+        "peak": 133.15625
+      }
+    },
+    {
+      "path": "gateway-http",
+      "workload": "injected",
+      "concurrency": 1,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 0.7643398985000495,
+        "p50": 0.6665419999990263,
+        "p95": 1.1293750000040745,
+        "p99": 3.726458000004641,
+        "max": 4.194999999999709
+      },
+      "callsPerSecond": 1308.005015218229,
+      "cpuMsPerCall": 0.59,
+      "rssMiB": {
+        "idle": 117.09375,
+        "peak": 166.5
+      }
+    },
+    {
+      "path": "gateway-http",
+      "workload": "injected",
+      "concurrency": 8,
+      "latencyMs": {
+        "n": 2000,
+        "mean": 2.354366139999969,
+        "p50": 2.047500000000582,
+        "p95": 4.503833000002487,
+        "p99": 6.469875000002503,
+        "max": 9.945542000001296
+      },
+      "callsPerSecond": 3379.243401899265,
+      "cpuMsPerCall": 0.415,
+      "rssMiB": {
+        "idle": 117.921875,
+        "peak": 152.625
+      }
+    }
+  ]
+}
