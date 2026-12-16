@@ -111,9 +111,15 @@ export class DataFingerprints {
     return this.prints.size;
   }
 
-  add(source: string, value: unknown): void {
+  /**
+   * Remember a sensitive result. `detected` is what the masker already found in
+   * these same strings (detector, value): given, the personal data is not
+   * scanned for a second time.
+   */
+  add(source: string, value: unknown, detected?: readonly (readonly [string, string])[]): void {
+    if (detected) for (const [pattern, match] of detected) this.put(`p:${piiKey(pattern, match)}`, { source, kind: "pii" });
     for (const text of stringsIn(value)) {
-      for (const key of piiKeysIn(text)) this.put(`p:${key}`, { source, kind: "pii" });
+      if (!detected) for (const key of piiKeysIn(text)) this.put(`p:${key}`, { source, kind: "pii" });
       const words = wordsOf(text);
       for (const word of words) {
         if (word.length >= MIN_ID_TOKEN && /\d/.test(word)) this.put(`i:${word}`, { source, kind: "id" });
@@ -122,9 +128,10 @@ export class DataFingerprints {
       if (prose.length >= SHINGLE) {
         for (const shingle of shinglesOf(prose)) {
           if (COMMON.has(shingle)) continue;
-          const key = `t:${shingle}`;
-          this.put(key, { source, kind: "text" });
-          this.countSource(hash(key), source);
+          // One hash per shingle: put and the source count share it
+          const hashed = hash(`t:${shingle}`);
+          this.putHashed(hashed, { source, kind: "text" });
+          this.countSource(hashed, source);
         }
       } else if (isDistinctShortText(prose)) {
         this.put(`s:${prose.length}:${prose.join(" ")}`, { source, kind: "text" });
@@ -186,7 +193,10 @@ export class DataFingerprints {
   }
 
   private put(key: string, match: DataMatch): void {
-    const hashed = hash(key);
+    this.putHashed(hash(key), match);
+  }
+
+  private putHashed(hashed: string, match: DataMatch): void {
     if (this.prints.has(hashed) || this.prints.size >= MAX_PRINTS) return;
     this.prints.set(hashed, match);
   }
