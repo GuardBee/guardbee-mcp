@@ -27,20 +27,22 @@ A run writes `results/gateway-<platform>-<arch>.json` and `.md`, and stops with 
 
 ## Results
 
-[`results/`](results) holds one file per machine. Apple M1 Max, Node 23, gateway 1.53.0, 2000 calls per row ([full table](results/gateway-darwin-arm64.md)); a second run on the same machine was within 5% on every median:
+[`results/`](results) holds one file per machine. Apple M1 Max, Node 23, gateway 1.53.1 (the published package), 2000 calls per row ([full table](results/gateway-darwin-arm64.md)); repeated runs on the same machine were within 5% on every median, while single p99 values move more:
 
 | Workload | Added p50 / p95 / p99, stdio | Gateway CPU per call | Calls/s, one process (HTTP, 8 sessions) | Peak RSS |
 | --- | --- | --- | --- | --- |
-| `echo` | +0.35 / +0.62 / +1.12 ms | 0.42 ms | 2632 | 153 MiB |
-| `document` (4 KB, masked) | +2.81 / +4.58 / +5.76 ms | 3.02 ms | 343 | 162 MiB |
-| `injected` (refused) | +0.28 / +0.46 / +0.83 ms | 0.34 ms | 3379 | 153 MiB |
+| `echo` | +0.35 / +0.61 / +1.30 ms | 0.42 ms | 2798 | 153 MiB |
+| `document` (4 KB, masked) | +1.99 / +3.35 / +4.60 ms | 2.14 ms | 489 | 172 MiB |
+| `injected` (refused) | +0.28 / +0.65 / +3.09 ms | 0.38 ms | 3375 | 152 MiB |
 
-On a GitHub-hosted runner (Intel Xeon Platinum 8573C, 4 vCPUs, shared; Node 22; [full table](results/gateway-linux-x64.md)) every number is about three times higher: `echo` +1.05 / +1.75 / +3.53 ms, `document` +4.11 / +7.66 / +8.06 ms and 217 calls/s, `injected` +0.83 / +1.41 / +2.66 ms. Size a deployment from runs on your own hardware.
+On a GitHub-hosted runner (AMD EPYC 7763, 4 vCPUs, shared; Node 22; gateway 1.53.1; [full table](results/gateway-linux-x64.md)) the numbers are two to three times higher: `echo` +1.01 / +1.47 / +2.87 ms, `document` +3.24 / +4.97 / +5.38 ms and 283 calls/s, `injected` +0.92 / +1.23 / +2.29 ms. GitHub assigns different CPUs to different runs (an earlier run got an Intel Xeon Platinum 8573C), so compare runner tables only when the CPU line matches. Size a deployment from runs on your own hardware.
+
+**It already found a fix.** Profiling this workload showed the session's data fingerprints scanning every result for personal data a second time; 1.53.1 reuses the masker's findings (#400): CPU per masked 4 KB call went from 3.02 to 2.14 ms and calls per second from 343 to 489.
 
 What this shows:
 - **Calls with small payloads cost well under a millisecond.** Refusing an injected result is no slower than passing a clean one.
-- **Masking is the expensive part, and it grows with the size of the result.** A 4 KB result with personal data costs about 3 ms of CPU. The gateway runs its checks on one thread, so one process serves about 330 such calls per second; past that, calls queue (p50 about 23 ms with 8 concurrent sessions). Run more replicas (see [`deploy/enterprise`](../../deploy/enterprise)) when the traffic is mostly large results.
-- **Compute cost is small next to the instance.** At list price, a million masked 4 KB calls is about $0.06 of CPU; the always-on instance (about $47 a month on Cloud Run) is the real cost.
+- **Masking is the expensive part, and it grows with the size of the result.** A 4 KB result with personal data costs about 2 ms of CPU. The gateway runs its checks on one thread, so one process serves about 490 such calls per second; past that, calls queue (p50 about 16 ms with 8 concurrent sessions). Run more replicas (see [`deploy/enterprise`](../../deploy/enterprise)) when the traffic is mostly large results.
+- **Compute cost is small next to the instance.** At list price, a million masked 4 KB calls is about $0.04 of CPU; the always-on instance (about $47 a month on Cloud Run) is the real cost.
 
 ## Limitations
 
