@@ -1,5 +1,15 @@
 # @guardbee/mcp-agent-graph-auditor
 
+## 0.3.3
+
+### Patch Changes
+
+- [#407](https://github.com/GuardBee/guardbee-mcp/pull/407) [`2e48066`](https://github.com/GuardBee/guardbee-mcp/commit/2e48066e646b41710aef2d447a02bdeb5352f945) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Scanning takes linear time on any file. Before, a file with one long word (agent-graph, A2A) or a long `a.a.a…` run (prompt-leak e-mail pattern) made a pattern retry from every position inside it: a 1 MB file could hold a scan or a CI job for over an hour. Matches are unchanged.
+  
+  slopsquat-scanner encodes every `/` of a scoped name in the registry URL, not only the first, so a name such as `@a/b/../-/x` stays one path segment.
+  
+  compliance-checker reads each `href` once when it looks for the privacy policy link: a long unclosed attribute on a scanned page no longer makes it backtrack (210 KB: 1.5 s before, 1 ms now). guard-core's OWASP mapping no longer backtracks on a long reason with many "budget" words.
+
 ## 0.3.2
 
 ### Patch Changes
