@@ -54,11 +54,11 @@ export function extractLangGraph(text: string, file: string): ExtractedGraph {
 
   // Best-effort tool-binding association
   const toolsByVar = new Map<string, string[]>();
-  const createReactRe = /([A-Za-z_]\w*)\s*=\s*create_react_agent\(\s*\w+\s*,\s*(?:tools\s*=\s*)?\[([^\]]*)\]/g;
+  const createReactRe = /(?<!\w)([A-Za-z_]\w*)\s*=\s*create_react_agent\(\s*\w+\s*,\s*(?:tools\s*=\s*)?\[([^\]]*)\]/g;
   while ((m = createReactRe.exec(text)) !== null) {
     toolsByVar.set(m[1], splitTopLevelIdentifiers(m[2]));
   }
-  const bindToolsRe = /([A-Za-z_]\w*)\s*=\s*[A-Za-z_]\w*\.bind_tools\(\s*\[([^\]]*)\]\s*\)/g;
+  const bindToolsRe = /(?<!\w)([A-Za-z_]\w*)\s*=\s*[A-Za-z_]\w*\.bind_tools\(\s*\[([^\]]*)\]\s*\)/g;
   while ((m = bindToolsRe.exec(text)) !== null) {
     toolsByVar.set(m[1], splitTopLevelIdentifiers(m[2]));
   }

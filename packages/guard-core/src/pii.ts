@@ -126,9 +126,10 @@ const DATE = `\\d{1,2}[./-]\\d{1,2}[./-](?:\\d{4}|\\d{2})|\\d{4}-\\d{2}-\\d{2}|\
  * No:5 D:3 Çankaya/Ankara"). All three parts are needed, so a street name in
  * passing ("Bağdat Caddesi'nde") is not one.
  */
-const NAME_WORDS = "(?:[\\p{Lu}\\d][\\p{L}\\d.]*\\s+){1,3}";
+// A word is bounded: a pattern tried at every position must not scan the rest of the text from each
+const NAME_WORDS = "(?:[\\p{Lu}\\d][\\p{L}\\d.]{0,40}\\s{1,3}){1,3}";
 const STREET_ADDRESS =
-  `${NAME_WORDS}(?:Mah\\.|Mahallesi|Mh\\.)\\s+${NAME_WORDS}(?:Cad\\.|Caddesi|Cd\\.|Sok\\.|Soka[kğ]ı?|Sk\\.|Bulvarı|Blv\\.)\\s*,?\\s*` +
+  `${NAME_WORDS}(?:Mah\\.|Mahallesi|Mh\\.)\\s+${NAME_WORDS}(?:Cad\\.|Caddesi|Cd\\.|Sok\\.|Soka[kğ]ı?|Sk\\.|Bulvarı|Blv\\.)\\s{0,3},?\\s{0,3}` +
   `(?:No|Numara)\\s*[:.]?\\s*\\d+[\\p{L}]?(?:\\s*\\/\\s*\\d+)?(?:\\s*[/,]?\\s*(?:D|Daire|Kat|K)\\s*[:.]?\\s*\\d+)*(?:\\s+\\p{Lu}[\\p{L}]+\\s*/\\s*\\p{Lu}[\\p{L}]+)?`;
 
 export const PII_PATTERNS: PiiPattern[] = [
@@ -152,19 +153,19 @@ export const PII_PATTERNS: PiiPattern[] = [
   {
     // Label-gated: "Pasaport No: U12345678", "Passport number 123456789"
     name: "passport",
-    pattern: /(?<=\b(?:pasaport|passport)(?:\s+(?:no|numaras[ıi]|number|#))?\.?\s*[:#]?\s*)(?:[A-Z]{1,2}\d{6,8}|\d{9})(?![A-Za-z0-9])/gi,
+    pattern: /(?=[A-Z\d])(?<=\b(?:pasaport|passport)(?:\s{1,3}(?:no|numaras[ıi]|number|#))?\.?\s{0,3}[:#]?\s{0,3})(?:[A-Z]{1,2}\d{6,8}|\d{9})(?![A-Za-z0-9])/gi,
     replacement: "[PASAPORT]",
   },
   {
     // Label-gated: SGK / SSK / Bağ-Kur registration numbers
     name: "sgk_no",
-    pattern: /(?<=\b(?:SGK|SSK|Ba[ğg]-?Kur)\s*(?:sicil\s*)?(?:no|numaras[ıi])?\.?\s*[:#]?\s*)\d{7,13}(?!\d)/gi,
+    pattern: /(?<!\d)(?=\d{7,13}(?!\d))(?<=\b(?:SGK|SSK|Ba[ğg]-?Kur)\s{0,3}(?:sicil\s{0,3})?(?:no|numaras[ıi])?\.?\s{0,3}[:#]?\s{0,3})\d{7,13}(?!\d)/gi,
     replacement: "[SGK-NO]",
   },
   {
     // Label-gated: 16-digit MERSİS company number (before cards: 16 digits)
     name: "mersis",
-    pattern: /(?<=\bMERS[İIıi]S\s*(?:no|numaras[ıi])?\.?\s*[:#]?\s*)\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/gi,
+    pattern: /(?<!\d)(?=\d{4})(?<=\bMERS[İIıi]S\s{0,3}(?:no|numaras[ıi])?\.?\s{0,3}[:#]?\s{0,3})\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/gi,
     replacement: "[MERSİS]",
   },
   {
@@ -172,7 +173,7 @@ export const PII_PATTERNS: PiiPattern[] = [
     // or a date right before "doğumlu" ("12 Şubat 1985 doğumlu", "12.02.1985 tarihinde doğumlu")
     name: "birth_date",
     pattern: new RegExp(
-      `(?<=\\b(?:do[ğg]um\\s+tar[iİı]h(?:[iİı](?:m|n|niz)?)?|date\\s+of\\s+birth|birth\\s*date|DOB|born(?:\\s+on)?)\\s*[:#]?\\s*)(?:${DATE})(?!\\d)|(?<![\\d.])(?:${DATE})(?=\\s+(?:tarihinde\\s+)?do[ğg]umlu)`,
+      `(?<!\\d)(?=\\d)(?<=\\b(?:do[ğg]um\\s{1,3}tar[iİı]h(?:[iİı](?:m|n|niz)?)?|date\\s{1,3}of\\s{1,3}birth|birth\\s{0,3}date|DOB|born(?:\\s{1,3}on)?)\\s{0,3}[:#]?\\s{0,3})(?:${DATE})(?!\\d)|(?<![\\d.])(?:${DATE})(?=\\s{1,3}(?:tarihinde\\s{1,3})?do[ğg]umlu)`,
       "gi",
     ),
     replacement: "[DOĞUM-TARİHİ]",
@@ -182,7 +183,7 @@ export const PII_PATTERNS: PiiPattern[] = [
     // Not "IP address:", "E-mail address:", "Web address:", "Wallet address:".
     name: "address",
     // ADRESİ: the /i flag does not fold İ to i.
-    pattern: /(?<=(?<!\b(?:IP|MAC|e-?mail|web|wallet|billing\s+e-?mail|server|host)\s)\b(?:adres[iİı]?|ADRES[İI]?|ikametgah|address)\s*:\s*)\S[^\n]{7,199}/giu,
+    pattern: /(?=\S)(?<=(?<!\b(?:IP|MAC|e-?mail|web|wallet|billing\s+e-?mail|server|host)\s)\b(?:adres[iİı]?|ADRES[İI]?|ikametgah|address)\s{0,3}:\s{0,3})\S[^\n]{7,199}/giu,
     replacement: "[ADRES]",
     // A street address has a number or a street word; a URL or a handle is not one
     validate: (match) =>
@@ -206,7 +207,7 @@ export const PII_PATTERNS: PiiPattern[] = [
     // Written with separators after its label: "TC: 100 000 001 46", "T.C. Kimlik No 100-000-001-46"
     name: "tc_kimlik",
     // The lookahead goes first: V8 tries a lookbehind at every position, so the cheap digit test gates it
-    pattern: /(?<!\d)(?=[1-9](?:[\s.-]?\d){10}(?!\d))(?<=\b(?:T\.?C\.?(?:\s*(?:kimlik|K[İI]ML[İI]K))?|TCKN|kimlik|K[İI]ML[İI]K)(?:\s*(?:no|numaras[ıi]|NUMARASI))?\.?\s*[:#]?\s*)[1-9](?:[\s.-]?\d){10}(?!\d)/gi,
+    pattern: /(?<!\d)(?=[1-9](?:[\s.-]?\d){10}(?!\d))(?<=\b(?:T\.?C\.?(?:\s{0,3}(?:kimlik|K[İI]ML[İI]K))?|TCKN|kimlik|K[İI]ML[İI]K)(?:\s{0,3}(?:no|numaras[ıi]|NUMARASI))?\.?\s{0,3}[:#]?\s{0,3})[1-9](?:[\s.-]?\d){10}(?!\d)/gi,
     replacement: "[TC-KİMLİK]",
     // Without a separator the pattern above has it already
     validate: (match) => /[\s.-]/.test(match) && isValidTcKimlik(match.replace(/[\s.-]/g, "")),
@@ -214,7 +215,7 @@ export const PII_PATTERNS: PiiPattern[] = [
   {
     // A bare 10-digit number is too common to call a tax number; require the label.
     name: "vkn",
-    pattern: /(?<=\b(?:VKN|V\.K\.N\.?|[Vv]ergi\s+(?:[Kk]imlik\s+)?[Nn](?:o|umaras[ıi])\.?)\s*[:#]?\s*)\d{10}(?!\d)/g,
+    pattern: /(?<!\d)(?=\d{10}(?!\d))(?<=\b(?:VKN|V\.K\.N\.?|[Vv]ergi\s{1,3}(?:[Kk]imlik\s{1,3})?[Nn](?:o|umaras[ıi])\.?)\s{0,3}[:#]?\s{0,3})\d{10}(?!\d)/g,
     replacement: "[VKN]",
     validate: isValidVkn,
   },
@@ -233,12 +234,12 @@ export const PII_PATTERNS: PiiPattern[] = [
   {
     // Registered e-mail (KEP), before plain e-mail
     name: "kep",
-    pattern: /\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)*kep\.tr\b/gi,
+    pattern: /\b(?<=(?:^|[^A-Za-z0-9._%+-])[.%+-]*)[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)*kep\.tr\b/gi,
     replacement: "***@[KEP]",
   },
   {
     name: "email",
-    pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
+    pattern: /\b(?<=(?:^|[^A-Za-z0-9._%+-])[.%+-]*)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
     replacement: "***@[EMAIL]",
   },
   {
@@ -246,7 +247,7 @@ export const PII_PATTERNS: PiiPattern[] = [
     // "ahmet at example dot com", Turkish "nokta"
     name: "email",
     pattern:
-      /\b[A-Za-z0-9._%+-]+\s*(?:[[({]\s*(?:at|@)\s*[\])}]|\s(?:at|AT)\s)\s*[A-Za-z0-9-]+(?:\s*(?:\.|[[({]\s*(?:dot|nokta|\.)\s*[\])}]|\s(?:dot|DOT|nokta)\s)\s*[A-Za-z0-9-]+)*\s*(?:\.|[[({]\s*(?:dot|nokta|\.)\s*[\])}]|\s(?:dot|DOT|nokta)\s)\s*[A-Za-z]{2,6}\b/g,
+      /\b(?<=(?:^|[^A-Za-z0-9._%+-])[.%+-]*)[A-Za-z0-9._%+-]+\s{0,3}(?:[[({]\s{0,3}(?:at|@)\s{0,3}[\])}]|\s(?:at|AT)\s)\s{0,3}[A-Za-z0-9-]+(?:\s{0,3}(?:\.|[[({]\s{0,3}(?:dot|nokta|\.)\s{0,3}[\])}]|\s(?:dot|DOT|nokta)\s)\s{0,3}[A-Za-z0-9-]+)*\s{0,3}(?:\.|[[({]\s{0,3}(?:dot|nokta|\.)\s{0,3}[\])}]|\s(?:dot|DOT|nokta)\s)\s{0,3}[A-Za-z]{2,6}\b/g,
     replacement: "***@[EMAIL]",
     // "at" and "dot" both spelled out with spaces, or a bracket somewhere: "meet at home. Com…" is not one
     validate: (match) => /[[({]/.test(match) || /\s(?:dot|DOT|nokta)\s/.test(match),

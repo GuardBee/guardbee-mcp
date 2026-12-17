@@ -25,7 +25,7 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 
 /** Scoped packages (@scope/name) keep the leading @ literal but must have the internal / percent-encoded, or the registry sees two path segments instead of one package name. */
 function npmRegistryUrl(name: string): string {
-  if (name.startsWith("@")) return `${NPM_REGISTRY}/${name.replace("/", "%2F")}`;
+  if (name.startsWith("@")) return `${NPM_REGISTRY}/@${encodeURIComponent(name.slice(1))}`;
   return `${NPM_REGISTRY}/${encodeURIComponent(name)}`;
 }
 

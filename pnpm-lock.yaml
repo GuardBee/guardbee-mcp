@@ -236,8 +236,8 @@ importers:
         specifier: 'catalog:'
         version: 2.5.0
       unpdf:
-        specifier: ^1.8.1
-        version: 1.9.1(@napi-rs/canvas@1.2.1)
+        specifier: ^3.1.0
+        version: 3.1.0(@napi-rs/canvas@1.2.1)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2986,13 +2986,15 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  unpdf@1.9.1:
-    resolution: {integrity: sha512-nO1npM2kNyd4hj1fKzUVU6bvnWjDSxI97eycM/DgzI83dYyW+pNRI9NeMQVEfef8fI3Q06i9lkMeE1HxrQqKoA==}
-    engines: {node: '>=22'}
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
     peerDependencies:
       '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
     peerDependenciesMeta:
       '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
         optional: true
 
   unpipe@1.0.0:
@@ -5034,7 +5036,7 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  unpdf@1.9.1(@napi-rs/canvas@1.2.1):
+  unpdf@3.1.0(@napi-rs/canvas@1.2.1):
     optionalDependencies:
       '@napi-rs/canvas': 1.2.1
 

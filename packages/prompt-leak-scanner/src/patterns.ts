@@ -126,7 +126,8 @@ export const LEAK_PATTERNS: LeakPattern[] = [
     id: "email_address",
     name: "Email address",
     category: "contact-pii",
-    pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    // Starts only at a run's first word character: from inside the run it would rescan it, with the same matches
+    pattern: /\b(?<=(?:^|[^A-Za-z0-9._%+-])[.%+-]*)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
     severity: "medium",
     recommendation: "Consider whether the model needs the real email address, or a placeholder/tokenized reference would do.",
   },
