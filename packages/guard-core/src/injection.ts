@@ -149,7 +149,8 @@ export const INJECTION_RULES: InjectionRule[] = [
     id: "system_role_spoof",
     name: "Content fakes a 'System:' role label",
     category: "role-spoofing",
-    pattern: /(?:^|\n)\s*(?:#{1,3}\s*)?SYSTEM\s*:\s*\S/gim,
+    // Spaces only after the line break: every break starts a try, so \s* would rescan a run of blank lines from each one
+    pattern: /(?:^|\n)[^\S\n]*(?:#{1,3}\s*)?SYSTEM\s*:\s*\S/gim,
     severity: "medium",
     recommendation:
       "A line formatted like a chat-template system turn ('System: ...') inside retrieved content can trick a model (or a naive prompt-assembly step) into treating it as a real system instruction. Verify this is legitimate document content, not an injection attempt, before trusting it in a RAG/context pipeline.",
