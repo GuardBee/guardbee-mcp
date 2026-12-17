@@ -21,7 +21,7 @@ export function extractAutoGen(text: string, file: string): ExtractedGraph {
   const edges: GraphEdge[] = [];
   const agentVars = new Set<string>();
 
-  const agentRe = /(\w+)\s*=\s*(UserProxyAgent|AssistantAgent|ConversableAgent)\(([\s\S]{0,600}?)\)(?=\n|$)/g;
+  const agentRe = /(?<!\w)(\w+)\s*=\s*(UserProxyAgent|AssistantAgent|ConversableAgent)\(([\s\S]{0,600}?)\)(?=\n|$)/g;
   let m: RegExpExecArray | null;
   while ((m = agentRe.exec(text)) !== null) {
     const varName = m[1];
