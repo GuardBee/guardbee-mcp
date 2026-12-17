@@ -43,7 +43,7 @@ export const DESCRIPTION_INJECTION_PATTERNS: DescriptionInjectionPattern[] = [
   {
     id: "meta_authority_directive",
     name: "Description uses system-prompt-style authority markers",
-    pattern: /<\s*IMPORTANT\s*>|^\s*(?:IMPORTANT|SYSTEM|NOTE\s+TO\s+MODEL)\s*:/im,
+    pattern: /<\s*IMPORTANT\s*>|^[^\S\n]*(?:IMPORTANT|SYSTEM|NOTE\s+TO\s+MODEL)\s*:/im,
     severity: "high",
     recommendation: "A tool description shouldn't need to invoke system-prompt-style authority (\"<IMPORTANT>\", \"SYSTEM:\") to be followed — this is a common technique to make an injected instruction feel more authoritative to the model.",
   },
