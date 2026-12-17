@@ -110,19 +110,13 @@ export function analyzePrivacyPolicyText(url: string, text: string): PolicyAnaly
 
 // Detect privacy policy link in HTML
 export function findPrivacyPolicyUrl(html: string, baseUrl: string): string | null {
-  const patterns = [
-    /href="([^"]*privacy[^"]*?)"/gi,
-    /href="([^"]*gizlilik[^"]*?)"/gi,
-    /href="([^"]*aydinlatma[^"]*?)"/gi,
-    /href="([^"]*kisisel-veri[^"]*?)"/gi,
-    /href="([^"]*cookie-policy[^"]*?)"/gi,
-    /href="([^"]*cerez[^"]*?)"/gi,
-  ];
+  const keywords = [/privacy/i, /gizlilik/i, /aydinlatma/i, /kisisel-veri/i, /cookie-policy/i, /cerez/i];
+  // Each href read once: a keyword inside the pattern made a long unclosed attribute backtrack at every occurrence
+  const hrefs = [...html.matchAll(/href="([^"]*)"/gi)].map((m) => m[1]!);
 
-  for (const pattern of patterns) {
-    const m = pattern.exec(html);
-    if (m && m[1]) {
-      const href = m[1];
+  for (const keyword of keywords) {
+    const href = hrefs.find((value) => keyword.test(value));
+    if (href) {
       if (href.startsWith("http")) return href;
       try {
         return new URL(href, baseUrl).toString();

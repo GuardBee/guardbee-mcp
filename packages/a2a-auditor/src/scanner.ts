@@ -162,7 +162,7 @@ function checkAgentCardCredential(text: string, filePath?: string): Finding[] {
   const findings: Finding[] = [];
   // No leading \b: real code often names the variable movieAgentCard/weatherAgentCard,
   // and "Agent" ending in a lowercase-to-uppercase transition has no word boundary there.
-  const re = /\w*[Aa]gentCard\s*[=(]\s*\{?/g;
+  const re = /(?<!\w)\w*[Aa]gentCard\s*[=(]\s*\{?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     const braceIdx = text.indexOf("{", m.index);
