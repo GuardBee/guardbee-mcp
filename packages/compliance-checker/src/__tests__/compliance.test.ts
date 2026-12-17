@@ -267,3 +267,17 @@ describe("GuardBeeApiError", () => {
     expect(err instanceof Error).toBe(true);
   });
 });
+
+describe("findPrivacyPolicyUrl on a hostile page", () => {
+  it("reads a long unclosed attribute in linear time", () => {
+    const html = `<a href="${"privacy".repeat(30_000)}`;
+    const started = performance.now();
+    expect(findPrivacyPolicyUrl(html, "https://example.com")).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it("still takes the first link that names the policy", () => {
+    const html = `<a href="/about">About</a><a href="/legal/privacy-notice">Privacy</a><a href="/gizlilik">Gizlilik</a>`;
+    expect(findPrivacyPolicyUrl(html, "https://example.com")).toBe("https://example.com/legal/privacy-notice");
+  });
+});
