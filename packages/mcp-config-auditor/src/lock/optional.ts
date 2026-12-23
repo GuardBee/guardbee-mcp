@@ -4,7 +4,7 @@
  * for `discover` and `audit` does not carry them.
  */
 
-export const SIGSTORE_PACKAGES = ["@sigstore/bundle", "@sigstore/protobuf-specs", "@sigstore/tuf", "@sigstore/verify"] as const;
+export const SIGSTORE_PACKAGES = ["@sigstore/bundle", "@sigstore/protobuf-specs", "@sigstore/verify"] as const;
 export const RUG_PULL_PACKAGE = "@guardbee/mcp-rug-pull-detector";
 
 /** Words that start the reason of a signature check that could not run, whatever the cause. */

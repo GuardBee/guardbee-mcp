@@ -181,7 +181,7 @@ Claude Desktop、Claude Code、Cursor、VS Code、Windsurf、Gemini CLI、Codex�
 `lock` は、プロジェクトのサーバーの正確なバージョン、設定、ツールを `guardbee-lock.json` に記録します。このファイルをコミットしておくと、何かが違うときに CI で `lock verify` が失敗します。
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```

@@ -261,6 +261,9 @@ importers:
       '@types/semver':
         specifier: ^7.8.0
         version: 7.8.0
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   packages/injection-bench:
     dependencies:
@@ -339,9 +342,6 @@ importers:
       '@sigstore/protobuf-specs':
         specifier: ^0.5.2
         version: 0.5.2
-      '@sigstore/tuf':
-        specifier: ^5.0.2
-        version: 5.0.2
       '@sigstore/verify':
         specifier: ^3.1.1
         version: 3.1.1
@@ -592,9 +592,6 @@ importers:
       '@sigstore/protobuf-specs':
         specifier: ^0.5.2
         version: 0.5.2
-      '@sigstore/tuf':
-        specifier: ^5.0.2
-        version: 5.0.2
       '@sigstore/verify':
         specifier: ^3.1.1
         version: 3.1.1
@@ -746,9 +743,6 @@ importers:
       '@sigstore/protobuf-specs':
         specifier: ^0.5.2
         version: 0.5.2
-      '@sigstore/tuf':
-        specifier: ^5.0.2
-        version: 5.0.2
       '@sigstore/verify':
         specifier: ^3.1.1
         version: 3.1.1

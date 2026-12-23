@@ -181,7 +181,7 @@ La lista de aprobados tiene este aspecto:
 `lock` guarda la versión exacta, los ajustes y las herramientas de los servidores de tu proyecto en `guardbee-lock.json`. Haz commit de ese archivo y `lock verify` fallará en CI cuando algo sea distinto.
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```

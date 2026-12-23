@@ -181,7 +181,7 @@ Onaylı liste şöyle görünür:
 `lock`, projenizdeki sunucuların tam sürümünü, ayarlarını ve araçlarını `guardbee-lock.json` dosyasına kaydeder. Bu dosyayı commit'leyin; bir şey farklıysa `lock verify` CI'da hata verir.
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```

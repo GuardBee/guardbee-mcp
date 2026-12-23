@@ -181,7 +181,7 @@ Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Codex, Cline
 `lock`은 프로젝트 서버의 정확한 버전, 설정, 도구를 `guardbee-lock.json`에 기록합니다. 이 파일을 커밋해 두면 무언가 다를 때 CI에서 `lock verify`가 실패합니다.
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```
