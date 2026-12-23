@@ -2,7 +2,7 @@
   "name": "@guardbee/mcp-config-auditor",
   "version": "0.16.0",
   "mcpName": "io.github.GuardBee/mcp-config-auditor",
-  "description": "MCP config auditor and MCP security scanner for Cursor, Claude, VS Code and Windsurf. An MCP audit in one command: MCP config scan, MCP inventory and shadow MCP discovery. Finds unpinned packages, secrets and typosquats, and fixes what it can",
+  "description": "MCP config auditor and MCP security scanner: MCP audit, MCP inventory and shadow MCP discovery for Cursor, Claude and VS Code",
   "type": "module",
   "bin": {
     "guardbee-mcp-config-auditor": "./dist/cli.js"

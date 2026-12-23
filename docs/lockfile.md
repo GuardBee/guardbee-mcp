@@ -874,7 +874,7 @@ Also not covered:
 
 | Package | Needed when | Without it |
 |---|---|---|
-| `@sigstore/bundle`, `@sigstore/protobuf-specs`, `@sigstore/verify` | A package has an attestation to check, in `lock` and in `lock verify`. | Exit code 2. The message names the four packages and the `npm install` command. |
+| `@sigstore/bundle`, `@sigstore/protobuf-specs`, `@sigstore/verify` | A package has an attestation to check, in `lock` and in `lock verify`. | Exit code 2. The message names the three packages and the `npm install` command. |
 | `@guardbee/mcp-rug-pull-detector` | A server is started to list its tools, which is `--live=auto` or `--live=on` in `lock`, and any locked listing in `lock verify`. | Exit code 2. The message names the package. `--live=off` locks and verifies without it. |
 
 `lock verify` fails closed. When the lock records a signer and identity for a package and the registry still serves an attestation, the signature has to be checked, so missing Sigstore packages make the run exit with 2 and never pass it as clean. A package that has no attestation, now or in the lock, needs no Sigstore package: a lost attestation is reported as a provenance regression without them. A lock that lists no server's tools needs no listing package.
