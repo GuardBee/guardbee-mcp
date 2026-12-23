@@ -34,7 +34,6 @@
   },
   "dependencies": {
     "@guardbee/guard-core": "workspace:^",
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
     "agent-threat-rules": "^4.0.0",
     "zod": "catalog:"

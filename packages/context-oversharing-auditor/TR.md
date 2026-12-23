@@ -4,8 +4,6 @@
 
 **OWASP MCP10:2025 — context oversharing** için kaynak tarayıcı. `toxic-flow-auditor` araç kataloğundaki lethal trifecta’yı notlar; bu paket oturum/bellek/sistem bağlamının gereğinden fazla paylaşılıp paylaşılmadığını bakar.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ## Ne yakalar?
 
 | Pattern | Severity | Anlamı |

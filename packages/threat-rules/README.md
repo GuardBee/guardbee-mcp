@@ -12,8 +12,6 @@ ATR evaluates **runtime events**. GuardBee’s other packages mostly **scan sour
 
 Custom project rules: drop YAML into `.guardbee/atr-rules/` or set `GUARDBEE_ATR_RULES_DIR`.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ```
 Claude ──► threat-rules (ATR) ──► matches + GuardBee follow-up hints
               │

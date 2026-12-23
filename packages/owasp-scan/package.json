@@ -43,7 +43,6 @@
     "@guardbee/mcp-secret-scanner": "workspace:^",
     "@guardbee/mcp-server-auditor": "workspace:^",
     "@guardbee/mcp-slopsquat-scanner": "workspace:^",
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@guardbee/mcp-tool-poisoning-scanner": "workspace:^",
     "@guardbee/mcp-toxic-flow-auditor": "workspace:^",
     "@modelcontextprotocol/client": "catalog:",

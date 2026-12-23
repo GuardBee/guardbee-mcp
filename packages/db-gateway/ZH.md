@@ -11,8 +11,6 @@
 
 Claude（或任何其他 LLM）不再直接查询你的数据库，而是通过本网关。敏感字段会自动脱敏，表访问按角色控制，每一条查询都会写入审计日志。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► MCP Gateway ──► Database
               │

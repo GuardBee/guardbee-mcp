@@ -6,8 +6,6 @@
 
 `ai-code-scanner` 查看一般的 LLM/AI 集成代码，而本包专门查看 MCP 服务器本身：经 `server.tool(...)` 定义的工具权限有多高、参数有多宽松、其处理函数把工具输入直接传入哪些危险 sink（shell/文件系统/HTTP/SQL）。MCP 生态增长很快，但还没有用于审计这些服务器安全性的通用工具。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► mcp-server-auditor ──► An MCP server's source code
               │

@@ -8,8 +8,6 @@
 
 一个 MCP 服务器，枚举 DNS 记录，检测 SPF / DMARC / DKIM 配置问题，并发现悬空子域名。使用 Node.js 内置的 `dns/promises`——无外部依赖。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ---
 
 ## 功能

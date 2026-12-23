@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanModelFile, scanDirectory } from "./scanner.js";
 import { DANGEROUS_GLOBALS } from "./dangerousGlobals.js";
@@ -41,7 +40,6 @@ export async function startServer() {
       name: "guardbee-model-scanner",
       version: "0.1.0",
     });
-    instrumentServer(server, "model-scanner");
     registerTools(server);
     return server;
   });

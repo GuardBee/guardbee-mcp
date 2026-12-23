@@ -10,8 +10,6 @@ An MCP (Model Context Protocol) server that scans ML model files for **supply-ch
 
 Most "AI security" tooling looks at your integration code or the prompts flowing through it. This package looks at the artifact you (or a teammate, or a `pip install`) downloaded from Hugging Face, a registry, or an S3 bucket — or at a Hugging Face repo directly, pinned to a commit. A `.pt`/`.pth`/`.pkl`/`.joblib` checkpoint is a **pickle** file, and unpickling isn't just data deserialization — it can call arbitrary Python code the moment the file is loaded (`torch.load()`, `pickle.load()`, etc). A malicious checkpoint is a real, well-documented attack vector, not a hypothetical one.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ```
 Claude ──► model-scanner ──► Your model files
               │

@@ -181,7 +181,7 @@ describe("CLI discover", () => {
   const bin = join(__dirname, "..", "..", "dist", "cli.js");
   it.runIf(require("fs").existsSync(bin))("prints the inventory as JSON", () => {
     write(join(home, ".gemini", "settings.json"), { theme: "x", mcpServers: { fs: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem@2025.1.1", "/tmp"] } } });
-    const out = execFileSync(process.execPath, [bin, "discover", `--home=${home}`, "--format=json", "--fail-on=none", "--no-user"], { env: { ...process.env, GUARDBEE_TELEMETRY: "0" } }).toString();
+    const out = execFileSync(process.execPath, [bin, "discover", `--home=${home}`, "--format=json", "--fail-on=none", "--no-user"], { env: { ...process.env } }).toString();
     const parsed = JSON.parse(out) as { inventory: { servers: { client: string; name: string }[] } };
     expect(parsed.inventory.servers).toMatchObject([{ client: "gemini-cli", name: "fs" }]);
   });
@@ -206,7 +206,7 @@ describe("CLI discover", () => {
     try {
       const run = promisify(execFile);
       await run(process.execPath, [bin, "discover", `--home=${home}`, "--format=json", "--fail-on=none", "--no-user", "--allowlist-from-dashboard", `--upload-url=http://127.0.0.1:${port}/api/v1/mcp/inventory`], {
-        env: { ...process.env, GUARDBEE_TELEMETRY: "0", GUARDBEE_API_KEY: "gb_fleet" },
+        env: { ...process.env, GUARDBEE_API_KEY: "gb_fleet" },
       });
       const servers = Object.fromEntries(uploads[0]!.servers.map((s) => [s.name, s.findings]));
       expect(servers["github"]).not.toContain("shadow_mcp_server");
@@ -233,7 +233,7 @@ describe("CLI discover", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const base = `http://127.0.0.1:${(server.address() as import("net").AddressInfo).port}`;
-    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, GUARDBEE_TELEMETRY: "0", GUARDBEE_API_KEY_FILE: keyFile };
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, GUARDBEE_API_KEY_FILE: keyFile };
     delete env["GUARDBEE_API_KEY"];
     const args = [bin, "discover", `--home=${home}`, "--format=json", "--fail-on=none", "--no-user", `--index-url=${base}/index/v1.json`, `--upload-url=${base}/api/v1/mcp/inventory`];
     try {
@@ -250,7 +250,7 @@ describe("CLI discover", () => {
 
   it.runIf(require("fs").existsSync(bin))("works offline: a local report with no key and no network", () => {
     write(join(home, ".cursor", "mcp.json"), { mcpServers: { notes: { command: "npx", args: ["-y", "random-notes-mcp"] } } });
-    const env: NodeJS.ProcessEnv = { ...process.env, GUARDBEE_TELEMETRY: "0" };
+    const env: NodeJS.ProcessEnv = { ...process.env };
     delete env["GUARDBEE_API_KEY"];
     const out = execFileSync(process.execPath, [bin, "discover", `--home=${home}`, "--format=json", "--fail-on=none", "--no-user"], { env }).toString();
     expect((JSON.parse(out) as { inventory: { servers: unknown[] } }).inventory.servers).toHaveLength(1);

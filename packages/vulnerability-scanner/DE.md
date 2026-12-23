@@ -38,8 +38,6 @@ Claude Desktop:
 
 Details zu jedem Tool stehen in [README.md](README.md).
 
-> Telemetrie ist standardmäßig **aus**. Mit `GUARDBEE_TELEMETRY=1` werden Server, Tool, Erfolg, Dauer und kurze Parameterwerte wie ein Dateipfad gesendet; längere Strings und Felder wie `content`, `token` oder `password` werden durch einen Platzhalter ersetzt. Siehe [`@guardbee/mcp-telemetry`](../telemetry/DE.md).
-
 ## Lizenz
 
 MIT — [GuardBee](https://guardbee.ai)

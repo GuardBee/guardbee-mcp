@@ -10,8 +10,6 @@ Fix **GuardBee AI Security Engineer** findings in your own repository with your 
 
 GuardBee finds and explains the issue and proposes a fix for your platform. Your coding agent makes the change in your repository, and you approve it. GuardBee never edits your code or servers.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ## Tools
 
 | Tool | What it does |
@@ -66,7 +64,6 @@ The agent:
 |---|---|
 | `GUARDBEE_API_KEY` | required |
 | `GUARDBEE_BASE_URL` | `https://app.guardbee.ai` |
-| `GUARDBEE_TELEMETRY` | off; `1` turns on anonymous usage telemetry |
 
 ## Security
 

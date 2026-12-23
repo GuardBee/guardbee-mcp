@@ -75,7 +75,6 @@
   "dependencies": {
     "@guardbee/guard-core": "workspace:^",
     "@guardbee/mcp-document-scanner": "workspace:^",
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/node": "catalog:",
     "@modelcontextprotocol/server": "catalog:",

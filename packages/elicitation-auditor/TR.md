@@ -6,8 +6,6 @@ MCP server kaynağını **2026-07-28 spesifikasyonundaki elicitation anti-patter
 
 Bu revizyon sampling ve roots'u deprecated etti. Bir server'ın istemciden bir şey istemesinin kalan yolu elicitation. Form modu veriyi istemcinin içinden toplar. URL modu kullanıcıyı, istemcinin okumaması gereken bir sayfaya gönderir.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► elicitation-auditor ──► MCP server kaynağı
               │

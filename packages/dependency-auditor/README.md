@@ -8,8 +8,6 @@
 
 An MCP server that audits npm and pip manifests against the [OSV](https://osv.dev) database for known CVEs. A single-package lookup also covers PyPI, crates.io, Maven, Go, and RubyGems.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ---
 
 ## Features

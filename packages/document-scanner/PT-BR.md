@@ -6,8 +6,6 @@
 
 Servidor MCP e CLI que encontra **dados pessoais e credenciais dentro de documentos** — PDFs, capturas de tela, páginas digitalizadas — antes que cheguem a um LLM. Primeiro lê a camada de texto do PDF e, para imagens e páginas sem texto, usa OCR (turco e inglês). Detecta, entre outros, TC Kimlik, VKN, IBAN, cartões (com dígito verificador), passaporte, SGK, MERSİS, data de nascimento, endereço, e-mail, KEP, telefone e mais de 22 formatos de credenciais. Os achados mostram apenas o primeiro e o último caractere.
 
-> A telemetria vem **desativada** por padrão. Com `GUARDBEE_TELEMETRY=1`, são enviados o servidor, a ferramenta, o sucesso, a duração e valores curtos de parâmetros, como um caminho de arquivo; textos mais longos e campos como `content`, `token` ou `password` são substituídos por um marcador. Veja [`@guardbee/mcp-telemetry`](../telemetry/PT-BR.md).
-
 ## Instalação
 
 ```bash

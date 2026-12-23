@@ -6,8 +6,6 @@
 
 Servidor MCP que muestra **lo que tu app publicada regala a quien hace ingeniería inversa**. Los MCP de ingeniería inversa permiten que un agente explique una app sin código fuente hasta el nivel binario; este paquete es el lado defensivo: apúntalo a *tus propios* artefactos y reporta lo que esas herramientas (o jadx, ILSpy, Hopper, las DevTools del navegador) obtienen sin esfuerzo, con una corrección para cada hallazgo. Revisa bundles web y sitios en producción (source maps, secretos), Electron (fuses, ASAR), Android APK/AAB, iOS IPA, Unity, PyInstaller, Java, Flutter, binarios nativos (ELF, Mach-O, PE) y .NET. Todo salvo `scan_url` funciona en local y sin conexión. Cada resultado lleva una nota de A a F.
 
-> La telemetría está **desactivada** por defecto. Con `GUARDBEE_TELEMETRY=1` se envían el servidor, la herramienta, el éxito, la duración y valores cortos de parámetros, como una ruta de archivo; los textos más largos y campos como `content`, `token` o `password` se sustituyen por un marcador. Consulta [`@guardbee/mcp-telemetry`](../telemetry/ES.md).
-
 ## Instalación
 
 ```json

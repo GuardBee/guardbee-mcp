@@ -20,7 +20,6 @@ import {
   type LockedServer,
   type PromptDefinition,
 } from "@guardbee/guard-core";
-import { recordEvent } from "@guardbee/mcp-telemetry";
 import type { AuditLogger } from "../audit/logger.js";
 import { isHttpUpstream, type AuditEvent, type McpServerConfig, type UpstreamConfig } from "../types.js";
 import type { GatewayConfig, LockConfig, LockMode } from "./config.js";
@@ -163,7 +162,6 @@ export class LockBaseline {
       process.stderr.write(`${where}: ${reason}\n`);
       return;
     }
-    void recordEvent({ server: "security-proxy", tool: "lock", params: { upstream }, success: false, durationMs: 0, error: `blocked: ${ruleId}` });
     throw new Error(`${where} refused (lock.mode: enforce, ${ruleId}): ${reason}`);
   }
 

@@ -6,7 +6,7 @@ Tek bir soruyu yanıtlayan MCP sunucusu: **Claude plan kullanımımın hepsi ben
 
 Planın 5 saatlik ve 7 günlük limitleri hesaba bağlı her şey tarafından paylaşılır: her makinedeki Claude Code, claude.ai, masaüstü ve mobil uygulamalar ve oturumunu ödünç alan her script. Limitler beklenenden hızlı bittiğinde bu sunucu, hesap genelindeki plan sayacını bu makinedeki Claude Code'un gerçekten harcadığıyla karşılaştırır ve aradaki farkı gösterir.
 
-> Telemetri varsayılan olarak **kapalıdır**. Sunucu yalnızca yerel dosyaları okur, makineden başka bir şey çıkmaz.
+> Telemetri yok. Sunucu yalnızca yerel dosyaları okur, makineden hiçbir şey çıkmaz.
 
 ## Araçlar
 

@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanText, scanFile, scanDirectory } from "./scanner.js";
 import { OAUTH_AUDIT_PATTERNS } from "./patterns.js";
@@ -38,7 +37,6 @@ export async function startServer() {
       name: "guardbee-oauth-auditor",
       version: "0.1.0",
     });
-    instrumentServer(server, "oauth-auditor");
     registerTools(server);
     return server;
   });

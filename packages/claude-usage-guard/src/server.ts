@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { readAccount, readPlanUtilization } from "./account.js";
 import { formatDashboard, usageDashboard } from "./dashboard.js";
@@ -19,7 +18,6 @@ const VERSION = packageVersion();
 export async function startServer() {
   serveStdio(() => {
     const server = new McpServer({ name: "guardbee-claude-usage-guard", version: VERSION });
-    instrumentServer(server, "claude-usage-guard");
     registerTools(server);
     return server;
   });

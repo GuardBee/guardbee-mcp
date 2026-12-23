@@ -6,8 +6,6 @@
 
 `mcp-server-auditor` 会抓住自身工具直接授予 shell/eval/SQL 访问的 MCP 服务器。`ai-code-scanner` 会抓住单个智能体工具列表中含有 `execute_command` 的情况。这两者都是**一跳**：智能体 → 工具。多智能体框架增加了第二类边——委派、群聊、函数执行路由——一个看起来「安全」、只有 `web_search` 工具的智能体，一旦被允许把工作交给持有 shell 工具的同事，就会立刻变得危险。这种两跳路径对一次只看单个智能体自身工具列表的扫描器是不可见的。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► agent-graph-auditor ──► Your multi-agent Python source
               │

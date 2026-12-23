@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { clientFromEnv, GuardBeeApiError } from "./client.js";
 import { REQUIREMENTS, SCENARIO_MAP, getRequirements, type Framework } from "./frameworks.js";
@@ -25,7 +24,6 @@ export async function startServer() {
       name: "guardbee-compliance-checker",
       version: "0.1.0",
     });
-    instrumentServer(server, "compliance-checker");
     registerTools(server);
     return server;
   });

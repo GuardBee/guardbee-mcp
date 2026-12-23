@@ -6,8 +6,6 @@ MCP (Model Context Protocol) sunucusu — başka bir MCP server'a **canlı** ba�
 
 Bu monorepo'daki diğer her scanner kaynak kodu ya da bir config dosyasını bir kez okur. Bu paket mimari olarak farklı: bir MCP *client*'ı. Hedef server'ı spawn ediyor (stdio) ya da onunla bir session açıyor (Streamable HTTP), gerçek `tools/list` RPC'sini çağırıyor ve ne gördüğünü hatırlıyor — bir SSH client'ının host key'ler için kullandığı aynı trust-on-first-use modeli. Bir tool'un description'ının, input/output schema'sının ya da annotation'larının aynı server'a iki çağrı arasında değişmesi, o server'ın kaynağının statik bir analizinin asla yakalayamayacağı bir şey, çünkü server kaynağını hiç değiştirmemiş olabilir — hangi client'a ne söyleyeceğine server-side, request anında karar verebiliyor.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► rug-pull-detector ──► (spawn eder / bağlanır) ──► Hedef MCP server
               │                                                  │

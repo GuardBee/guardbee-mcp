@@ -1,5 +1,4 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { suiteToolName, type SuitePackage } from "./catalog.js";
 
 type RegisterTools = (server: McpServer) => void | Promise<void>;
@@ -25,7 +24,6 @@ function prefixed(server: McpServer, entry: SuitePackage): McpServer {
 /** One MCP server with the tools of every package in `packages`, loaded only when selected. */
 export async function buildSuiteServer(packages: SuitePackage[], version: string): Promise<McpServer> {
   const server = new McpServer({ name: "guardbee-security-suite", version });
-  instrumentServer(server, "security-suite");
   for (const entry of packages) {
     const mod = (await import(entry.pkg)) as { registerTools?: RegisterTools };
     if (typeof mod.registerTools !== "function") throw new Error(`${entry.pkg} has no registerTools export; update it to a version that has one`);

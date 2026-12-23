@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanNpm, scanPip, checkSinglePackage } from "./scanner.js";
 import type { Finding, ScanResult } from "./scanner.js";
@@ -41,7 +40,6 @@ export async function startServer() {
       name: "guardbee-slopsquat-scanner",
       version: "0.1.0",
     });
-    instrumentServer(server, "slopsquat-scanner");
     registerTools(server);
     return server;
   });

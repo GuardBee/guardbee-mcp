@@ -8,8 +8,6 @@ MCP (Model Context Protocol) sunucusu — bir agent'ın kendi **Agent2Agent (A2A
 
 A2A'nın henüz alıntılanacak MCP-tarzı bir "Security Considerations" bölümü yok. Bu yüzden tahmin etmek yerine, bu paketin kalıpları referans SDK kaynağının kendisinde bulunan üç şeye dayanıyor: resmi push-notification sender'ı hiçbir host kontrolü yapmadan client-sağlanan bir webhook URL'ini fetch ediyor, resmi *örnek* agent boş bir security scheme ve literal bir `noAuthentication` request handler'ıyla geliyor, ve Python SDK'sının `AgentCard(...)` constructor'ı iki security kwarg'ını tamamen opsiyonel kabul ediyor — onları geçmezseniz sessizce "auth yok" anlamına geliyor.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► a2a-auditor ──► A2A agent'ınızın kaynak kodu
               │

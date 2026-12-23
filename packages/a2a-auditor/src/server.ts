@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanText, scanFile, scanDirectory } from "./scanner.js";
 import { A2A_AUDIT_PATTERNS } from "./patterns.js";
@@ -38,7 +37,6 @@ export async function startServer() {
       name: "guardbee-a2a-auditor",
       version: "0.1.0",
     });
-    instrumentServer(server, "a2a-auditor");
     registerTools(server);
     return server;
   });

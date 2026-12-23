@@ -6,7 +6,7 @@ Bu makinede Claude Code token'larını neyin yaktığını bulan ve durduran MCP
 
 Asıl suçlu genelde uzun prompt değil, bağlam boyutudur: her mesaj tüm konuşmayı yeniden gönderir, bu yüzden 800k token'lık bir oturum mesaj başına 25k'lık bir oturumdan yaklaşık otuz kat pahalıdır. Büyük dosya okumaları ve geveze MCP araçları bağlamı oraya taşır; unutulan oturumlar ve kullanılmayan MCP sunucuları gerisini ekler.
 
-> Telemetri varsayılan olarak **kapalıdır**. Sunucu yerel dosyaları okur ve yalnızca söylediğin şeyi değiştirir.
+> Telemetri yok. Sunucu yerel dosyaları okur ve yalnızca söylediğin şeyi değiştirir.
 
 ## Araçlar
 

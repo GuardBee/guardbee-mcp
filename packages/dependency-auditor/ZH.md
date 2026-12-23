@@ -8,8 +8,6 @@
 
 一个 MCP 服务器，对照 [OSV](https://osv.dev) 数据库审计 npm 与 pip 清单中的已知 CVE。单包查询还覆盖 PyPI、crates.io、Maven、Go 与 RubyGems。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ---
 
 ## 功能

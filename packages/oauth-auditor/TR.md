@@ -6,8 +6,6 @@ MCP (Model Context Protocol) sunucusu — bir MCP server'ın kendi authorization
 
 MCP spec'i bunu tahmine bırakmıyor — bir OAuth resource server olarak davranan bir server için **token passthrough**'u (bir client'ın token'ını değiştirmeden, exchange/re-scope etmeden downstream bir API'ye forward etmek) ve **eksik audience doğrulamasını** (`aud` claim'i bu server için hiç issue edilmemiş bir token'ı kabul etmek) merkezi authorization hata modları olarak açıkça adlandırıyor. Bu paket tam olarak bu ikisini, artı aynı ailenin 3 ilişkili anti-pattern'ini kontrol ediyor.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► oauth-auditor ──► MCP server'ınızın auth kodu
               │

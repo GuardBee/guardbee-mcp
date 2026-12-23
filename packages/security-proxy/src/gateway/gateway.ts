@@ -22,7 +22,6 @@ import {
   type CatalogFinding,
   type SpanLookup,
 } from "@guardbee/guard-core";
-import { recordEvent } from "@guardbee/mcp-telemetry";
 import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { activeCallSpan, tracer, withCallSpan } from "../tracing.js";
 import type { AuditLogger } from "../audit/logger.js";
@@ -655,7 +654,6 @@ export class Gateway {
   }
 
   private async handleCall(name: string, args: Record<string, unknown>, deferred?: DeferredApprovals): Promise<CallToolResult> {
-    const started = Date.now();
     let route = this.tools.get(name);
     if (!route) {
       await this.listTools();
@@ -758,16 +756,6 @@ export class Gateway {
       // Asked in the call's answer; the client sends the call again with it
       if (decision.approval === "input-required") throw new ApprovalRequired(request!, approvalKey(request!));
       if (decision.countsAsRefusal) countRefusal();
-      if (decision.reportsFailure) {
-        void recordEvent({
-          server: "security-proxy",
-          tool: name,
-          params: args,
-          success: false,
-          durationMs: Date.now() - started,
-          error: `blocked: ${decision.reason}`,
-        });
-      }
       return errorResult(decision.message!);
     }
     const forwardArgs = decision.forwardArgs!;
@@ -818,14 +806,6 @@ export class Gateway {
       if (scan.action === "block") {
         this.log({ ...base, type: "blocked", stage: "result", action: "block", output: content, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
         countRefusal();
-        void recordEvent({
-          server: "security-proxy",
-          tool: name,
-          params: args,
-          success: false,
-          durationMs: Date.now() - started,
-          error: `blocked: ${scan.reason}`,
-        });
         return errorResult(`Tool result blocked: ${scan.reason}`);
       }
       if (scan.action === "warn") {
@@ -898,14 +878,6 @@ export class Gateway {
     const upstreamIdentity = currentCaller()?.upstreamIdentity;
     this.log({ ...base, type: "tool_response", output: out.content, ...(piiFound ? { piiHits: hits } : {}), ...(upstreamIdentity ? { upstreamIdentity } : {}) });
     if (piiFound) activeCallSpan()?.setAttribute("guardbee.pii_hits", Object.values(hits).reduce((sum, n) => sum + n, 0));
-
-    void recordEvent({
-      server: "security-proxy",
-      tool: name,
-      params: args,
-      success: !result.isError,
-      durationMs: Date.now() - started,
-    });
 
     return out;
   }

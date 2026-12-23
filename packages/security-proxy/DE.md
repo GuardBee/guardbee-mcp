@@ -16,8 +16,6 @@ MCP-Security-Gateway: mehrere MCP-Server hinter einer Policy, mit Blockieren tox
 npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop
 ```
 
-> Telemetrie ist standardmäßig **aus**. Mit `GUARDBEE_TELEMETRY=1` werden Server, Tool, Erfolg, Dauer und kurze Parameterwerte wie ein Dateipfad gesendet; längere Strings und Felder wie `content`, `token` oder `password` werden durch einen Platzhalter ersetzt. Siehe [`@guardbee/mcp-telemetry`](../telemetry/DE.md).
-
 ## Lizenz
 
 MIT — [GuardBee](https://guardbee.ai)

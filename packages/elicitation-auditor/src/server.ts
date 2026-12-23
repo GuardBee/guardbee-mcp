@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanText, scanFile, scanDirectory } from "./scanner.js";
 import { ELICITATION_CHECKS } from "./patterns.js";
@@ -38,7 +37,6 @@ export async function startServer() {
       name: "guardbee-elicitation-auditor",
       version: "0.1.1",
     });
-    instrumentServer(server, "elicitation-auditor");
     registerTools(server);
     return server;
   });

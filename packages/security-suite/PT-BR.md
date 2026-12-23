@@ -9,8 +9,6 @@
 
 Todas as ferramentas de segurança MCP da GuardBee em uma só instalação: um servidor MCP com as ferramentas dos pacotes que você escolher e uma CLI que executa qualquer pacote. 30 pacotes, 129 ferramentas MCP.
 
-> A telemetria vem **desativada** por padrão. Com `GUARDBEE_TELEMETRY=1`, são enviados o servidor, a ferramenta, o sucesso, a duração e valores curtos de parâmetros, como um caminho de arquivo; textos mais longos e campos como `content`, `token` ou `password` são substituídos por um marcador. Veja [`@guardbee/mcp-telemetry`](../telemetry/PT-BR.md).
-
 ## Instalação
 
 ```bash

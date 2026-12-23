@@ -40,7 +40,6 @@ jobs:
           --filter=@guardbee/mcp-tool-poisoning-scanner
           --filter=@guardbee/mcp-config-auditor
           --filter=@guardbee/guard-core
-          --filter=@guardbee/mcp-telemetry
 
       - name: GuardBee MCP security scan
         uses: ./.github/actions/mcp-security-scan

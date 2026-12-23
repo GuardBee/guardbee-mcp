@@ -12,8 +12,6 @@ Bir MCP **tool kataloğunu** **toksik akışlar** (Simon Willison'ın *lethal tr
 
 Aynı MCP server bu üçünü birden açıyorsa, tek bir prompt injection bunları zincirleyebilir. Başlıca eşleme: **OWASP MCP10:2025**.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► toxic-flow-auditor ──► tools/list JSON veya MCP server kaynağı
               │

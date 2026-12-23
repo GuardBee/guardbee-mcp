@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { resolve } from "path";
 import { baselineServer, checkServer, listBaselines } from "./core.js";
@@ -67,7 +66,6 @@ function formatCheckResult(result: CheckResult): string {
 export async function startServer() {
   serveStdio(() => {
     const server = new McpServer({ name: "guardbee-rug-pull-detector", version: "0.1.0" });
-    instrumentServer(server, "rug-pull-detector");
     registerTools(server);
     return server;
   });

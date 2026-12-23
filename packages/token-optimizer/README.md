@@ -9,7 +9,7 @@ An MCP server that finds what is burning Claude Code tokens on this machine, and
 
 The usual culprit is not a chatty prompt but context size: every message re-sends the whole conversation, so a session at 800k tokens costs about thirty times as much per message as one at 25k. Large file reads and verbose MCP tools push contexts there; forgotten sessions and unused MCP servers add the rest.
 
-> Telemetry is **off** by default. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md). The server reads local files and changes only what you tell it to.
+> No telemetry. The server reads local files and changes only what you tell it to.
 
 ## Tools
 

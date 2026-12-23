@@ -6,8 +6,6 @@ MCP (Model Context Protocol) sunucusu — başka MCP sunucularının tool tanım
 
 `mcp-server-auditor` zaten *handler*'ı ham girdiyle tehlikeli bir şey yapan bir tool'u yakalıyor. Bu paket o scanner'ın yapısal olarak göremediği iki şeyi yakalıyor: tool'un *description*'ında gizlenen tehlikeli bir talimat (hiç kod yok) ve *isim/description*'ı handler'ının gerçekte ne yaptığı konusunda yalan söyleyen bir tool.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► tool-poisoning-scanner ──► Bir MCP server'ın kaynağı
               │

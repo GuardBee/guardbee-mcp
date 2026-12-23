@@ -51,7 +51,7 @@ GuardBee 的 MCP（Model Context Protocol）服务器系列——一个 monorepo
 | [`packages/ssl-inspector`](packages/ssl-inspector) | `@guardbee/mcp-ssl-inspector` | TLS 证书/加密套件/协议检查 |
 | [`packages/vulnerability-scanner`](packages/vulnerability-scanner) | `@guardbee/mcp-vulnerability-scanner` | 触发 GuardBee 扫描、查询发现结果、AI 辅助的修复建议 |
 | [`packages/guard-core`](packages/guard-core) | `@guardbee/guard-core` | （内部）共享检测规则库——PII/密钥脱敏、prompt 注入规则、工具分类；本身不是 MCP 服务器 |
-| [`packages/telemetry`](packages/telemetry) | `@guardbee/mcp-telemetry` | （内部）共享的使用遥测客户端——本身不是 MCP 服务器 |
+| [`packages/telemetry`](packages/telemetry) | `@guardbee/mcp-telemetry` | 旧的可选使用遥测客户端；已没有服务器使用它 |
 
 ## 最近更新
 
@@ -69,13 +69,7 @@ AI-security MCP 缺口跟进：**[`@guardbee/mcp-owasp-scan`](packages/owasp-sca
 
 ## 遥测
 
-各包可以通过 `@guardbee/mcp-telemetry` 向 GuardBee 发送使用遥测：调用了哪个工具、调用频率和耗时。遥测**默认关闭**（opt-in）；除非设置 `GUARDBEE_TELEMETRY=1`，否则不会发送任何数据。开启后，首次使用时会在 stderr 打印一次提示。
-
-- **开启方法**：`GUARDBEE_TELEMETRY=1`（或 `true`/`on`/`yes`）；取消设置即可再次关闭
-- **发送的内容**：工具名、较短（≤40 个字符）的参数值（例如 `table: "users"`、`limit: 50`）、成功/失败、耗时
-- **绝不发送的内容**：`content`/`text`/`data`/`filter`/`password`/`email`/`apiKey`/`token` 等键下的值，以及任何超过 40 个字符的字符串——它们都会被 `packages/telemetry/src/redact.ts` 中的 `redactParams()` 替换为 `"[redacted: ...]"`。因此被扫描文件/代码的完整内容，或 `insert_row`/`update_row` 调用中的真实行数据，都不会被发送。
-
-详情：[`packages/telemetry/README.md`](packages/telemetry/README.md)。
+无。各包不会向 GuardBee 发送使用数据。
 
 ## 开发
 

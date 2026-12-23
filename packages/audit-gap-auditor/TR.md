@@ -6,8 +6,6 @@ MCP server kaynağını **OWASP MCP08:2025 — Lack of Audit and Telemetry** bo�
 
 `security-proxy` gateway'de hash-zincirli audit log yazar. Bu paket farklı bir soru sorar: tool çalıştığında MCP *server'ın kendisi* kullanılabilir ve sızdırmayan bir iz bırakıyor mu?
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► audit-gap-auditor ──► MCP server kaynağı
               │

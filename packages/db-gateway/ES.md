@@ -17,8 +17,6 @@ Gateway MCP conforme a KVKK/GDPR entre LLM y bases de datos: enmascaramiento de 
 npm install -g @guardbee/mcp-db-gateway
 ```
 
-> La telemetría está **desactivada** por defecto. Con `GUARDBEE_TELEMETRY=1` se envían el servidor, la herramienta, el éxito, la duración y valores cortos de parámetros, como una ruta de archivo; los textos más largos y campos como `content`, `token` o `password` se sustituyen por un marcador. Consulta [`@guardbee/mcp-telemetry`](../telemetry/ES.md).
-
 ## Licencia
 
 MIT — [GuardBee](https://guardbee.ai)

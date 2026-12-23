@@ -151,7 +151,7 @@ describe("fingerprints and baselines", () => {
 
 describe("CLI", { timeout: 60_000 }, () => {
   const cli = resolve(__dirname, "../../dist/cli.js");
-  const run = (cwd: string, ...args: string[]) => spawnSync("node", [cli, "scan", ...args], { cwd, encoding: "utf8", env: { ...ENV, GUARDBEE_TELEMETRY: "0" } });
+  const run = (cwd: string, ...args: string[]) => spawnSync("node", [cli, "scan", ...args], { cwd, encoding: "utf8", env: { ...ENV } });
 
   it("adopts a repo with --write-baseline, then fails only on a new secret", () => {
     const r = repo();

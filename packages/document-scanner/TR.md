@@ -4,8 +4,6 @@
 
 PDF'lerde, ekran görüntülerinde ve taranmış belgelerde **kişisel veri ve credential** arayan bir MCP sunucusu ve CLI — belgeler bir LLM'e verilmeden önce. Proxy'deki veya DLP'deki metin kontrolleri bir PDF ekini ya da görseli okunamayan bir blob olarak görür; bu paket onu okur: önce PDF'in metin katmanı, metni olmayan sayfalar ve görseller için OCR (Türkçe ve İngilizce).
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ## Kurulum
 
 ```bash

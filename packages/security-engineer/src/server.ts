@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { clientFromEnv, GuardBeeApiError, type GuardBeeClient } from "./client.js";
 import { formatAssessment, formatAssessments, formatFix, formatStack, formatVerification } from "./format.js";
@@ -29,7 +28,6 @@ const fail = (error: unknown): Text => ({
 export async function startServer() {
   serveStdio(() => {
     const server = new McpServer({ name: "guardbee-security-engineer", version: packageVersion() });
-    instrumentServer(server, "security-engineer");
     registerTools(server);
     return server;
   });

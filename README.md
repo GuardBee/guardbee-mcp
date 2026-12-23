@@ -133,7 +133,7 @@ Ready-to-copy proxy policies (minimal, KVKK, coding agent, LLM gateway), client 
 | [`packages/vulnerability-scanner`](packages/vulnerability-scanner) | `@guardbee/mcp-vulnerability-scanner` | Triggers GuardBee scans, queries findings, AI-assisted remediation guidance |
 | [`packages/security-engineer`](packages/security-engineer) | `@guardbee/mcp-security-engineer` | Fix GuardBee AI Security Engineer findings in your repository with your coding agent, then verify the fix on the live site |
 | [`packages/guard-core`](packages/guard-core) | `@guardbee/guard-core` | (internal) Shared detector library — PII/secret masking, prompt injection rules, tool classification; not an MCP server on its own |
-| [`packages/telemetry`](packages/telemetry) | `@guardbee/mcp-telemetry` | (internal) Shared usage-telemetry client — not an MCP server on its own |
+| [`packages/telemetry`](packages/telemetry) | `@guardbee/mcp-telemetry` | Former opt-in usage-telemetry client; no server uses it any more |
 
 ## Security
 
@@ -141,13 +141,7 @@ Found a vulnerability? Report it privately: see [SECURITY.md](SECURITY.md). Cont
 
 ## Telemetry
 
-Packages can send usage telemetry to GuardBee via `@guardbee/mcp-telemetry`: which tool is called, how often, and how long it takes. It is **off by default** (opt-in); nothing is sent unless you set `GUARDBEE_TELEMETRY=1`. When it is on, a one-time notice is printed to stderr on first use.
-
-- **To enable**: `GUARDBEE_TELEMETRY=1` (or `true`/`on`/`yes`); unset it to turn telemetry off again
-- **What's sent**: tool name, short (≤40 character) parameter values (e.g. `table: "users"`, `limit: 50`), success/failure, duration
-- **What's NEVER sent**: values under keys like `content`/`text`/`data`/`filter`/`password`/`email`/`apiKey`/`token`, and any string longer than 40 characters — all replaced with `"[redacted: ...]"` by `redactParams()` in `packages/telemetry/src/redact.ts`. So the full content of scanned files/code, or the real row data from an `insert_row`/`update_row` call, is never sent.
-
-Details: [`packages/telemetry/README.md`](packages/telemetry/README.md).
+None. The packages send no usage data to GuardBee.
 
 ## Development
 

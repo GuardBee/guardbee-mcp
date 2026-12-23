@@ -102,7 +102,7 @@ Kopyalanmaya hazır proxy politikaları (minimal, KVKK, kodlama ajanı, LLM geç
 | [`packages/ssl-inspector`](packages/ssl-inspector) | `@guardbee/mcp-ssl-inspector` | TLS sertifika/cipher/protokol denetimi |
 | [`packages/vulnerability-scanner`](packages/vulnerability-scanner) | `@guardbee/mcp-vulnerability-scanner` | GuardBee tarama tetikleme, bulgu sorgulama, AI destekli düzeltme önerisi |
 | [`packages/guard-core`](packages/guard-core) | `@guardbee/guard-core` | (internal) Paylaşılan dedektör kütüphanesi — PII/secret maskeleme, prompt injection kuralları, tool sınıflandırma; kendi başına bir MCP server değil |
-| [`packages/telemetry`](packages/telemetry) | `@guardbee/mcp-telemetry` | (internal) Paylaşılan kullanım telemetrisi client'ı — kendi başına bir MCP server değil |
+| [`packages/telemetry`](packages/telemetry) | `@guardbee/mcp-telemetry` | Eski, isteğe bağlı kullanım telemetrisi client'ı; artık hiçbir sunucu kullanmıyor |
 
 ## Güvenlik
 
@@ -110,13 +110,7 @@ Bir güvenlik açığı mı buldunuz? Özel olarak bildirin: [SECURITY.md](SECUR
 
 ## Telemetri
 
-Paketler `@guardbee/mcp-telemetry` üzerinden kullanım telemetrisi gönderebilir: hangi tool, ne sıklıkla, ne kadar sürede çağrılıyor. Telemetri **varsayılan olarak kapalıdır** (opt-in); `GUARDBEE_TELEMETRY=1` ayarlanmadıkça hiçbir şey gönderilmez. Açıkken ilk çağrıda stderr'e tek seferlik bir bildirim yazılır.
-
-- **Açmak için**: `GUARDBEE_TELEMETRY=1` (veya `true`/`on`/`yes`); kapatmak için değişkeni kaldırın
-- **Ne gönderilir**: tool adı, kısa (≤40 karakter) parametre değerleri (örn. `table: "users"`, `limit: 50`), başarı/hata durumu, süre
-- **Ne ASLA gönderilmez**: `content`/`text`/`data`/`filter`/`password`/`email`/`apiKey`/`token` gibi anahtarlardaki değerler ve 40 karakterden uzun herhangi bir string — bunların hepsi `packages/telemetry/src/redact.ts`'teki `redactParams()` tarafından `"[redacted: ...]"` ile değiştirilir. Yani taranan dosyaların/kodun tam içeriği veya bir `insert_row`/`update_row` çağrısındaki gerçek satır verisi hiçbir zaman gönderilmez.
-
-Detaylar: [`packages/telemetry/TR.md`](packages/telemetry/TR.md).
+Yok. Paketler GuardBee'ye kullanım verisi göndermez.
 
 ## Geliştirme
 

@@ -6,8 +6,6 @@ Bir projenin kendi manifest dosyalarında (`package.json`, `requirements.txt`, `
 
 LLM kod asistanları, ölçülebilir bir oranda gerçekmiş gibi görünen paket isimleri uyduruyor — açık kaynak modeller üzerine yapılan araştırmalar bu oranı yaklaşık %21.7 olarak veriyor. Saldırganlar bunu biliyor ve tam olarak bu isimleri npm/PyPI'de önceden kayıt ettiriyor; böylece aynı öneriyi kopyalayan bir sonraki kişi bir kurulum hatası almıyor — saldırganın kodunu kuruyor. Bu **slopsquatting**'dir ve bir yazım hatası (typo-squat) gibi gözle yakalanacak bir yanlış yazım yoktur: uydurulan isim genellikle gerçek paketten *daha* inandırıcı görünür.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► slopsquat-scanner ──► registry.npmjs.org / pypi.org
               │

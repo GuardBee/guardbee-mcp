@@ -10,8 +10,6 @@ An MCP (Model Context Protocol) server that builds a reachability graph across a
 
 `mcp-server-auditor` catches an MCP server whose own tool grants shell/eval/SQL access directly. `ai-code-scanner` catches a single agent's tool list containing `execute_command`. Both of those are **one hop**: agent → tool. Multi-agent frameworks add a second kind of edge — delegation, group chat, function-execution routing — and a "safe-looking" agent with only a `web_search` tool can become dangerous the moment it's allowed to hand work off to a coworker that holds a shell tool. That two-hop path is invisible to a scanner that only looks at one agent's own tool list at a time.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ```
 Claude ──► agent-graph-auditor ──► Your multi-agent Python source
               │

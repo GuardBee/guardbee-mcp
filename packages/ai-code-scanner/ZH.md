@@ -6,8 +6,6 @@
 
 `secret-scanner` 查找泄露的密钥/API 密钥，而本包查找的是**模式**：模型输出被信任到什么程度、它可调用的工具权限有多高、哪些数据被发送给第三方 LLM——这些是静态凭据扫描抓不到的风险。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► ai-code-scanner ──► Your codebase
               │

@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { loadConfig, type GatewayConfig } from "./config";
 import { registerDbTools, registerWriteTools } from "./tools/db-tools";
 import { GatewayPipeline } from "./gateway/pipeline";
@@ -19,7 +18,6 @@ export function createServer(
     name: config.serverName,
     version: "0.1.0",
   });
-  instrumentServer(server, "db-gateway");
 
   // Tek pipeline örneği read ve write tool'ları arasında paylaşılır —
   // aksi halde her biri kendi AuditLogger'ını oluşturur ve query_audit_log

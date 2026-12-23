@@ -6,8 +6,6 @@
 
 `secret-scanner` 查找躺在代码库里的密钥。本包查找的是进入了*运行时 prompt* 的密钥和 PII——客服智能体把客户工单（邮箱、银行卡号）直接贴进系统提示词，调试时有人把 API 密钥贴进聊天，内部工具把原始用户输入原封不动地转发给 LLM 而从不检查内容。这发生在流水线的另一个时刻，也是一种与泄露 `.env` 文件不同的失败模式。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 你的应用 ──► prompt-leak-scanner（代理）──► 真实 LLM API（OpenAI/Anthropic/...）
                     │

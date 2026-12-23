@@ -6,8 +6,6 @@
 
 GuardBee sorunu bulur, açıklar ve platformuna uygun bir düzeltme önerir. Değişikliği deponda kodlama ajanın yapar, sen onaylarsın. GuardBee kodunda veya sunucularında hiçbir değişiklik yapmaz.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ## Araçlar
 
 | Araç | Ne yapar |
@@ -62,7 +60,6 @@ Ajan:
 |---|---|
 | `GUARDBEE_API_KEY` | zorunlu |
 | `GUARDBEE_BASE_URL` | `https://app.guardbee.ai` |
-| `GUARDBEE_TELEMETRY` | kapalı; `1` anonim kullanım telemetrisini açar |
 
 ## Güvenlik
 

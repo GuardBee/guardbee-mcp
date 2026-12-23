@@ -6,8 +6,6 @@ MCP (Model Context Protocol) sunucusu — ML model dosyalarını **tedarik zinci
 
 Çoğu "AI security" aracı entegrasyon kodunuza veya prompt'lara bakar. Bu paket sizin (veya bir takım arkadaşınızın, ya da bir `pip install`'ın) Hugging Face'ten, bir registry'den ya da bir S3 bucket'ından indirdiği asıl dosyaya bakar: bir `.pt`/`.pth`/`.pkl` checkpoint bir **pickle** dosyasıdır ve unpickling sadece veri deserialization'ı değildir — dosya yüklendiği an (`torch.load()`, `pickle.load()` vb.) keyfi Python kodu çalıştırabilir. Zararlı bir checkpoint, hipotetik değil, iyi belgelenmiş gerçek bir saldırı vektörüdür.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► model-scanner ──► Model dosyalarınız
               │

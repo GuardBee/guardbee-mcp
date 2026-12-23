@@ -106,7 +106,7 @@ describe("decide: pure helpers", () => {
 describe("decide: decideCallWith", () => {
   it("forwards a clean call with a plain, serializable decision", () => {
     const { decision, events } = decideCallWith(call(), { session: CLEAN });
-    expect(decision).toEqual({ action: "forward", approvals: [], mask: { force: false }, countsAsRefusal: false, reportsFailure: false, policy: { action: "allow" }, forwardArgs: { to: "a@example.org" } });
+    expect(decision).toEqual({ action: "forward", approvals: [], mask: { force: false }, countsAsRefusal: false, policy: { action: "allow" }, forwardArgs: { to: "a@example.org" } });
     expect(events).toEqual([]);
     expect(JSON.parse(JSON.stringify(decision))).toEqual(decision);
   });
@@ -119,7 +119,7 @@ describe("decide: decideCallWith", () => {
 
   it("denies by rule and by default, naming the stage, rule and message", () => {
     const denied = decideCallWith(call({}, { rules: [{ id: "no-mail", match: { upstream: "mail" }, action: "deny" }] }), { session: CLEAN });
-    expect(denied.decision).toMatchObject({ action: "block", stage: "policy", ruleId: "no-mail", reason: "denied by policy rule no-mail", message: "Tool call blocked: denied by policy rule no-mail", countsAsRefusal: true, reportsFailure: true });
+    expect(denied.decision).toMatchObject({ action: "block", stage: "policy", ruleId: "no-mail", reason: "denied by policy rule no-mail", message: "Tool call blocked: denied by policy rule no-mail", countsAsRefusal: true });
     expect(denied.events).toEqual([{ tool: "mail__send", server: "mail", upstream: "mail", labels: [], type: "blocked", stage: "policy", action: "block", input: { to: "a@example.org" }, reason: "denied by policy rule no-mail", ruleId: "no-mail" }]);
     const byDefault = decideCallWith(call({}, { defaults: { action: "deny" } }), { session: CLEAN }).decision;
     expect(byDefault).toMatchObject({ stage: "policy", reason: "denied by policy rule defaults.action" });
@@ -135,7 +135,7 @@ describe("decide: decideCallWith", () => {
     const input = call({}, { rules: [{ id: "ask", match: {}, action: "approve" }] });
     expect(() => decideCallWith(input, { session: CLEAN })).toThrow(MissingReadingError);
     expect(decideCallWith(input, { session: CLEAN, approval: "approved" }).decision).toMatchObject({ action: "forward", approvals: [{ stage: "policy", reason: "policy rule ask requires approval", ruleId: "ask", outcome: "approved" }] });
-    expect(decideCallWith(input, { session: CLEAN, approval: "declined" }).decision).toMatchObject({ action: "block", stage: "policy", approval: "declined", message: "Tool call not approved (declined): policy rule ask requires approval", countsAsRefusal: true, reportsFailure: false });
+    expect(decideCallWith(input, { session: CLEAN, approval: "declined" }).decision).toMatchObject({ action: "block", stage: "policy", approval: "declined", message: "Tool call not approved (declined): policy rule ask requires approval", countsAsRefusal: true });
     expect(decideCallWith(input, { session: CLEAN, approval: "unavailable" }).decision).toMatchObject({ action: "block", approval: "unavailable", countsAsRefusal: false });
   });
 
@@ -147,7 +147,6 @@ describe("decide: decideCallWith", () => {
       toxicFlow: { action: "block" },
       message: expect.stringMatching(/^Tool call blocked: Toxic flow .*Start a new session/),
       countsAsRefusal: true,
-      reportsFailure: false,
     });
     const asked = decideCallWith(call(egress, { taint: { mode: "approve", basis: "capability" } }), { session: TAINTED, approval: "approved" });
     expect(asked.decision).toMatchObject({ action: "forward", toxicFlow: { action: "approve" }, approvals: [{ stage: "toxic-flow", outcome: "approved" }] });

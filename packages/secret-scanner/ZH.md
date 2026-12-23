@@ -8,8 +8,6 @@
 
 一个 MCP 服务器，扫描你的源文件、目录和环境配置中暴露的 API 密钥、密码、令牌及其他机密信息。你可以直接问 Claude 你的项目是否在泄露密钥。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ---
 
 ## 功能

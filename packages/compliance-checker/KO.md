@@ -38,8 +38,6 @@ Claude Desktop:
 
 각 도구의 자세한 설명은 [README.md](README.md)에 있습니다.
 
-> 텔레메트리는 기본적으로 **꺼져** 있습니다. `GUARDBEE_TELEMETRY=1`을 설정하면 서버, 도구, 성공 여부, 소요 시간, 파일 경로 같은 짧은 파라미터 값이 전송되며, 더 긴 문자열과 `content`, `token`, `password` 같은 필드는 플레이스홀더로 대체됩니다. [`@guardbee/mcp-telemetry`](../telemetry/KO.md) 참고.
-
 ## 라이선스
 
 MIT — [GuardBee](https://guardbee.ai)
