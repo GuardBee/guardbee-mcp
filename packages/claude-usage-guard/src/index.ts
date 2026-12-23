@@ -1,6 +1,6 @@
 export { defaultClaudePaths, resolvePaths } from "./paths.js";
 export type { ClaudePaths } from "./paths.js";
-export { scanTranscripts, summarize, weightedTokens, contextSize, modelFactor, mcpServerOf } from "./transcripts.js";
+export { WEIGHTS_VERSION, scanTranscripts, summarize, weightedTokens, contextSize, modelFactor, cacheReadRate, mcpServerOf } from "./transcripts.js";
 export type { UsageRecord, ToolCallRecord, TranscriptScan, ScanOptions, GroupBy, UsageGroup } from "./transcripts.js";
 export { maskEmail, readAccount, readClaudeJson, readPlanUtilization } from "./account.js";
 export type { AccountInfo, PlanUtilization, PlanWindow } from "./account.js";
@@ -15,7 +15,9 @@ export { analyseIntervals, buildIntervals, detectForeignUsage, formatReport } fr
 export type { DetectionReport, DetectOptions, Signal, UsageInterval, Verdict } from "./detect.js";
 export { compact, formatUsageReport, usageReport } from "./report.js";
 export type { UsageReport } from "./report.js";
-export { calibrate, forecastWindow, formatForecast, planForecast, toPlanPct } from "./forecast.js";
+export { breakdown, formatDashboard, sessionUsage, usageDashboard } from "./dashboard.js";
+export type { ActivityBucket, DashboardOptions, SessionUsage, TokenBreakdown, UsageDashboard } from "./dashboard.js";
+export { calibrate, currentPlan, forecastWindow, formatForecast, planForecast, toPlanPct } from "./forecast.js";
 export type { Calibration, PlanForecast, WindowForecast } from "./forecast.js";
 export { backupFile, formatHookResult, installHooks, installStatusLine, uninstallStatusLine, listTaggedHooks, readHookInput, selfCommand, taggedCommand, uninstallHooks, writeJsonAtomic } from "./hooks.js";
 export type { HookChange, HookInstallResult, HookSpec } from "./hooks.js";

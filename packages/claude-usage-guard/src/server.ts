@@ -3,6 +3,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { readAccount, readPlanUtilization } from "./account.js";
+import { formatDashboard, usageDashboard } from "./dashboard.js";
 import { detectForeignUsage, formatReport } from "./detect.js";
 import { formatForecast, planForecast } from "./forecast.js";
 import { formatHookResult, listTaggedHooks, uninstallHooks } from "./hooks.js";
@@ -49,6 +50,20 @@ export function registerTools(server: McpServer): void {
       }),
     },
     async ({ hours, groupBy }) => text(formatUsageReport(usageReport({ hours, groupBy })))
+  );
+
+  server.registerTool(
+    "usage_dashboard",
+    {
+      description:
+        "Detailed Claude Code usage in one view: plan meters with pace and forecast, the current session (context, cost of the last call, cache hit rate, subagents), tokens by kind, activity over time, and the top models, projects and sessions. Show the output to the user as is, in a code block.",
+      inputSchema: z.object({
+        hours: z.number().min(1).max(24 * 30).optional().describe("Look-back window in hours (default 24)"),
+        sessionId: z.string().min(4).optional().describe("Session to detail, by id or its first characters (default: the one active last)"),
+        lang: z.enum(["en", "tr"]).optional().describe("Output language (default en)"),
+      }),
+    },
+    async ({ hours, sessionId, lang }) => text(formatDashboard(usageDashboard({ hours, sessionId }), { lang }))
   );
 
   server.registerTool(

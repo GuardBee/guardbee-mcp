@@ -68,6 +68,21 @@ describe("interval analysis", () => {
     expect(intervals[4].unexplainedPct).toBeGreaterThan(14);
   });
 
+  it("calibrates on per-message readings that move the meter a point at a time", () => {
+    // 100k per point; one 7-point jump with little local usage must not set the rate
+    const steps = Array.from({ length: 30 }, (_, i) => ({ ...interval(i % 2, 50_000), from: i, to: i + 1 }));
+    const jump = { ...interval(7, 20_000), from: 100, to: 101 };
+    expect(analyseIntervals([...steps, jump]).tokensPerPct.five_hour).toBeGreaterThan(80_000);
+    expect(analyseIntervals([...steps, jump]).tokensPerPct.five_hour).toBeLessThan(130_000);
+  });
+
+  it("prefers recent stretches", () => {
+    const day = 86_400_000;
+    const at = (d: number, perPoint: number) => ({ ...interval(5, 5 * perPoint), from: d * day, to: d * day + 1 });
+    const { tokensPerPct } = analyseIntervals([at(0, 900_000), at(1, 900_000), at(2, 900_000), at(40, 100_000), at(41, 100_000), at(42, 100_000)]);
+    expect(tokensPerPct.five_hour).toBeCloseTo(100_000);
+  });
+
   it("skips pairs that straddle a limit reset", () => {
     const snaps: UsageSnapshot[] = [
       { at: T0, fiveHour: 80, fiveHourResetsAt: "a" },

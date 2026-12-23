@@ -37,7 +37,7 @@ The usual culprit is not a chatty prompt but context size: every message re-send
 The expensive mistake is a session that keeps growing. The hook checks the session's context before every prompt and, past the threshold (default 200k), shows you a warning; then again at every further 100k, not on every prompt. After `/compact` it re-arms.
 
 ```
-⚠️ This session's context is 314k tokens (threshold 200k). Every new message re-reads all of it: ~1.8% of the 5-hour limit per message. Run /compact when this task is done, or /clear for a new topic.
+⚠️ This session's context is 314k tokens (threshold 200k). Every new message re-reads all of it: ~0.9% of the 5-hour limit per message. Run /compact when this task is done, or /clear for a new topic.
 ```
 
 The plan share appears once [`claude-usage-guard`](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard) has calibrated. The hook reads only the tail of the transcript (about 0.25 s), prints nothing below the threshold, and never blocks the prompt.
@@ -59,12 +59,20 @@ Images count about 1,600 tokens each; at most one warning per session every thre
 ## Status line
 
 ```
-Opus 5.5 · ctx 314k/1M (~3.1%/msg) · 5h 42% ↻2h30m → 100% at 13:55 · 7d 18% · 🚨 foreign usage: detect
+Opus 5.5 · ctx 314k/1M (~1.6%/msg) · 5h 42% ↻2h30m → 100% at 13:55 · 7d 18% · 🚨 foreign usage: detect
 ```
 
 - **ctx**: the current context and the window size, yellow past the threshold and red at twice it; once calibrated, the share of the 5-hour limit the next message costs.
 - **5h / 7d**: the account's plan meters from the latest response (all devices), time to the 5-hour reset, and the time the limit is reached if the current pace gets there first.
 - **🚨**: the [claude-usage-guard](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard#foreign-usage-alarm) alarm fired in the last 12 hours.
+
+`--detail` adds a second line with the session's totals, subagents included (about 0.3 s on a 30 MB+ transcript):
+
+```
+session 42 calls · in 310k · out 67k · cache 96% · subagents 12% · ~4.7% of a 5h limit
+```
+
+For the full picture, run the [claude-usage-guard dashboard](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard#dashboard).
 
 It also stores each fresh meter reading for claude-usage-guard, so detection gets a reading per message instead of per session. It runs in about 0.1 s and costs no tokens. Claude Code has one status line: an existing one is kept unless you pass `--force`.
 

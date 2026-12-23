@@ -8,6 +8,7 @@ import {
   recordLiveReading,
   resolvePaths,
   selfCommand,
+  sessionUsage,
   snapshotFromRateLimits,
   toPlanPct,
   weightedTokens,
@@ -58,12 +59,32 @@ function contextOf(input: Record<string, unknown>): number | undefined {
   return undefined;
 }
 
+/** The session's totals: calls, tokens by kind, cache hit rate, subagent share and plan share. */
+function detailLine(input: Record<string, unknown>, tokensPerPct: { five_hour?: number }, options: StatusLineOptions): string | undefined {
+  const session = typeof input.session_id === "string" ? sessionUsage(input.session_id, { paths: options.paths }) : undefined;
+  if (!session) return undefined;
+  const tr = options.lang === "tr";
+  const pct = (n: number, digits = 0) => (tr ? `%${n.toFixed(digits)}` : `${n.toFixed(digits)}%`);
+  const parts = [
+    `${tr ? "oturum" : "session"} ${session.calls} ${tr ? "çağrı" : "calls"}`,
+    `${tr ? "girdi" : "in"} ${compact(session.input + session.cacheWrite)}`,
+    `${tr ? "çıktı" : "out"} ${compact(session.output)}`,
+  ];
+  if (session.cacheHitPct !== undefined) parts.push(`${tr ? "önbellek" : "cache"} ${pct(session.cacheHitPct)}`);
+  if (session.subagentWeighted > 0) parts.push(`${tr ? "alt ajan" : "subagents"} ${pct((100 * session.subagentWeighted) / session.weighted)}`);
+  const plan = toPlanPct(session.weighted, "five_hour", { tokensPerPct });
+  if (plan !== undefined) parts.push(tr ? `5h limite oranı ~${pct(plan, 1)}` : `~${pct(plan, 1)} of a 5h limit`);
+  return paint(parts.join(" · "), "dim", options.color ?? true);
+}
+
 export interface StatusLineOptions {
   paths?: Partial<ClaudePaths>;
   lang?: Lang;
   color?: boolean;
   threshold?: number;
   now?: number;
+  /** Add a second line with the session's totals */
+  detail?: boolean;
   /** Store the plan reading for the usage guard (default true) */
   record?: boolean;
 }
@@ -130,7 +151,15 @@ export function statusLine(input: Record<string, unknown>, options: StatusLineOp
   const alarm = alarmState.lastAlert;
   if (alarm && now - alarm.at < ALARM_MS) parts.push(paint(tr ? "🚨 dış kullanım: detect" : "🚨 foreign usage: detect", "red", color));
 
-  return parts.join(sep);
+  const line = parts.join(sep);
+  if (!options.detail) return line;
+  let detail: string | undefined;
+  try {
+    detail = detailLine(input, tokensPerPct, options);
+  } catch {
+    // the first line must render whatever the transcript holds
+  }
+  return detail ? `${line}\n${detail}` : line;
 }
 
 export function installStatusLineCommand(options: {
@@ -141,8 +170,9 @@ export function installStatusLineCommand(options: {
   version: string;
   lang?: Lang;
   threshold?: number;
+  detail?: boolean;
 }): HookInstallResult {
-  const flags = [options.threshold ? `--threshold ${options.threshold}` : "", options.lang && options.lang !== "en" ? `--lang ${options.lang}` : ""].filter(Boolean).join(" ");
+  const flags = [options.threshold ? `--threshold ${options.threshold}` : "", options.lang && options.lang !== "en" ? `--lang ${options.lang}` : "", options.detail ? "--detail" : ""].filter(Boolean).join(" ");
   const command = `${selfCommand(options.scriptPath, PACKAGE_NAME, options.version)} statusline${flags ? ` ${flags}` : ""}`;
   return installStatusLine({ command, padding: 0 }, STATUSLINE_TAG, {
     paths: options.paths,

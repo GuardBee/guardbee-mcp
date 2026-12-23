@@ -34,12 +34,13 @@ Usage:
                                                  Warn when a session's context grows past N tokens (default 200k)
                                                  and when one tool result adds more than N (default 10k)
   guardbee-token-optimizer uninstall-hooks [--apply]
-  guardbee-token-optimizer install-statusline [--threshold N] [--lang en|tr] [--force] [--apply]
+  guardbee-token-optimizer install-statusline [--threshold N] [--lang en|tr] [--detail] [--force] [--apply]
                                                  Context, plan meters, time to reset and the foreign-usage alarm
-                                                 in Claude Code's status line
+                                                 in Claude Code's status line (--detail: a second line
+                                                 with the session's calls, tokens, cache hits and plan share)
   guardbee-token-optimizer uninstall-statusline [--apply]
   guardbee-token-optimizer hook [--threshold N] [--tool-threshold N] [--lang en|tr]   (run by the hooks)
-  guardbee-token-optimizer statusline [--threshold N] [--lang en|tr]                   (run by Claude Code)
+  guardbee-token-optimizer statusline [--threshold N] [--lang en|tr] [--detail]        (run by Claude Code)
 
 Changes (stop, disable, restore, install-*, uninstall-*) are dry runs unless --apply is given.
 Scopes: user, local, project, plugin. measure-mcp starts the configured MCP servers to list their tools.
@@ -124,7 +125,7 @@ async function main(): Promise<void> {
     case "install-statusline":
       console.log(
         formatHookResult(
-          installStatusLineCommand({ apply, force: args.includes("--force"), scriptPath: process.argv[1], version: getVersion(), threshold: num(flag(args, "--threshold")), lang: flag(args, "--lang") as Lang | undefined })
+          installStatusLineCommand({ apply, detail: args.includes("--detail"), force: args.includes("--force"), scriptPath: process.argv[1], version: getVersion(), threshold: num(flag(args, "--threshold")), lang: flag(args, "--lang") as Lang | undefined })
         )
       );
       return;
@@ -151,7 +152,7 @@ async function main(): Promise<void> {
       let line = "";
       try {
         const input = await readHookInput();
-        line = statusLine(input, { threshold: num(flag(args, "--threshold")), lang: flag(args, "--lang") as Lang | undefined, color: !process.env.NO_COLOR });
+        line = statusLine(input, { detail: args.includes("--detail"), threshold: num(flag(args, "--threshold")), lang: flag(args, "--lang") as Lang | undefined, color: !process.env.NO_COLOR });
       } catch {
         // render nothing rather than an error
       }

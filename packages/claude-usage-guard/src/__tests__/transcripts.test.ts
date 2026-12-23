@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scanTranscripts, summarize, weightedTokens, contextSize, mcpServerOf } from "../transcripts.js";
+import { scanTranscripts, summarize, weightedTokens, contextSize, mcpServerOf, modelFactor } from "../transcripts.js";
 import { assistantLines, tempClaude, writeTranscript } from "./fixtures.js";
 
 const T0 = Date.parse("2026-11-18T10:00:00Z");
@@ -56,8 +56,12 @@ describe("scanTranscripts", () => {
 describe("weighting", () => {
   it("weights output and cache traffic by price, and cheaper models less", () => {
     const base = { input: 100, output: 10, cacheRead: 1000, cacheWrite: 80 };
-    expect(weightedTokens({ ...base, model: "claude-opus-5-5" })).toBe(100 + 100 + 100 + 50);
-    expect(weightedTokens({ ...base, model: "claude-haiku-4-5" })).toBeCloseTo(350 * 0.2);
+    expect(weightedTokens({ ...base, model: "claude-opus-5-5" })).toBe(100 + 100 + 50 + 50);
+    expect(weightedTokens({ ...base, cacheWrite1h: 80, model: "claude-opus-5-5" })).toBe(100 + 160 + 50 + 50);
+    expect(weightedTokens({ ...base, model: "claude-opus-4-8" })).toBe(350 * 1.25);
+    expect(weightedTokens({ ...base, model: "claude-haiku-4-5" })).toBeCloseTo(350 * 0.25);
+    expect(["claude-sonnet-4-20250514", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5", "opus", "<synthetic>"].map((m) => modelFactor(m))).toEqual([0.75, 0.5, 2, 0.025, 1, 1]);
+    expect(modelFactor("claude-haiku-5-5", 150_000)).toBe(0.125);
     expect(contextSize(base)).toBe(1180);
   });
 

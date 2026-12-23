@@ -103,6 +103,49 @@ export function buildIntervals(snapshots: UsageSnapshot[], usage: UsageRecord[])
   return intervals;
 }
 
+// Meters are whole percentages: over five points, rounding is a fifth of the rise at most
+const SEGMENT_PCT = 5;
+const MIN_SEGMENT_PCT = 3;
+const RECENT_MS = 14 * 86_400_000;
+
+function idleRise(iv: UsageInterval, minPct: number): boolean {
+  return iv.localWeighted <= IDLE_WEIGHTED && Math.max(0, iv.deltaPct - 1) >= minPct;
+}
+
+/**
+ * Weighted tokens per meter point. Readings can arrive with every message, so most intervals move
+ * the meter by 0 or 1 point and say little alone; back-to-back ones are joined until the meter has
+ * risen a few points. Picking only intervals that jumped would favour those with foreign usage.
+ */
+function learnRate(intervals: UsageInterval[]): number | undefined {
+  const segments: Array<{ to: number; pct: number; weighted: number }> = [];
+  let open: { to: number; pct: number; weighted: number } | undefined;
+  const close = () => {
+    if (open && open.pct >= MIN_SEGMENT_PCT && open.weighted > IDLE_WEIGHTED) segments.push(open);
+    open = undefined;
+  };
+  for (const iv of intervals) {
+    if (idleRise(iv, 2)) {
+      close();
+      continue;
+    }
+    // A gap between intervals is a limit reset
+    if (open && open.to !== iv.from) close();
+    open ??= { to: iv.to, pct: 0, weighted: 0 };
+    open.to = iv.to;
+    open.pct += iv.deltaPct;
+    open.weighted += iv.localWeighted;
+    if (open.pct >= SEGMENT_PCT) close();
+  }
+  close();
+  // Limits and prices change, so old segments only fill in when there are few recent ones
+  const newest = segments.at(-1)?.to ?? 0;
+  const recent = segments.filter((s) => s.to >= newest - RECENT_MS);
+  const ratios = (recent.length >= 3 ? recent : segments).map((s) => s.weighted / s.pct).sort((x, y) => x - y);
+  // Foreign usage inside a segment lowers its ratio, so the upper half is trusted more
+  return ratios.length >= 3 ? median(ratios.slice(Math.floor(ratios.length / 2))) : undefined;
+}
+
 /**
  * Learns how many weighted tokens one point of each meter costs, from intervals where this machine
  * was busy, then flags intervals the machine's own usage cannot account for. An interval where the
@@ -114,12 +157,8 @@ export function analyseIntervals(
 ): { intervals: UsageInterval[]; tokensPerPct: Partial<Record<UsageInterval["window"], number>> } {
   const tokensPerPct: Partial<Record<UsageInterval["window"], number>> = {};
   for (const window of ["five_hour", "seven_day"] as const) {
-    const ratios = intervals
-      .filter((iv) => iv.window === window && iv.deltaPct >= 2 && iv.localWeighted > IDLE_WEIGHTED)
-      .map((iv) => iv.localWeighted / iv.deltaPct);
-    // Foreign usage inside a calibration interval lowers its ratio, so the upper half is trusted more
-    const upper = ratios.sort((x, y) => x - y).slice(Math.floor(ratios.length / 2));
-    if (ratios.length >= 3) tokensPerPct[window] = median(upper);
+    const rate = learnRate(intervals.filter((iv) => iv.window === window));
+    if (rate !== undefined) tokensPerPct[window] = rate;
   }
 
   const analysed = intervals.map((iv) => {

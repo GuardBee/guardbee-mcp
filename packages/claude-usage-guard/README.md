@@ -29,6 +29,7 @@ plan meter (whole account, from Claude Code's /usage cache)
 |---|---|
 | `detect_foreign_usage` | Records a plan reading, compares the meter's movement between readings with this machine's usage, and reports a verdict: `insufficient-data`, `no-evidence`, `suspicious` or `likely-other-usage`. |
 | `usage_report` | This machine's Claude Code usage from local transcripts, by session, day, project, entrypoint or model, with each session's peak context size. |
+| `usage_dashboard` | Everything in one view: plan meters with pace, the current session, tokens by kind, activity over time, top models, projects and sessions. |
 | `account_status` | Which account Claude Code is signed in to, and the 5-hour / 7-day meters it last fetched. |
 | `plan_forecast` | Current 5-hour / 7-day meters, the pace (from the plan meter across all devices, or this machine's usage once calibrated), and whether the limit is hit before it resets. |
 | `install_hooks` / `uninstall_hooks` | Add or remove the Claude Code hooks that record plan readings automatically and raise the foreign-usage alarm (optionally as a desktop notification). Dry run by default. |
@@ -37,10 +38,10 @@ plan meter (whole account, from Claude Code's /usage cache)
 
 1. **Plan readings.** Claude Code caches the meters it shows in `/usage` in `~/.claude.json`. Each call stores that reading in `~/.guardbee/claude-usage-guard/snapshots.jsonl`.
 2. **Local spend.** Transcripts under `~/.claude/projects` give every model call this machine made. Claude Code writes one line per content block and repeats the response's usage on each, so calls are counted once per message id (summing every line overstates usage 2-3x).
-3. **Weighting.** Limits follow cost, not raw tokens: `input + 1.25×cache write + 0.1×cache read + 5×output`, scaled down for Sonnet and Haiku.
+3. **Weighting.** Limits follow cost, not raw tokens: input, plus cache writes at 1.25× (5-minute) or 2× (1-hour, what Claude Code mostly uses), cache reads at 0.025-0.1× depending on the model, and output at 5×, scaled by the model's list price.
 4. **Comparison.** For each pair of readings inside the same limit window:
    - meter rose **3+ points while this machine was idle** → flagged without any calibration;
-   - otherwise, once three busy intervals have taught it how many weighted tokens one point costs, an interval where this machine explains less than half of the rise is flagged.
+   - otherwise, once three busy stretches (readings joined until the meter rose about five points, the last 14 days preferred) have taught it how many weighted tokens one point costs, an interval where this machine explains less than half of the rise is flagged.
 5. **Local signals.** A plan reading fetched for another account than the signed-in one, SDK or script entrypoints (`sdk-ts`, `sdk-py`, …) spending your login, `who` showing remote logins, non-interactive Claude Code processes.
 
 "Usage from somewhere else" is not necessarily another person: your own claude.ai, desktop or mobile chats share the same limits. The report says so.
@@ -71,6 +72,27 @@ Each stretch alarms once; a check without new readings costs nothing, one with n
 
 ```bash
 npx @guardbee/mcp-claude-usage-guard install-hooks --lang tr --notify --apply
+```
+
+## Dashboard
+
+```
+PLAN (whole account, all devices) · read 0m ago
+  5-hour  █░░░░░░░░░░░░░░░░░░░░░░░   3%  resets in 3h 59m · 3.1 pt/hour · ~15% at reset
+  7-day   ██░░░░░░░░░░░░░░░░░░░░░░   7%  resets in 14h 19m · 2.0 pt/day · ~8% at reset
+
+SESSION 850f3194 · app · claude-opus-5-6
+  context 102k · last call 76k (~1.2%) · 13 calls · length 4m
+  weighted 298k · 4.7% of a 5-hour limit · cache hit 86%
+…
+```
+
+Below that: tokens by kind (input, cache write, cache read, output) with their share of the cost, activity per hour or day, and the top models, projects and sessions. `--session ID` details another session, `--lang tr` switches to Turkish, `--json` prints the data. Plan meters cover the whole account; everything else is Claude Code on this machine.
+
+```bash
+npx @guardbee/mcp-claude-usage-guard dashboard                 # last 24 hours
+npx @guardbee/mcp-claude-usage-guard dashboard --hours 168     # last 7 days
+npx @guardbee/mcp-claude-usage-guard dashboard --watch 5       # live, every 5 seconds (default 10)
 ```
 
 ## Plan forecast and plan share

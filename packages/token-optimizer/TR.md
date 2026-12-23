@@ -34,7 +34,7 @@ Asıl suçlu genelde uzun prompt değil, bağlam boyutudur: her mesaj tüm konu�
 Pahalı hata, büyümeye devam eden oturumdur. Hook her prompt'tan önce oturumun bağlamına bakar; eşiği (varsayılan 200k) geçince sana bir uyarı gösterir, sonra her prompt'ta değil her +100k'da bir. `/compact` sonrası yeniden kurulur.
 
 ```
-⚠️ Bu oturumun bağlamı 314k token (eşik 200k). Her yeni mesaj bunun tamamını yeniden okuyor: mesaj başına 5 saatlik limitin ~%1.8'i. İş bittiyse /compact, konu değiştiyse /clear.
+⚠️ Bu oturumun bağlamı 314k token (eşik 200k). Her yeni mesaj bunun tamamını yeniden okuyor: mesaj başına 5 saatlik limitin ~%0.9'i. İş bittiyse /compact, konu değiştiyse /clear.
 ```
 
 Plan payı, [`claude-usage-guard`](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard) kalibre olunca görünür. Hook transcript'in yalnızca sonunu okur (~0,25 sn), eşiğin altında hiçbir şey yazmaz ve prompt'u asla engellemez.
@@ -56,12 +56,20 @@ Görseller ~1.600 token sayılır; oturum başına üç dakikada en fazla bir uy
 ## Status line
 
 ```
-Opus 5.5 · ctx 314k/1M (~%3.1/mesaj) · 5h 42% ↻2h30m → %100 13:55 · 7d 18% · 🚨 dış kullanım: detect
+Opus 5.5 · ctx 314k/1M (~%1.6/mesaj) · 5h 42% ↻2h30m → %100 13:55 · 7d 18% · 🚨 dış kullanım: detect
 ```
 
 - **ctx**: güncel bağlam ve pencere boyutu; eşiği geçince sarı, iki katında kırmızı. Kalibrasyondan sonra bir sonraki mesajın 5 saatlik limitten payı.
 - **5h / 7d**: son yanıttaki hesap geneli plan sayaçları (tüm cihazlar), 5 saatlik sıfırlanmaya kalan süre ve mevcut hız limite önce ulaşacaksa ulaşacağı saat.
 - **🚨**: [claude-usage-guard](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard/TR.md) alarmı son 12 saatte çaldı.
+
+`--detail`, oturumun toplamlarını alt ajanlar dahil ikinci satırda gösterir (30 MB üzeri transcript'te ~0,3 sn):
+
+```
+oturum 42 çağrı · girdi 310k · çıktı 67k · önbellek %96 · alt ajan %12 · 5h limite oranı ~%4.7
+```
+
+Ayrıntılı görünüm için [claude-usage-guard panelini](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard/TR.md) çalıştırın.
 
 Ayrıca her taze sayaç okumasını claude-usage-guard için kaydeder; tespit oturum başına değil mesaj başına okuma alır. ~0,1 sn sürer, token harcamaz. Claude Code'da tek status line vardır: mevcut olan `--force` verilmedikçe korunur.
 
