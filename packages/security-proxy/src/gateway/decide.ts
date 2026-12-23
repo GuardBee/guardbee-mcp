@@ -232,8 +232,6 @@ export interface CallDecision {
   forwardArgs?: Record<string, unknown>;
   /** The refusal counts toward anomaly.repeatedBlocks. */
   countsAsRefusal: boolean;
-  /** The refusal is reported to telemetry as a failed call. */
-  reportsFailure: boolean;
 }
 
 /** Left out of tools/list and refused: not in `tools.expose` when that is set, or in `tools.hide`. */
@@ -320,16 +318,15 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
     approvals,
     mask: policy ? { force: policy.action === "mask", ...(policy.maskFields ? { fields: policy.maskFields } : {}) } : { force: false },
     countsAsRefusal: false,
-    reportsFailure: false,
     ...(policy ? { policy } : {}),
     ...(toxicFlow ? { toxicFlow } : {}),
     ...fields,
   });
   const log = (event: DecisionEvent): DecisionStep => ({ kind: "log", event });
-  /** Refused by the gateway: logged as blocked, reported to telemetry. */
+  /** Refused by the gateway: logged as blocked. */
   function* block(stage: CallStage, reason: string, extra: Partial<DecisionEvent> = {}, counts = true): Steps<CallDecision> {
     yield log({ ...base, type: "blocked", stage, action: "block", input: args, reason, ...extra });
-    return decision({ action: "block", stage, ...(extra.ruleId !== undefined ? { ruleId: extra.ruleId } : {}), reason, message: `Tool call blocked: ${reason}`, countsAsRefusal: counts, reportsFailure: true });
+    return decision({ action: "block", stage, ...(extra.ruleId !== undefined ? { ruleId: extra.ruleId } : {}), reason, message: `Tool call blocked: ${reason}`, countsAsRefusal: counts });
   }
   /** null when approved; otherwise the decision that stops the call. */
   function* approval(stage: ApprovalRecord["stage"], reason: string, extra: { ruleId?: string; pin?: AuditEvent["pin"] } = {}): Steps<CallDecision | null> {

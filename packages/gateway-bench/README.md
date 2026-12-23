@@ -23,7 +23,7 @@ A run writes `results/gateway-<platform>-<arch>.json` and `.md`, and stops with 
 - **Measured.** Warm-up calls first (200 by default), then the measured calls. Latency is wall time per `tools/call` at the client (`performance.now()`), percentiles by nearest rank. CPU time is read from the OS (`/proc/<pid>/stat` on Linux, `ps` elsewhere) before and after the measured calls, for the process the client talks to. Memory is its resident set, sampled every 50 ms.
 - **Added latency** is the gateway row's percentile minus the direct row's percentile.
 - **Cost** is the gateway's CPU time per call at a vCPU-second price (`--vcpu-second-price`, default $0.000018, Cloud Run instance-based billing, Tier 1, list price, December 2026). Memory, requests and idle instances are not in it; for a monthly figure see [`deploy/gcp`](../../deploy/gcp/README.md#costs).
-- **Sandboxed.** Each run gets its own home directory, so pins, caches and the audit log never touch yours, and telemetry is off.
+- **Sandboxed.** Each run gets its own home directory, so pins, caches and the audit log never touch yours.
 
 ## Results
 

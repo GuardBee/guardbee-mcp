@@ -6,8 +6,6 @@
 
 Behebt Funde des **GuardBee AI Security Engineer** in Ihrem eigenen Repository mit Ihrem Coding-Agenten (Claude Code, Cursor, VS Code) und prüft die Korrektur anschließend auf der Live-Site. GuardBee findet und erklärt das Problem und schlägt einen Fix für Ihre Plattform vor (Next.js, Express, Nginx, Apache, Cloudflare). Ihr Agent ändert das Repository, Sie genehmigen es – GuardBee bearbeitet nie selbst Code oder Server. Benötigt einen API-Schlüssel mit den Scopes `remediations.read` und `remediations.write` (GuardBee → Developers → API keys).
 
-> Telemetrie ist standardmäßig **aus**. Mit `GUARDBEE_TELEMETRY=1` werden Server, Tool, Erfolg, Dauer und kurze Parameterwerte wie ein Dateipfad gesendet; längere Strings und Felder wie `content`, `token` oder `password` werden durch einen Platzhalter ersetzt. Siehe [`@guardbee/mcp-telemetry`](../telemetry/DE.md).
-
 ## Installation
 
 ```bash

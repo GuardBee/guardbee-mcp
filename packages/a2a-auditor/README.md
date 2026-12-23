@@ -12,8 +12,6 @@ An MCP (Model Context Protocol) server that scans an agent's own **Agent2Agent (
 
 A2A doesn't have an MCP-style "Security Considerations" section yet to quote. So instead of guessing, this package's patterns come from three things found in the reference SDK source itself: the official push-notification sender fetches a client-supplied webhook URL with no host check at all, the official *sample* agent ships with an empty security scheme and a literal `noAuthentication` request handler, and the Python SDK's `AgentCard(...)` constructor treats its two security kwargs as fully optional — silently meaning "no auth" if you don't pass them.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ```
 Claude ──► a2a-auditor ──► Your A2A agent's source
               │

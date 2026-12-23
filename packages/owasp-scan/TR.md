@@ -4,8 +4,6 @@
 
 Birleşik bir **[OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) kontrolü** için tek CLI ve MCP sunucusu. Bir kod tabanında yedi GuardBee denetçisini tek seferde çalıştırır ya da canlı bir MCP sunucusunun tool listesini notlar; her bulguyu OWASP kimliğiyle ve A–F notuyla raporlar. Çıktı metin, JSON veya GitHub code scanning için SARIF olabilir.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ## Hızlı başlangıç
 
 ```bash

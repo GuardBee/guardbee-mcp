@@ -6,8 +6,6 @@
 
 该修订版弃用了 sampling 与 roots。Elicitation 是服务器向客户端请求信息的剩余方式。Form 模式通过客户端收集结构化数据。URL 模式把用户送到客户端不得读取的页面。规范在两者之间划了硬线。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► elicitation-auditor ──► MCP server source
               │

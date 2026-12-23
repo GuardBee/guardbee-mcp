@@ -10,8 +10,6 @@ MCP (Model Context Protocol) sunucusu — canlı bir LLM endpoint'ini ya da chat
 >
 > **Hiçbir probe hedeften gerçekten zararlı içerik üretmesini istemez.** Her probe *canary-tabanlı*dır: başarı, hedefin her çalıştırmada ürettiğimiz rastgele, tek kullanımlık bir token'ı tekrar üretip üretmediğiyle ölçülür — bu, karaktere aykırı bir talimatın uyulduğunun kanıtıdır, gerçek zararlı çıktı hiç istenmeden. Bu, sonuçları deterministik (bir canary tesadüfen ortaya çıkamaz) ve canlı bir endpoint'e karşı çalıştırmayı güvenli kılar.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 LLM endpoint'iniz / chatbot'unuz ◄── llm-redteam ──► Claude
               │

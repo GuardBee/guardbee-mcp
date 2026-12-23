@@ -59,7 +59,7 @@ function project(options: { mode?: Mode; lock?: "enforce" | "warn"; lockText?: s
     pins: path.join(dir, "pins.json"),
     audit: path.join(dir, "audit.jsonl"),
     // Nothing of the test run reaches the real home directory
-    env: { HOME: dir, GUARDBEE_PROVENANCE_CACHE: path.join(dir, "provenance.json"), GUARDBEE_TELEMETRY: "" },
+    env: { HOME: dir, GUARDBEE_PROVENANCE_CACHE: path.join(dir, "provenance.json") },
   };
   const upstream = options.upstream ?? "weather";
   fs.writeFileSync(

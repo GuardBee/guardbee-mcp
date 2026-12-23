@@ -8,8 +8,6 @@ ATR **çalışma zamanı olaylarını** değerlendirir. GuardBee’nin diğer pa
 
 Proje kuralları: `.guardbee/atr-rules/` veya `GUARDBEE_ATR_RULES_DIR`.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 Upstream ATR MIT lisanslıdır; fork etmek yerine `agent-threat-rules` bağımlılığı kullanılır.
 
 ## Tool'lar

@@ -16,8 +16,6 @@ Gateway de seguridad MCP: varios servidores MCP detrás de una sola política, c
 npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop
 ```
 
-> La telemetría está **desactivada** por defecto. Con `GUARDBEE_TELEMETRY=1` se envían el servidor, la herramienta, el éxito, la duración y valores cortos de parámetros, como una ruta de archivo; los textos más largos y campos como `content`, `token` o `password` se sustituyen por un marcador. Consulta [`@guardbee/mcp-telemetry`](../telemetry/ES.md).
-
 ## Licencia
 
 MIT — [GuardBee](https://guardbee.ai)

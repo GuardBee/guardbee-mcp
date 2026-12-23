@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { THREAT_CATEGORIES } from "@guardbee/guard-core";
 import {
@@ -77,7 +76,6 @@ export async function startServer() {
       name: "guardbee-threat-rules",
       version: "0.1.0",
     });
-    instrumentServer(server, "threat-rules");
     registerTools(server);
     return server;
   });

@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { compact, formatHookResult, listTaggedHooks, uninstallHooks, uninstallStatusLine } from "@guardbee/mcp-claude-usage-guard";
 import { z } from "zod";
 import { auditMcpServers, disableMcpServers, listParked, restoreMcpServers, type McpServerEntry, type ToggleResult } from "./mcp.js";
@@ -74,7 +73,6 @@ const toggleShape = z.object({
 export async function startServer() {
   serveStdio(() => {
     const server = new McpServer({ name: "guardbee-token-optimizer", version: packageVersion() });
-    instrumentServer(server, "token-optimizer");
     registerTools(server);
     return server;
   });

@@ -78,9 +78,6 @@ importers:
 
   packages/a2a-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -90,9 +87,6 @@ importers:
 
   packages/agent-graph-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -102,9 +96,6 @@ importers:
 
   packages/ai-code-scanner:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -114,9 +105,6 @@ importers:
 
   packages/audit-gap-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -126,9 +114,6 @@ importers:
 
   packages/claude-usage-guard:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -138,9 +123,6 @@ importers:
 
   packages/compliance-checker:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -150,9 +132,6 @@ importers:
 
   packages/context-oversharing-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -165,9 +144,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -196,9 +172,6 @@ importers:
 
   packages/dependency-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -214,9 +187,6 @@ importers:
 
   packages/dns-intelligence:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -229,9 +199,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -251,9 +218,6 @@ importers:
 
   packages/elicitation-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -328,9 +292,6 @@ importers:
 
   packages/llm-redteam:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -356,9 +317,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -420,9 +378,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -432,9 +387,6 @@ importers:
 
   packages/memory-poisoning-scanner:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -444,9 +396,6 @@ importers:
 
   packages/model-scanner:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -471,9 +420,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -516,9 +462,6 @@ importers:
       '@guardbee/mcp-slopsquat-scanner':
         specifier: workspace:^
         version: link:../slopsquat-scanner
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@guardbee/mcp-tool-poisoning-scanner':
         specifier: workspace:^
         version: link:../tool-poisoning-scanner
@@ -549,9 +492,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -564,9 +504,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -579,9 +516,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -594,9 +528,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@guardbee/mcp-tool-poisoning-scanner':
         specifier: workspace:^
         version: link:../tool-poisoning-scanner
@@ -619,9 +550,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -631,9 +559,6 @@ importers:
 
   packages/security-engineer:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -649,9 +574,6 @@ importers:
       '@guardbee/mcp-document-scanner':
         specifier: workspace:^
         version: link:../document-scanner
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.5.0
@@ -797,9 +719,6 @@ importers:
       '@guardbee/mcp-ssl-inspector':
         specifier: workspace:^
         version: link:../ssl-inspector
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@guardbee/mcp-threat-rules':
         specifier: workspace:^
         version: link:../threat-rules
@@ -843,9 +762,6 @@ importers:
 
   packages/slopsquat-scanner:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -858,9 +774,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -879,9 +792,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -897,9 +807,6 @@ importers:
       '@guardbee/mcp-claude-usage-guard':
         specifier: workspace:^
         version: link:../claude-usage-guard
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -912,9 +819,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -927,9 +831,6 @@ importers:
       '@guardbee/guard-core':
         specifier: workspace:^
         version: link:../guard-core
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -939,9 +840,6 @@ importers:
 
   packages/unbounded-consumption-auditor:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -951,9 +849,6 @@ importers:
 
   packages/vector-store-scanner:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -963,9 +858,6 @@ importers:
 
   packages/vulnerability-scanner:
     dependencies:
-      '@guardbee/mcp-telemetry':
-        specifier: workspace:^
-        version: link:../telemetry
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0

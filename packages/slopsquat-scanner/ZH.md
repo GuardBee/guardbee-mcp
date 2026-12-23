@@ -6,8 +6,6 @@
 
 LLM 编程助手会以可测量的比率幻觉出听起来合理的包名——开源模型上的研究约为 21.7%。攻击者了解这一点，并在 npm/PyPI 上预注册恰好那些名字，于是下一个复制同一建议的人不会得到安装错误——而是得到攻击者的代码。这就是 **slopsquatting**，与 typo-squat 不同，肉眼抓不到拼写错误：幻觉名往往比它本意指向的真实包*更*听起来合理。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► slopsquat-scanner ──► registry.npmjs.org / pypi.org
               │

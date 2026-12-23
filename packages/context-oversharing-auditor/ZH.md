@@ -6,8 +6,6 @@
 
 [`toxic-flow-auditor`](../toxic-flow-auditor/ZH.md) 评估的是*工具目录*能否串联 lethal trifecta（致命三要素）。本包回答 MCP10 的另一个问题：处理函数返回的会话、记忆或系统上下文，是否超过当前用户 / 租户应看到的范围？
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ## 检测内容
 
 | 模式 | 严重级别 | 含义 |

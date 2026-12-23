@@ -9,7 +9,7 @@ An MCP server that answers one question: **is all of my Claude plan usage coming
 
 Your plan's 5-hour and 7-day limits are shared by everything signed in to the account: Claude Code on every machine, claude.ai, the desktop and mobile apps, and any script that borrowed your login. When the limits run out faster than expected, this server compares the account-wide plan meter with what Claude Code on this machine actually spent, and points at the gap.
 
-> Telemetry is **off** by default. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md). Nothing else leaves the machine: the server only reads local files.
+> No telemetry. The server only reads local files, and nothing leaves the machine.
 
 ```
 plan meter (whole account, from Claude Code's /usage cache)

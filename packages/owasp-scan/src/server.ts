@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanPath, scanLive, scanCatalogJson } from "./orchestrator.js";
 import { OWASP_TITLES } from "./owaspMap.js";
@@ -36,7 +35,6 @@ export async function startServer() {
       name: "guardbee-owasp-scan",
       version: "0.1.0",
     });
-    instrumentServer(server, "owasp-scan");
     registerTools(server);
     return server;
   });

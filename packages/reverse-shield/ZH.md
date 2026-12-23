@@ -6,8 +6,6 @@
 
 逆向工程 MCP 如今可以让智能体拿到一个没有源码的应用（Web 打包文件、Electron 应用、APK、原生或 .NET 二进制），一直解释到二进制层面某个功能是如何实现的。本包是它的另一面：把它指向*你自己*的构建产物，它会报告这类工具（或使用 jadx、ILSpy、Hopper、浏览器开发者工具的人）不费力气就能拿到的东西，并给出每一项的修复方法。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、是否成功、耗时以及文件路径等简短参数；较长的字符串以及 `content`、`token`、`password` 等字段会被替换为占位符。参见 [`@guardbee/mcp-telemetry`](../telemetry/README.md)。
-
 ```
 Claude ──► reverse-shield ──► 你的构建产物 / 线上站点
               │

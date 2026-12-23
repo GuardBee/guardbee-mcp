@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { OPT_IN_PII, PERSONAL_DATA_CATEGORIES, PII_PATTERNS } from "@guardbee/guard-core";
 import { z } from "zod";
 import { formatResults } from "./report.js";
@@ -15,7 +14,6 @@ const common = {
 export async function startServer(version = "0.1.0") {
   serveStdio(() => {
     const server = new McpServer({ name: "guardbee-document-scanner", version });
-    instrumentServer(server, "document-scanner");
     registerTools(server);
     return server;
   });

@@ -10,8 +10,6 @@
 >
 > **任何探测都不会要求目标生成真正有害的内容。** 每次探测都基于 *canary*：成功与否取决于目标是否复现我们每次运行生成的随机一次性令牌——证明越权指令被服从，却从不诱发真实有害输出。这使结果确定（canary 不可能巧合出现），且可安全地对运行中端点执行。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Your LLM endpoint / chatbot ◄── llm-redteam ──► Claude
               │

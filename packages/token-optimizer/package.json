@@ -32,7 +32,6 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
     "zod": "catalog:",
     "@guardbee/mcp-claude-usage-guard": "workspace:^"

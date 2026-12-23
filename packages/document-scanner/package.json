@@ -33,7 +33,6 @@
   },
   "dependencies": {
     "@guardbee/guard-core": "workspace:^",
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
     "unpdf": "^3.1.0",
     "zod": "catalog:"

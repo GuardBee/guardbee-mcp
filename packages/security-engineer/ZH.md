@@ -6,8 +6,6 @@
 
 用你的编码智能体（Claude Code、Cursor、VS Code）在自己的仓库中修复 **GuardBee AI Security Engineer** 的发现，然后在线上站点验证修复。GuardBee 负责发现并解释问题，并针对你的平台（Next.js、Express、Nginx、Apache、Cloudflare）给出修复建议；改动由你的智能体完成并由你批准，GuardBee 从不直接修改你的代码或服务器。需要具有 `remediations.read` 和 `remediations.write` 权限的 API 密钥（GuardBee → Developers → API keys）。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ## 安装
 
 ```bash

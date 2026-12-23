@@ -12,8 +12,6 @@
 
 当一个 MCP 服务器同时暴露这三者时，一次 prompt 注入就能把它们串联起来。主要对应 **OWASP MCP10:2025**。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ```
 Claude ──► toxic-flow-auditor ──► tools/list JSON 或 MCP 服务器源码
               │

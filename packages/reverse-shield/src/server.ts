@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { applyIgnores, compareToBaseline, readBaseline } from "./baseline.js";
 import type { BaselineDiff } from "./baseline.js";
@@ -48,7 +47,6 @@ export async function startServer() {
       name: "guardbee-reverse-shield",
       version: "0.1.0",
     });
-    instrumentServer(server, "reverse-shield");
     registerTools(server);
     return server;
   });

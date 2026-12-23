@@ -9,8 +9,6 @@
 
 Alle GuardBee-MCP-Sicherheitstools mit einer Installation: ein MCP-Server mit den Tools der Pakete deiner Wahl und eine CLI, die jedes Paket ausführt. 30 Pakete, 129 MCP-Tools.
 
-> Telemetrie ist standardmäßig **aus**. Mit `GUARDBEE_TELEMETRY=1` werden Server, Tool, Erfolg, Dauer und kurze Parameterwerte wie ein Dateipfad gesendet; längere Strings und Felder wie `content`, `token` oder `password` werden durch einen Platzhalter ersetzt. Siehe [`@guardbee/mcp-telemetry`](../telemetry/DE.md).
-
 ## Installation
 
 ```bash

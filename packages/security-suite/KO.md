@@ -9,8 +9,6 @@
 
 한 번 설치로 모든 GuardBee MCP 보안 도구를 사용할 수 있습니다. 선택한 패키지의 도구를 하나의 MCP 서버로 제공하고, CLI로 어떤 패키지든 실행할 수 있습니다. 30개 패키지, 129개 MCP 도구.
 
-> 텔레메트리는 기본적으로 **꺼져** 있습니다. `GUARDBEE_TELEMETRY=1`을 설정하면 서버, 도구, 성공 여부, 소요 시간, 파일 경로 같은 짧은 파라미터 값이 전송되며, 더 긴 문자열과 `content`, `token`, `password` 같은 필드는 플레이스홀더로 대체됩니다. [`@guardbee/mcp-telemetry`](../telemetry/KO.md) 참고.
-
 ## 설치
 
 ```bash

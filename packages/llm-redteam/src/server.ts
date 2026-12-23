@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { PROBES } from "./probes.js";
 import { runSuite } from "./runner.js";
@@ -75,7 +74,6 @@ export async function startServer() {
       name: "guardbee-llm-redteam",
       version: "0.1.0",
     });
-    instrumentServer(server, "llm-redteam");
     registerTools(server);
     return server;
   });

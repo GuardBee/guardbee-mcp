@@ -10,8 +10,6 @@ An MCP (Model Context Protocol) server that scans other MCP servers' tool defini
 
 `mcp-server-auditor` already catches a tool whose *handler* does something dangerous with raw input. This package catches the two things that scanner structurally can't see: a dangerous instruction hiding in the tool's *description* (no code involved at all), and a tool whose *name/description* lies about what its handler actually does.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ```
 Claude ──► tool-poisoning-scanner ──► An MCP server's source
               │

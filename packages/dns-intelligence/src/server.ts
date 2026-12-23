@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import {
   enumerateDomain,
@@ -22,7 +21,6 @@ export async function startServer() {
       name: "guardbee-dns-intelligence",
       version: "0.1.0",
     });
-    instrumentServer(server, "dns-intelligence");
     registerTools(server);
     return server;
   });

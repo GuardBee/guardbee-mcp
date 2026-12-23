@@ -8,8 +8,6 @@
 
 Tüm GuardBee MCP güvenlik araçları tek kurulumla. `guardbee serve`, seçtiğiniz paketlerin tool'larını sunan tek bir MCP sunucusudur; `guardbee <paket> …` herhangi bir paketin CLI'ını çalıştırır. 30 paket, 129 MCP tool'u.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ## Hızlı başlangıç
 
 ```json

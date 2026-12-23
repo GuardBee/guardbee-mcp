@@ -12,8 +12,6 @@
 
 可选的 `--discover-shadow` 会通过 `mcp-config-auditor` 增加 **MCP09** 主机发现。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ## 快速开始
 
 ```bash

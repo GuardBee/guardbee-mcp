@@ -49,7 +49,6 @@
     "@guardbee/mcp-server-auditor": "workspace:^",
     "@guardbee/mcp-slopsquat-scanner": "workspace:^",
     "@guardbee/mcp-ssl-inspector": "workspace:^",
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@guardbee/mcp-threat-rules": "workspace:^",
     "@guardbee/mcp-tool-poisoning-scanner": "workspace:^",
     "@guardbee/mcp-toxic-flow-auditor": "workspace:^",

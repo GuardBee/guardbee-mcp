@@ -79,7 +79,7 @@ describe("CLI --agent-history", () => {
   const cli = resolve(__dirname, "../../dist/cli.js");
   it("fails on a finding and tells you to rotate it", () => {
     const h = home({ ".claude/projects/p/s.jsonl": line(`token ${GH}`) + line(`token ${GH}`) });
-    const run = spawnSync("node", [cli, "scan", "--agent-history", `--home=${h}`], { encoding: "utf8", env: { ...process.env, GUARDBEE_TELEMETRY: "0" } });
+    const run = spawnSync("node", [cli, "scan", "--agent-history", `--home=${h}`], { encoding: "utf8", env: { ...process.env } });
     expect(run.status).toBe(1);
     expect(run.stdout).toContain("already sent to the model provider");
     expect(run.stdout).toContain("appears 2 times");

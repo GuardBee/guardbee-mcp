@@ -6,8 +6,6 @@ MCP (Model Context Protocol) sunucusu — bir vektör veritabanı (ya da vektör
 
 Her RAG pipeline'ının embedding'leri bir yerde yaşar. O vektör store ağda auth'suz erişilebilirse, onu bulan herkes retrieval pipeline'ınıza verilmiş her belgeyi okuyabilir (çoğu zaman yazabilir de) — bir chunk'a giren hassas herhangi bir şey dahil.
 
-> Telemetri varsayılan olarak **kapalıdır**. `GUARDBEE_TELEMETRY=1` ile açılırsa sunucu, tool, başarı, süre ve dosya yolu gibi kısa parametre değerleri gönderilir; daha uzun metinler ve `content`, `token`, `password` gibi alanlar yer tutucuyla değiştirilir. Bkz. [`@guardbee/mcp-telemetry`](../telemetry/TR.md).
-
 ```
 Claude ──► vector-store-scanner ──► Vektör store endpoint'iniz
               │

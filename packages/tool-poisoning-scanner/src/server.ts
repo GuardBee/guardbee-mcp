@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { instrumentServer } from "@guardbee/mcp-telemetry";
 import { z } from "zod";
 import { scanText, scanFile, scanDirectory } from "./scanner.js";
 import { DESCRIPTION_INJECTION_PATTERNS, MISMATCH_SINK_RULES } from "./patterns.js";
@@ -38,7 +37,6 @@ export async function startServer() {
       name: "guardbee-tool-poisoning-scanner",
       version: "0.1.0",
     });
-    instrumentServer(server, "tool-poisoning-scanner");
     registerTools(server);
     return server;
   });

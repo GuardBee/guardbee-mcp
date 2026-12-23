@@ -17,8 +17,6 @@ LLM とデータベースの間に入る KVKK/GDPR 準拠の MCP ゲートウェ
 npm install -g @guardbee/mcp-db-gateway
 ```
 
-> テレメトリはデフォルトで**無効**です。`GUARDBEE_TELEMETRY=1` を設定すると、サーバー、ツール、成否、所要時間、ファイルパスなどの短いパラメータ値が送信されます。長い文字列や `content`、`token`、`password` などのフィールドはプレースホルダーに置き換えられます。詳しくは [`@guardbee/mcp-telemetry`](../telemetry/JA.md) を参照してください。
-
 ## ライセンス
 
 MIT — [GuardBee](https://guardbee.ai)

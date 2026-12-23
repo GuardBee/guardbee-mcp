@@ -40,8 +40,6 @@ Os detalhes de cada ferramenta estão em [README.md](README.md).
 npx @guardbee/mcp-audit-gap-auditor --help
 ```
 
-> A telemetria vem **desativada** por padrão. Com `GUARDBEE_TELEMETRY=1`, são enviados o servidor, a ferramenta, o sucesso, a duração e valores curtos de parâmetros, como um caminho de arquivo; textos mais longos e campos como `content`, `token` ou `password` são substituídos por um marcador. Veja [`@guardbee/mcp-telemetry`](../telemetry/PT-BR.md).
-
 ## Licença
 
 MIT — [GuardBee](https://guardbee.ai)

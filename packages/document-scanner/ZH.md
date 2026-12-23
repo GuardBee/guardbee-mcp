@@ -6,8 +6,6 @@
 
 在文档交给 LLM 之前，找出 PDF、截图和扫描件中的**个人数据与凭据**的 MCP 服务器和 CLI。先读取 PDF 文本层，对图片和没有文本的页面使用 OCR（土耳其语和英语）。可检测 TC Kimlik 号、VKN、IBAN、银行卡（校验和验证）、护照、SGK、MERSİS、出生日期、地址、邮箱、KEP、电话以及 22 种以上的凭据格式。结果只显示值的首尾字符。
 
-> 遥测默认**关闭**。设置 `GUARDBEE_TELEMETRY=1` 后会发送服务器、工具、成功与否、耗时以及文件路径等简短参数值；更长的字符串和 `content`、`token`、`password` 等字段会被占位符替换。参见 [`@guardbee/mcp-telemetry`](../telemetry/ZH.md)。
-
 ## 安装
 
 ```bash

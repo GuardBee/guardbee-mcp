@@ -8,8 +8,6 @@
 
 Every GuardBee MCP security tool from one install. `guardbee serve` is one MCP server with the tools of the packages you pick; `guardbee <package> …` runs any package's CLI. 30 packages, 129 MCP tools.
 
-> Telemetry is **off** by default. With `GUARDBEE_TELEMETRY=1` it sends the server, tool, success, duration and short parameter values such as a file path; longer strings and fields like `content`, `token` or `password` are replaced with a placeholder. See [`@guardbee/mcp-telemetry`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/telemetry/README.md).
-
 ## Quick start
 
 ```json

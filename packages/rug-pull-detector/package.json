@@ -33,7 +33,6 @@
   },
   "dependencies": {
     "@guardbee/guard-core": "workspace:^",
-    "@guardbee/mcp-telemetry": "workspace:^",
     "@guardbee/mcp-tool-poisoning-scanner": "workspace:^",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/server": "catalog:",

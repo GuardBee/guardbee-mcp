@@ -72,7 +72,7 @@ function gatewayConfig(dir: string, http: { port: number } | undefined, extra = 
 function sandboxEnv(dir: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("GUARDBEE_")) env[k] = v;
-  return { ...env, HOME: dir, USERPROFILE: dir, GUARDBEE_TELEMETRY: "0" };
+  return { ...env, HOME: dir, USERPROFILE: dir };
 }
 
 const freePort = () =>
