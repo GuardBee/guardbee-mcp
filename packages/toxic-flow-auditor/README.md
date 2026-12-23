@@ -121,7 +121,7 @@ jobs:
 | Option | Default | Effect |
 |---|---|---|
 | `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
-| `--format=<…>` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
 
 Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
 

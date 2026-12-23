@@ -6,62 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-prompt-leak-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-prompt-leak-scanner)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/prompt-leak-scanner/LICENSE)
 
-An MCP (Model Context Protocol) server — and a standalone reverse proxy — that catches leaked credentials and PII in **outbound** LLM prompts, before they leave your application.
+Stops passwords, API keys and personal data from reaching an AI provider by accident. Use it to check saved prompts, or run it as a small proxy between your app and the AI service that logs, masks or blocks such data as it is sent. Runs on your machine, needs no account or API key.
 
-`secret-scanner` finds secrets sitting in your codebase. This package finds secrets and PII that made it into a *runtime prompt* — a support agent that pastes a customer's ticket (email, card number) straight into a system prompt, a debugging session where someone pastes an API key into a chat, an internal tool that forwards raw user input to an LLM without ever checking what's in it. That's a different moment in the pipeline, and a different failure mode than a leaked `.env` file.
+## Install
 
-```
-Your app ──► prompt-leak-scanner (proxy) ──► Real LLM API (OpenAI/Anthropic/...)
-                    │
-                    ├─ monitor: forward unchanged, log findings
-                    ├─ redact:  forward with matches replaced by [REDACTED:<id>]
-                    └─ block:   reject the request before it ever reaches the model
-```
-
----
-
-## Two ways to use it
-
-**1. On-demand scanning (MCP tools)** — `scan_text`/`scan_messages`/`scan_file`/`scan_directory`. Ask Claude to check a prompt, a chat-request-body fixture, or a directory of prompt logs before you ship something that builds prompts from user input.
-
-**2. A live reverse proxy (`proxy` CLI command)** — sits between your application and the real LLM API. It buffers and inspects only the **outbound request body** (message/system text), then streams the upstream response straight back unmodified — so SSE/streaming completions pass through untouched; only the prompt going *out* is ever parsed. Point your app's `baseURL` at the proxy instead of the real API and nothing else in your integration needs to change.
+**Claude Code**
 
 ```bash
-guardbee-prompt-leak-scanner proxy --upstream=https://api.openai.com --port=8788 --mode=redact
-# your app: baseURL = http://localhost:8788 instead of https://api.openai.com
+claude mcp add guardbee-prompt-leak-scanner -- npx -y @guardbee/mcp-prompt-leak-scanner
 ```
 
----
-
-## Detection quality: checksums, not just regex
-
-A bare regex for "11 digits" or "16 digits" would flag order numbers, phone extensions, and timestamps constantly. Every PII pattern that has a real checksum algorithm uses it:
-
-- **TC Kimlik No** — the actual 11-digit Turkish national ID checksum algorithm (not just a digit-count regex)
-- **Credit card numbers** — Luhn checksum
-- **IBAN** — ISO 7064 MOD97-10 checksum
-
-A random 11-digit number has roughly a 1-in-10 chance of passing the TC Kimlik checksum by coincidence — regex alone would be far noisier. Credential patterns (API keys, JWTs, private keys) are matched against real provider-specific prefixes/structure (`sk-`, `AKIA`, `ghp_`, `-----BEGIN...PRIVATE KEY-----`, JWT's three-segment base64url shape), the same low-false-positive approach `secret-scanner` uses. The checksum validators come from [`@guardbee/guard-core`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/guard-core/README.md), shared with `@guardbee/mcp-security-proxy`.
-
-**Findings never echo the real value.** A finding's `maskedMatch` shows only the first 3 and last 2 characters (`sk-…wx`) — logging or displaying the very thing you just caught would defeat the point. The proxy's audit events go further: they record which pattern fired and where, never the matched text itself.
-
----
-
-## Features
-
-- **13 patterns, 4 categories**: credential (9), financial-pii (2, checksum-validated), national-id (1, checksum-validated), contact-pii (2)
-- **Chat-body aware** — understands OpenAI/Anthropic-style `messages[].content` (string or content-block array) and `system` fields, not just flat text
-- **Live reverse-proxy mode** with monitor/redact/block policies — request-only inspection, response streamed through untouched
-- Masked findings and credential-free audit events — the tool never becomes a second copy of the leak
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- Config file support via `guardbee.yml`
-- 29 unit tests — checksum validators verified against known-good/known-bad test vectors, proxy tested against a real local HTTP client/server round trip (not just in-process mocks) in all three modes
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -74,79 +29,141 @@ A random 11-digit number has roughly a 1-in-10 chance of passing the TC Kimlik c
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-prompt-leak-scanner scan ./prompt-fixtures --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-prompt-leak-scanner scan ./prompts
 ```
 
-### CLI (live proxy)
+Needs Node.js 18 or later.
 
-```bash
-npx @guardbee/mcp-prompt-leak-scanner proxy --upstream=https://api.openai.com --mode=block --fail-on-severity=critical
+## Try it
+
+Ask your assistant:
+
+> Do the sample requests in ./prompts contain personal data or keys?
+
+For this file:
+
+```json
+{"messages":[{"role":"user","content":"Customer jane@example.com paid with card 4111 1111 1111 1111"}]}
 ```
 
----
+You get a report like this one:
 
-## MCP Tools
+```
+🟠 [HIGH] Credit card number (financial-pii)
+   Location       : request.json:messages[0].content:1:42
+   Value          : 411…11 (masked)
 
-| Tool | Description |
-|------|----------|
-| `scan_text` | Scans a raw text string |
-| `scan_messages` | Scans an OpenAI/Anthropic-style chat request body object |
-| `scan_file` | Scans a single file (plain text, or a JSON request-body fixture — auto-detected) |
-| `scan_directory` | Recursively scans a directory of prompt logs/fixtures |
-| `list_patterns` | Lists all supported patterns by category |
+🟡 [MEDIUM] Email address (contact-pii)
+   Location       : request.json:messages[0].content:1:10
+   Value          : jan…om (masked)
+```
 
----
+## Access and privacy
 
-## Detected Patterns
+| | |
+|---|---|
+| **Connects to** | Nothing while scanning. The proxy connects only to the address you give with `--upstream`. |
+| **Reads** | The text, files and folders you point it at, plus `guardbee.yml` when you use the CLI. It skips `node_modules`, `.git`, build output, binary files and files over 1 MB. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
 
-| Category | Pattern | Severity |
+Findings show the first three and last two characters of a value. The proxy's log records which rule matched and where, never the value.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_text` | Check text you paste |
+| `scan_messages` | Check a chat request in OpenAI or Anthropic format |
+| `scan_file` | Check one file, text or JSON |
+| `scan_directory` | Check a folder of prompts or logs |
+| `list_patterns` | See every kind of data it knows |
+
+## What it finds
+
+**Credentials**
+
+| Finding | Severity | Meaning |
 |---|---|---|
-| credential | OpenAI / Anthropic / Google / Stripe API key, AWS access key ID, GitHub PAT, Slack token, PEM private key block | critical |
-| credential | JWT | high |
-| financial-pii | Credit card number (Luhn-validated) | high |
-| financial-pii | IBAN (mod-97 validated) | high |
-| national-id | TC Kimlik No (checksum-validated) | high |
-| contact-pii | Email address | medium |
-| contact-pii | Turkish phone number | medium |
+| `openai_api_key`, `anthropic_api_key`, `google_api_key` | Critical | API key of an AI provider |
+| `aws_access_key_id`, `github_pat`, `slack_token`, `stripe_secret_key` | Critical | Key or token of AWS, GitHub, Slack or Stripe |
+| `private_key_block` | Critical | Private key |
+| `jwt_token` | High | Login token (JWT) |
 
----
+**Personal and financial data**
 
-## Configuration (`guardbee.yml`)
+| Finding | Severity | Meaning |
+|---|---|---|
+| `tc_kimlik_no` | High | Turkish national ID number |
+| `credit_card_number` | High | Card number |
+| `iban` | High | Bank account number (IBAN) |
+| `email_address` | Medium | Email address |
+| `turkish_phone_number` | Medium | Turkish phone number |
+
+National ID, card and IBAN numbers are reported only when their check digits are valid, so order numbers and similar values rarely trigger a finding.
+
+## Protect a running app
+
+Start the proxy, then point your app's base URL at it instead of the AI provider:
+
+```bash
+npx @guardbee/mcp-prompt-leak-scanner proxy --upstream=https://api.openai.com --mode=redact
+# In your app: baseURL = http://localhost:8788
+```
+
+| Mode | What happens to a prompt with a finding |
+|---|---|
+| `monitor` (default) | It is sent unchanged and the finding is logged |
+| `redact` | It is sent with the value replaced by `[REDACTED:<id>]` |
+| `block` | It is not sent. `--fail-on-severity` sets the lowest severity to block (default `high`) |
+
+`--port` changes the port (default 8788). The provider's answer, including streaming, passes through untouched.
+
+## Use it in CI
+
+```yaml
+name: prompt-leak-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-prompt-leak-scanner scan ./prompts --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `5000` | Stop after this many files |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 prompt-leak-scanner:
-  fail-on: high       # any | critical | high | medium | low | none
+  fail-on: high
   max-files: 5000
   exclude:
-    - "fixtures/known-safe/"
+    - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Limits
 
-## Limitations (by design)
+- The proxy reads `messages[].content` and `system`. Data in other fields, such as tool definitions, is not checked.
+- Names, street addresses and other free-form personal data are not recognised.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
 
-- The proxy only inspects the **request** body; it does not parse or modify streaming SSE responses — those are piped through untouched.
-- Only `messages[].content` (string or `{type:"text"}` content blocks) and top-level `system` are extracted from a chat body; provider-specific fields outside that shape aren't scanned.
-- This is pattern/checksum-based detection, not a general-purpose NER/PII model — it won't catch PII that doesn't match a known structural pattern (e.g. a name or street address in free text).
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm run build
-npm test             # 29 unit tests
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/prompt-leak-scanner/LICENSE) © GuardBee

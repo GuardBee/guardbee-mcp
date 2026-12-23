@@ -4,36 +4,19 @@
 
 [![npm version](https://img.shields.io/npm/v/@guardbee/mcp-dependency-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-dependency-auditor)
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-dependency-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-dependency-auditor)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dependency-auditor/LICENSE)
 
-npm ve pip manifestlerini bilinen CVE'ler için [OSV](https://osv.dev) veritabanına karşı tarayan MCP sunucusu. Tek paket sorgusu ayrıca PyPI, crates.io, Maven, Go ve RubyGems kapsar.
+Projenizin kullandığı paketlerde bilinen güvenlik açıklarını ve zararlı sürümleri arar, saldırganların gerçekten kullandıklarını öne alır ve her paketi hangi tek güncellemenin düzelttiğini söyler. npm, Python, Rust, Go, Ruby ve PHP projelerini kapsar. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
----
+## Kurulum
 
-## Özellikler
-
-- **OSV API Entegrasyonu** — Google'ın açık kaynak güvenlik açığı veri tabanı (ücretsiz, kimlik doğrulaması gerektirmez)
-- **npm Desteği** — kesin sürümler `package-lock.json` / `npm-shrinkwrap.json` (v1/v2/v3), `pnpm-lock.yaml` (v5/v6/v9), `yarn.lock` (v1 ve Berry) ve `bun.lock` dosyalarından okunur; yoksa `package.json` aralıkları kullanılır. Geçişli paketler dahildir; lock dosyası işaretlemese bile (pnpm v9, yarn, bun) yalnızca geliştirme amaçlı paketler ayırt edilir
-- **Rust, Go, Ruby, PHP** — `Cargo.lock` (dev crate'ler `Cargo.toml`'dan), `go.mod` (`// indirect` ve `replace` desteğiyle), `Gemfile.lock` (platform derlemeleri birleştirilir, dev grupları `Gemfile`'dan) ve `composer.lock` (`packages-dev`); `audit` komutu ve `audit_directory` aracıyla denetlenir
-- **pip Desteği** — kesin sürümler `uv.lock`, `poetry.lock` ve `Pipfile.lock` dosyalarından okunur (dev grupları ayrılır); yoksa `requirements.txt`, `requirements/base.txt`, `requirements/prod.txt` ve `pyproject.toml`
-- **Zararlı Paket Tespiti** — bilinen zararlı sürümler (OpenSSF `MAL-*` kayıtları ve CWE-506 olarak sınıflanan tavsiyeler; örneğin Eylül 2025'te ele geçirilen `chalk@5.6.1` / `debug@4.4.2`) kritik olarak ve raporun en başında gösterilir, kaldırma ve kimlik bilgisi yenileme önerisiyle birlikte; her `--fail-on` eşiğinde build'i kırar
-- **Sömürü Önceliklendirmesi** — bulgular [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (sahada aktif sömürü, fidye yazılımı kullanımı) ve [FIRST EPSS](https://www.first.org/epss/) (30 gün içinde sömürülme olasılığı) ile zenginleştirilir ve zararlı → KEV → önem → EPSS sırasıyla listelenir. CI kapısı için `--fail-on-kev` / `--fail-on-epss=<0-1>` (`--fail-on=none` önem kapısını kapatır). Yalnızca CVE kimlikleri gönderilir; `--no-exploit-data` veya `guardbee.yml` içinde `exploit-data: false` ile kapatılır
-- **Severity Skorlaması** — CVSS puanına veya metin buluşsal yöntemine göre Critical / High / Medium / Low
-- **Düzeltme Planı** — paket başına tek yükseltme: *tüm* tavsiyeleri kapatan listelenmiş en küçük sürüm (ör. `log4j-core 2.14.1 → 2.25.4 (fixes 7/7)`); açık kalan tavsiyeler ve ana sürüm atlamaları belirtilir. Bulgu başına düzeltmeler kurulu sürüm hattını izler (`next-auth 5.0.0-beta.31 → 5.0.0-beta.32`, 4.24.15 değil); SemVer, PEP 440 veya Maven tarzı sürüm sıralaması kullanılır
-- **CVE Bağlantıları** — NVD veya osv.dev'e doğrudan link
-- **Bağımlılık Yolları** — her bulgu paketin nasıl kurulduğunu gösterir (`express@4.21.2 › proxy-addr@2.0.7`); düzeltme planı yükseltilmesi gereken doğrudan bağımlılığı belirtir (`← via express@4.21.2`). `package-lock.json` v2/v3, pnpm, yarn, bun ve uv lock dosyalarında mevcuttur
-- **Tekilleştirilmiş Bulgular** — birbirinin takma adı olan tavsiyeler (GHSA + PYSEC, GHSA + MAL) tek bulguda birleşir; ignore listeleri bunların herhangi bir kimliğiyle eşleşir
-- **Testler** — gerçek paket yöneticileriyle üretilmiş lock dosyaları ve sahte bir OSV API ile birim testleri
-
----
-
-## Hızlı Başlangıç
+**Claude Code**
 
 ```bash
-npm install -g @guardbee/mcp-dependency-auditor
+claude mcp add guardbee-dependency-auditor -- npx -y @guardbee/mcp-dependency-auditor
 ```
 
-`claude_desktop_config.json` dosyasına ekleyin:
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -46,137 +29,119 @@ npm install -g @guardbee/mcp-dependency-auditor
 }
 ```
 
----
+**MCP istemcisi olmadan**
 
-## MCP Tools
+```bash
+npx @guardbee/mcp-dependency-auditor audit .
+```
 
-| Tool | Açıklama |
-|------|----------|
-| `audit_npm` | npm bağımlılıklarını denetler (package-lock, pnpm, yarn, bun lock dosyaları veya `package.json`) |
-| `audit_pip` | Python bağımlılıklarını denetler (uv, Poetry, Pipenv lock dosyaları veya `requirements.txt` / `pyproject.toml`) |
-| `audit_package` | Tek bir paketi ad, sürüm ve ekosisteme göre denetler |
-| `audit_directory` | Desteklenen tüm manifest dosyalarını otomatik tespit ederek denetler |
+Node.js 18 veya üstü gerekir.
 
-### Örnek Kullanım
+## Deneyin
 
-Claude'a şunu sorabilirsiniz:
+Asistanınıza sorun:
 
-> "Bu projemin npm bağımlılıklarını denetle: `/Users/me/my-app`"
+> Bu projede bilinen güvenlik açığı olan paket var mı? Önce hangisini güncellemeliyim?
 
-> "lodash 4.17.20 sürümünde CVE var mı?"
-
-> "Python projemi tara: `/Users/me/django-app`"
-
-### Örnek Çıktı
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
 
 ```
-⚠️  Found 3 vulnerabilities in 2/142 npm packages (1243ms)
-   Critical: 1  High: 1  Medium: 1  Low: 0  Unknown: 0
+🛠  Fix plan — one upgrade per package:
+   lodash 4.17.20 → 4.18.0  (fixes 4/4)
 
-[CRITICAL] lodash@4.17.20
+[HIGH] lodash@4.17.20
   ID      : GHSA-35jh-r3h4-6jhm (CVE-2021-23337)
-  Summary : Command injection via template
+  Summary : Command Injection in lodash
+  EPSS    : 20.6% chance of exploitation in the next 30 days (top 2% of CVEs)
   Fix     : upgrade to lodash@4.17.21
   Details : https://nvd.nist.gov/vuln/detail/CVE-2021-23337
 ```
 
----
+## Erişim ve gizlilik
 
-## Desteklenen Ekosistemler
+| | |
+|---|---|
+| **Bağlandığı yerler** | Paket adları ve sürümleriyle `api.osv.dev`; CVE numaralarıyla `api.first.org`; bir de `cisa.gov` üzerindeki herkese açık liste. Özel paket adları da OSV'ye gönderilir. Son ikisini `--no-exploit-data` kapatır. |
+| **Okudukları** | Belirttiğiniz klasördeki kilit ve bağımlılık dosyaları; ayrıca `guardbee.yml`. |
+| **Değiştirdikleri** | Hiçbir şey. Güncelleme önerir, kurmaz. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
-`audit_package` tool'u şu ekosistemler için doğrudan sorgu yapabilir:
+## Araçlar
 
-| Ekosistem | Parametre |
-|-----------|-----------|
-| npm | `npm` |
-| Python | `PyPI` |
-| Rust | `crates.io` |
-| Java | `Maven` |
-| Go | `Go` |
-| Ruby | `RubyGems` |
+| Araç | Ne için kullanılır |
+|---|---|
+| `audit_npm` | npm, pnpm, Yarn veya Bun projesini kontrol etmek |
+| `audit_pip` | Python projesini kontrol etmek |
+| `audit_package` | Kullanmadan önce tek bir paketi ve sürümü kontrol etmek |
+| `audit_directory` | Bir klasörde tanıdığı her şeyi kontrol etmek |
 
----
+`audit_package`; npm, PyPI, crates.io, Maven, Go ve RubyGems için çalışır.
 
-## CLI — CI/CD Entegrasyonu
+## Neleri okur
 
-MCP server moduna ek olarak doğrudan CLI olarak da kullanılabilir:
+| Dil | Dosyalar |
+|---|---|
+| JavaScript | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`; yoksa `package.json` |
+| Python | `uv.lock`, `poetry.lock`, `Pipfile.lock`; yoksa `requirements.txt` veya `pyproject.toml` |
+| Rust, Go, Ruby, PHP | `Cargo.lock`, `go.mod`, `Gemfile.lock`, `composer.lock` |
 
-```bash
-# Dizindeki tüm bağımlılıkları denetle (npm + pip otomatik tespit)
-npx @guardbee/mcp-dependency-auditor audit ./my-project
+Kilit dosyası varsa paketlerinizin bağımlılıkları da kontrol edilir ve rapor her birinin projenize nasıl girdiğini gösterir.
 
-# Sadece npm
-npx @guardbee/mcp-dependency-auditor audit-npm . --fail-on=critical
+## Hangi sırayla bildirir
 
-# Sadece pip
-npx @guardbee/mcp-dependency-auditor audit-pip . --fail-on=high
+1. **Zararlı sürümler**, her zaman kritik. Paketi kaldırın, erişmiş olabileceği parola ve anahtarları değiştirin.
+2. ABD kurumu CISA'ya göre (KEV listesi) **saldırganların şu anda kullandığı açıklar**.
+3. **Diğerleri**, önce önem derecesine, sonra önümüzdeki 30 gün için saldırı olasılığı tahmini olan EPSS'e göre.
 
-# Tek paket
-npx @guardbee/mcp-dependency-auditor audit-pkg lodash 4.17.20 npm
+Düzeltme planı, paketteki bilinen bütün açıkları kapatan en küçük sürümü verir ve kodunuzu bozabilecek ana sürüm geçişlerini işaretler.
 
-# JSON çıktı
-npx @guardbee/mcp-dependency-auditor audit . --format=json
-
-# Yalnızca saldırganların gerçekten kullandıklarında kır: CISA KEV veya EPSS ≥ %10
-npx @guardbee/mcp-dependency-auditor audit . --fail-on=none --fail-on-kev --fail-on-epss=0.1
-```
-
-**Exit kodları:** `0` = temiz · `1` = threshold üstü bulgu · `2` = hata
-
-### GitHub Actions
+## CI'da kullanım
 
 ```yaml
-name: Dependency Audit
-on: [push, pull_request]
+name: dependency-auditor
+on: [pull_request]
 
 jobs:
-  audit:
+  scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci
-      - name: Audit dependencies
-        run: npx @guardbee/mcp-dependency-auditor audit . --fail-on=high
+      - run: npx -y @guardbee/mcp-dependency-auditor audit . --fail-on=high
 ```
 
-### GitLab CI
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `high` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`, `low`. `none` bunu kapatır |
+| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--fail-on-kev` | kapalı | Saldırganların kullandığı bilinen bir açık varsa hata verir |
+| `--fail-on-epss=<0-1>` | kapalı | EPSS tahmini en az bu kadarsa hata verir |
+| `--include-dev` | kapalı | Geliştirme paketlerini de dahil eder |
+| `--no-exploit-data` | kapalı | CISA ve EPSS verilerini indirmez |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+Zararlı paketler her eşikte hata verdirir. Yalnızca aktif kullanılan açıklarda hata almak için `--fail-on=none --fail-on-kev` kullanın.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
-dependency-audit:
-  image: node:20
-  script:
-    - npx @guardbee/mcp-dependency-auditor audit . --fail-on=high
-  only:
-    - merge_requests
-    - main
+dependency-auditor:
+  fail-on: high
+  fail-on-kev: true
+  include-dev: false
+  ignore:
+    - "CVE-2023-12345"
 ```
 
-### Pre-commit Hook
+## Sınırlar
 
-```bash
-# .git/hooks/pre-push
-npx @guardbee/mcp-dependency-auditor audit . --fail-on=critical || exit 1
-```
+- Yalnızca yayımlanmış sorunları bilir. Yeni veya gizli bir açık veritabanında yoktur.
+- Kodunuzun, paketin açık içeren bölümünü kullanıp kullanmadığına bakmaz.
+- Var olmayan paket adlarını bildirmez. Onlar için [slopsquat-scanner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/slopsquat-scanner) kullanın.
 
----
+## Yardım ve lisans
 
-## Geliştirme
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-```bash
-npm install
-npm test          # 20 unit test
-npm run build     # TypeScript derleme
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dependency-auditor/LICENSE) © GuardBee

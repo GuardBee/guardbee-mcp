@@ -6,41 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-slopsquat-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-slopsquat-scanner)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/slopsquat-scanner/LICENSE)
 
-An MCP (Model Context Protocol) server that checks every dependency declared in a project's own manifest (`package.json`, `requirements.txt`, `pyproject.toml`) against the **real** npm/PyPI registry — not a local database, an actual network lookup.
+AI coding assistants sometimes suggest packages that do not exist. Attackers register those invented names and wait for someone to install them, which is called slopsquatting. This tool looks up every package in your project on npm or PyPI and reports names that do not exist or appeared only recently. Runs on your machine, needs no account or API key.
 
-LLM coding assistants hallucinate plausible-sounding package names at a measurable rate — research on open-source models puts it around 21.7%. Attackers know this and pre-register exactly those names on npm/PyPI, so the next person who copies the same suggestion doesn't get an install error — they get the attacker's code instead. This is **slopsquatting**, and unlike a typo-squat, there's no misspelling to catch by eye: the hallucinated name is often *more* plausible-sounding than the real package it was meant to be.
+## Install
 
+**Claude Code**
+
+```bash
+claude mcp add guardbee-slopsquat-scanner -- npx -y @guardbee/mcp-slopsquat-scanner
 ```
-Claude ──► slopsquat-scanner ──► registry.npmjs.org / pypi.org
-              │
-              ├─ dependency_not_found            (name isn't published anywhere — critical)
-              └─ dependency_recently_published    (exists, but published <30 days ago — low/informational)
-```
 
----
-
-## Why a live registry lookup, not a local list
-
-There's no way to maintain a local "known bad" list for this — the whole point of a slopsquat is that it's a *new* name, registered specifically to catch a specific hallucination, possibly hours before someone runs `npm install`. A static pattern can't know that; only asking the registry "does this exact name exist right now" can. This package only checks a project's own **directly declared** dependencies (the `dependencies`/`devDependencies`/`peerDependencies`/`optionalDependencies` sections of `package.json`, or `requirements.txt`/`pyproject.toml` for Python) — not the full resolved lockfile tree. Transitive dependencies were already vetted by whichever maintainer published the package that depends on them; the actual risk moment is when a *new* name gets typed (by a human or an AI assistant) directly into your own manifest.
-
-A name that doesn't exist at all is unambiguous and reported **critical** — verify the correct name before you or a teammate installs it. A name that *does* exist but was only published in the last 30 days is reported **low/informational**, not critical: this is routine for real new packages too, and on its own doesn't prove anything malicious — it's a "worth a second look" signal, not a verdict.
-
----
-
-## Features
-
-- Checks **npm and PyPI** — package.json, requirements.txt, and pyproject.toml (both PEP 621 `[project] dependencies` and Poetry's `[tool.poetry.dependencies]`)
-- Direct dependencies only — fast, and matches where the actual slopsquatting risk moment is
-- Scoped npm packages (`@scope/name`) handled correctly — found and fixed a real URL-encoding bug during development (`encodeURIComponent` on the whole name double-encodes the registry's own `@scope%2Fname` convention, producing a URL the registry doesn't recognize as a single package)
-- No API key required — queries the public, unauthenticated npm registry and PyPI JSON API directly
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- 18 unit tests covering the manifest parsers (including a check that transitive lockfile entries are correctly *not* included) and the severity classification logic, all against real, deterministic fixtures — no mocked network calls, since parsing and classification are pure functions that don't need one. End-to-end verified against the real npm and PyPI registries with a fixture mixing real packages (`react`, `vitest`, `requests`) and deliberately hallucinated ones — caught both hallucinated names, zero false positives on the real ones. Also run against this monorepo's own `package.json` files as a dogfooding check: zero false positives on real dependencies, and one genuinely correct low-severity finding (`@guardbee/mcp-telemetry`, itself only ~2 weeks old on npm at the time) — exactly the intended "worth a look, not an alarm" behavior.
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -53,66 +29,105 @@ A name that doesn't exist at all is unambiguous and reported **critical** — ve
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-slopsquat-scanner scan . --fail-on=critical --format=sarif > results.sarif
+npx @guardbee/mcp-slopsquat-scanner scan .
 ```
 
----
+Needs Node.js 18 or later.
 
-## MCP Tools
+## Try it
 
-| Tool | Description |
-|------|----------|
-| `scan_npm` | Checks every declared npm dependency in a directory's package.json |
-| `scan_pip` | Checks every declared pip dependency (requirements.txt / pyproject.toml) |
-| `check_package` | Checks a single package name against npm or PyPI |
-| `scan_directory` | Auto-detects and checks both npm and pip manifests |
+Ask your assistant:
 
----
+> Do all the packages in this project really exist?
 
-## Detected Patterns
+For this file:
 
-| Pattern | Severity | Meaning |
+```json
+{
+  "dependencies": {
+    "lodash": "^4.17.21",
+    "react-secure-form-validator-ai": "^1.0.0"
+  }
+}
+```
+
+You get a report like this one:
+
+```
+⚠️  1 finding(s) across 2 dependencies
+   Critical (does not exist): 1  Low (recently published): 0
+
+🔴 [CRITICAL] react-secure-form-validator-ai (npm)
+   Declared npm dependency does not exist on the real registry
+   Recommendation : […] Verify the correct package name before installing […]
+```
+
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | `registry.npmjs.org` and `pypi.org`, to look up package names. Your private package names are sent there too if they are listed in the project. |
+| **Reads** | `package.json`, `requirements.txt` and `pyproject.toml` in the folder you name, plus `guardbee.yml`. |
+| **Changes** | Nothing. It installs nothing and does not edit your files. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_npm` | Check the packages in `package.json` |
+| `scan_pip` | Check the packages in `requirements.txt` or `pyproject.toml` |
+| `check_package` | Check one name before you install it |
+| `scan_directory` | Check both kinds of project at once |
+
+## What it finds
+
+| Finding | Severity | Meaning |
 |---|---|---|
-| `dependency_not_found` | critical | Declared package name doesn't exist on the registry at all |
-| `dependency_recently_published` | low | Package exists, but was first published less than 30 days ago |
+| `dependency_not_found` | Critical | No package with this name exists. Check the name before anyone installs it |
+| `dependency_recently_published` | Low | The package is less than 30 days old. That is often fine, but worth a look |
 
----
+## Use it in CI
 
-## Configuration (`guardbee.yml`)
+```yaml
+name: slopsquat-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-slopsquat-scanner scan .
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `critical` | Fail on findings at this severity or above: `critical`, `low`. `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 slopsquat-scanner:
-  fail-on: critical    # critical | low | none
+  fail-on: critical
   include-dev: false
 ```
 
----
+## Limits
 
-## Limitations (by design)
+- It checks the packages your project lists, not the ones those packages depend on.
+- A private package that is not on the public registry is reported as missing.
+- A package that exists can still be malicious. For known problems in existing packages, use [dependency-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dependency-auditor).
 
-- **Direct dependencies only.** A hallucinated or squatted name inside a *transitive* dependency (something a package you depend on itself depends on) isn't checked — that package's own maintainers already resolved it against a real registry when they published.
-- **The "recently published" signal is genuinely ambiguous.** Real new packages get published constantly; this is reported at low severity specifically because it is *not* proof of anything, only a "look closer" prompt.
-- **Network-dependent.** Every check is a live HTTP request to the npm/PyPI registry — a project with many dependencies means many requests (bounded to 8 concurrent at a time), and a registry outage or rate limit will show up as a tool error, not a false "doesn't exist" finding (registry errors are reported separately from a genuine 404).
-- **No version-pin awareness.** This checks whether the *name* exists, not whether the specific version range you've pinned is itself suspicious — that's a different, already-covered problem (see [`@guardbee/mcp-dependency-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dependency-auditor/README.md) for known-CVE checking).
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm run build
-npm test             # 18 unit tests
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/slopsquat-scanner/LICENSE) © GuardBee

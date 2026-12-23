@@ -2,48 +2,21 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-MCP (Model Context Protocol) sunucusu — bir vektör veritabanı (ya da vektör-index yeteneği olan) endpoint'ini **auth'suz erişilebilirlik** için prob'lar. Bu, açık Elasticsearch/MongoDB/Redis instance'larının veri sızdırdığı tekrarlayan gerçek dünya olaylarının arkasındaki aynı yanlış yapılandırma sınıfı — şimdi RAG-çağı stack'ine yönelmiş: Weaviate, Qdrant, Chroma, Elasticsearch/OpenSearch, Redis ve Postgres/pgvector.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-vector-store-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-vector-store-scanner)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-vector-store-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-vector-store-scanner)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/vector-store-scanner/LICENSE)
 
-Her RAG pipeline'ının embedding'leri bir yerde yaşar. O vektör store ağda auth'suz erişilebilirse, onu bulan herkes retrieval pipeline'ınıza verilmiş her belgeyi okuyabilir (çoğu zaman yazabilir de) — bir chunk'a giren hassas herhangi bir şey dahil.
+Yapay zekâ uygulamaları şirket belgelerini çoğu zaman bir vektör veritabanında tutar ve bu veritabanları kolayca açık unutulur. Bu araç sizinkine parolasız bağlanır ve yabancı birinin neleri okuyabileceğini bildirir. Weaviate, Qdrant, Chroma, Elasticsearch, OpenSearch, Redis ve PostgreSQL (pgvector) ile çalışır. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+## Kurulum
+
+**Claude Code**
+
+```bash
+claude mcp add guardbee-vector-store-scanner -- npx -y @guardbee/mcp-vector-store-scanner
 ```
-Claude ──► vector-store-scanner ──► Vektör store endpoint'iniz
-              │
-              ├─ weaviate / qdrant / chroma / elasticsearch  (HTTP fingerprint)
-              │     info ──► schema/collections ──► gerçek saklanan veri
-              ├─ redis        (ham RESP: PING, AUTH gönderilmez)
-              └─ postgres     (ham wire protocol: SSLRequest + StartupMessage, şifre gönderilmez)
-```
 
----
-
-## Nasıl escalating çalışıyor
-
-Her HTTP tabanlı prob "bu şey ayakta mı" ile durmuyor — bir saldırganın izleyeceği aynı yolu, artan etki sırasıyla yürüyor ve sadece gerçekten başarılı olanı raporluyor:
-
-1. **Instance info** (medium) — version/build detayları auth'suz okunabiliyor. Tek başına düşük etki ama servisin açık olduğunu doğruluyor ve bilinen CVE'leri fingerprint'lemeye yardımcı oluyor.
-2. **Schema / collection listesi** (high) — class ya da collection adları auth'suz okunabiliyor. Herhangi bir gerçek veri okunmadan önce bile veri modelinizi ortaya çıkarıyor.
-3. **Gerçek saklanan veri** (critical) — gerçek bir object/point/document auth'suz geri geliyor. Önemli olan bulgu bu: embedding'leriniz (ve neden oluşturuldularsa o) bu porta erişebilen herkes tarafından okunabilir.
-
-Redis ve Postgres, HTTP yerine kendi native wire protokolleri üzerinden aynı muameleyi görüyor — bir `PING` (Redis) ya da bir `StartupMessage` (Postgres), gerçek bir şifre hiç gönderilmeden auth'un zorunlu olup olmadığını öğrenmeye yetiyor. **Hiçbir credential asla tahmin edilmiyor, brute-force edilmiyor ya da gönderilmiyor** — buradaki her kontrol, bu monorepo'da başka yerlerde `dns-intelligence` ve `ssl-inspector`'ın zaten yaptığı türden salt-okunur fingerprinting.
-
----
-
-## Özellikler
-
-- **6 hedef tipi**: Weaviate, Qdrant, Chroma, Elasticsearch/OpenSearch (HTTP), Redis (ham RESP), Postgres/pgvector (ham wire protocol)
-- **Otomatik tespit** — `type` belirtilmediğinde endpoint'i bilinen her tipi sırayla deneyerek fingerprint'ler
-- Redis ve Postgres için **sıfırdan protokol implementasyonu** — client library bağımlılığı yok, gerçek credential asla gönderilmiyor, Postgres'in `SSLRequest` handshake'i için TLS-upgrade yolu dahil
-- Escalating kontroller (info → schema → data) sayesinde "critical" bir bulgu her zaman gerçek verinin gerçekten okunduğu anlamına gelir, sadece bir portun yanıt verdiği değil
-- SARIF 2.1.0 çıktısı — CI/CD entegrasyonu (GitHub Code Scanning vb.)
-- `guardbee.yml` ile config dosyası desteği
-- Lokal mock HTTP/TCP sunuculara karşı 22 unit test — her prob'un eşleşen/eşleşmeyen fingerprint'i ve her escalation seviyesi kapsanıyor
-
----
-
-## Hızlı Başlangıç
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -56,75 +29,93 @@ Redis ve Postgres, HTTP yerine kendi native wire protokolleri üzerinden aynı m
 }
 ```
 
-### CLI (CI/CD)
+**MCP istemcisi olmadan**
 
 ```bash
-npx @guardbee/mcp-vector-store-scanner scan my-qdrant.internal --type=qdrant --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-vector-store-scanner scan qdrant.internal --type=qdrant
 ```
 
----
+Node.js 18 veya üstü gerekir.
 
-## MCP Tools
+## Deneyin
 
-| Tool | Açıklama |
-|------|----------|
-| `scan_endpoint` | Tek bir host/port'u auth'suz erişilebilirlik için prob'lar |
-| `list_patterns` | Desteklenen store tiplerini ve her birinin neyi kontrol ettiğini listeler |
+Asistanınıza sorun:
 
----
+> qdrant.internal adresindeki Qdrant veritabanımızı parolasız okuyabilen var mı?
 
-## Neyi yakalar
+Yanıtta bulduğu veritabanı türü, ona ulaşılıp ulaşılamadığı ve parolasız okuyabildiği her şey yazar.
 
-| Store | Kontrol | Önem |
+## Erişim ve gizlilik
+
+| | |
+|---|---|
+| **Bağlandığı yerler** | Yalnızca adını verdiğiniz sunucu. Bu veritabanları genelde orada bulunduğu için özel ağınızda da olabilir. |
+| **Okudukları** | Veritabanından: durum, koleksiyon adları ve açıksa bunu göstermek için tek bir kayıt. Bilgisayarınızdan: CLI kullanırken `guardbee.yml`. |
+| **Değiştirdikleri** | Hiçbir şey. Yalnızca okuma isteği gönderir; parola göndermez ve tahmin etmez. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
+
+**Yalnızca size ait olan ya da test etme izniniz bulunan sistemleri kontrol edin.**
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `scan_endpoint` | Tek bir veritabanını kontrol etmek |
+| `list_patterns` | Desteklenen veritabanlarını ve kontrolleri görmek |
+
+## Neleri bulur
+
+| Bulgu | Önem | Anlamı |
 |---|---|---|
-| Weaviate | `/v1/meta` auth'suz okunabiliyor | medium |
-| Weaviate | `/v1/schema` auth'suz okunabiliyor — class adlarını ortaya çıkarıyor | high |
-| Weaviate | `/v1/objects` auth'suz gerçek veri döndürüyor | critical |
-| Qdrant | `/` instance info auth'suz okunabiliyor | medium |
-| Qdrant | `/collections` auth'suz okunabiliyor | high |
-| Qdrant | `/collections/<name>/points/scroll` auth'suz gerçek veri döndürüyor | critical |
-| Chroma | heartbeat auth'suz erişilebiliyor | medium |
-| Chroma | `/collections` auth'suz okunabiliyor | high |
-| Elasticsearch/OpenSearch | cluster info auth'suz okunabiliyor | medium |
-| Elasticsearch/OpenSearch | `/_cat/indices` auth'suz okunabiliyor | high |
-| Elasticsearch/OpenSearch | `/<index>/_search` auth'suz gerçek doküman döndürüyor | critical |
-| Redis | `PING`, `AUTH` olmadan kabul ediliyor | critical |
-| Postgres/pgvector | TLS sunulmuyor | medium |
-| Postgres/pgvector | şifre challenge'ı olmadan `AuthenticationOk` | critical |
+| `weaviate_unauthenticated_data`, `qdrant_unauthenticated_data`, `es_unauthenticated_data` | Kritik | Kayıtlı belgeler parolasız okunabiliyor |
+| `redis_unauthenticated`, `postgres_unauthenticated` | Kritik | Veritabanı parolasız bağlantı kabul ediyor |
+| `weaviate_unauthenticated_schema`, `qdrant_unauthenticated_collections`, `chroma_unauthenticated_collections`, `es_unauthenticated_indices` | Yüksek | Koleksiyon veya indeks adları okunabiliyor |
+| `weaviate_unauthenticated_meta`, `qdrant_unauthenticated_info`, `chroma_unauthenticated_heartbeat`, `es_unauthenticated_info` | Orta | Sunucu, yabancılara sürümünü veya durumunu bildiriyor |
+| `postgres_no_tls` | Orta | Veritabanı şifreli bağlantı sunmuyor |
+| `postgres_probe_inconclusive` | Düşük | Veritabanı beklenmedik bir yanıt verdi; elle kontrol edin |
 
----
+## CI'da kullanım
 
-## Yapılandırma (`guardbee.yml`)
+```yaml
+name: vector-store-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-vector-store-scanner scan staging-qdrant.example.com --type=qdrant --tls --fail-on=high
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`, `low`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
+| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--type=<ad>` | `auto` | `weaviate`, `qdrant`, `chroma`, `elasticsearch` (OpenSearch için de), `redis` veya `postgres` |
+| `--port=<n>` | alışılmış port | Bağlanılacak port |
+| `--tls` | kapalı | HTTPS kullanır |
+| `--timeout-ms=<n>` | `4000` | Her yanıt için bekleme süresi |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
 vector-store-scanner:
-  fail-on: high       # any | critical | high | medium | low | none
+  fail-on: high
   timeout-ms: 4000
 ```
 
----
+## Sınırlar
 
-## Kısıtlamalar (bilinçli tasarım)
+- Chroma için koleksiyon adlarını kontrol eder, belgelerin kendisini etmez.
+- Milvus desteklenmiyor.
+- Parolasız erişimi kontrol eder. Geçerli bir anahtarın fazla yetkili olup olmadığını test etmez.
 
-- Chroma'nın gerçek doküman okuma kontrolü yapılmıyor — data-read API'si versiyonlar arasında ciddi değişiyor, bu yüzden scanner onun için collection-listeleme seviyesinde duruyor (birincil "hiç auth yok" yanlış yapılandırmasını yakalamaya yine de yetiyor).
-- Milvus desteklenmiyor — birincil API'si gRPC, diğerleri gibi hafif bir prob'la fingerprint'lenemiyor.
-- Bu **auth'suz okuma erişimini** kontrol eder, çalışan bir auth katmanının arkasındaki yetkilendirme hatalarını değil (örn. geçerli ama aşırı yetkili bir API key) — bu, credential'sız harici bir prob için kapsam dışı.
+## Yardım ve lisans
 
----
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-## Geliştirme
-
-```bash
-npm run build
-npm test             # 22 unit test
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/vector-store-scanner/LICENSE) © GuardBee
