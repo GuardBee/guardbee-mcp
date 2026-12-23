@@ -1,4 +1,4 @@
-import { readPlanUtilization, type PlanWindow } from "./account.js";
+import { readPlanUtilization, type PlanUtilization, type PlanWindow } from "./account.js";
 import { analyseIntervals, buildIntervals, type UsageInterval } from "./detect.js";
 import type { ClaudePaths } from "./paths.js";
 import { readSnapshots, recordSnapshot, sameReset, toSnapshot, type UsageSnapshot } from "./snapshots.js";
@@ -105,10 +105,27 @@ export function forecastWindow(
   return out;
 }
 
+/**
+ * The newest plan reading: Claude Code's /usage cache or a stored snapshot. The status line stores
+ * one per message, while the cache can stay unchanged for days.
+ */
+export function currentPlan(paths?: Partial<ClaudePaths>): PlanUtilization | undefined {
+  const cached = readPlanUtilization(paths);
+  const latest = readSnapshots(paths).at(-1);
+  if (!latest || (cached && cached.fetchedAt >= latest.at)) return cached;
+  return {
+    fetchedAt: latest.at,
+    accountUuid: latest.accountUuid,
+    fiveHour: latest.fiveHour !== undefined ? { utilization: latest.fiveHour, resetsAt: latest.fiveHourResetsAt } : undefined,
+    sevenDay: latest.sevenDay !== undefined ? { utilization: latest.sevenDay, resetsAt: latest.sevenDayResetsAt } : undefined,
+  };
+}
+
 export function planForecast(options: { paths?: Partial<ClaudePaths>; now?: number; record?: boolean } = {}): PlanForecast {
   const now = options.now ?? Date.now();
-  const plan = readPlanUtilization(options.paths);
-  if (plan && options.record !== false) recordSnapshot(toSnapshot(plan), options.paths);
+  const cached = readPlanUtilization(options.paths);
+  if (cached && options.record !== false) recordSnapshot(toSnapshot(cached), options.paths);
+  const plan = currentPlan(options.paths);
   const calibration = calibrate({ paths: options.paths, now });
   const windows: WindowForecast[] = [];
   if (plan?.fiveHour) windows.push(forecastWindow("five_hour", plan.fiveHour, plan.fetchedAt, calibration, now));

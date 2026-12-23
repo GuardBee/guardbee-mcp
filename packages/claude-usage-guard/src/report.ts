@@ -33,7 +33,7 @@ export function formatUsageReport(report: UsageReport, limit = 15): string {
   if (report.calls === 0) return `No Claude Code calls on this machine since ${new Date(report.sinceMs).toISOString()}.`;
   const lines = [
     `Claude Code usage on this machine since ${new Date(report.sinceMs).toISOString()}: ${report.calls} calls, ${compact(report.totalWeighted)} weighted tokens`,
-    `(weighted = input + 1.25×cache write + 0.1×cache read + 5×output, scaled by model; this is what plan limits track)`,
+    `(weighted = input + cache writes ×1.25 or ×2 + cache reads ×0.025-0.1 + output ×5, scaled by model price; roughly what plan limits track)`,
     "",
     `${report.groupBy.padEnd(38)} calls  weighted  share  out    cacheRd  peak ctx${report.tokensPerPct5h ? "  5h plan" : ""}`,
   ];

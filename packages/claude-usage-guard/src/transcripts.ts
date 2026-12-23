@@ -16,7 +16,10 @@ export interface UsageRecord {
   input: number;
   output: number;
   cacheRead: number;
+  /** All cache writes, whatever their lifetime */
   cacheWrite: number;
+  /** The part of cacheWrite kept for an hour, which costs more */
+  cacheWrite1h?: number;
 }
 
 /** One tool call and how much text its result put back into the context. */
@@ -134,6 +137,8 @@ export function scanTranscripts(options: ScanOptions = {}): TranscriptScan {
     const pending = new Map<string, { tool: string; target?: string }>();
     for (const line of text.split("\n")) {
       if (!line) continue;
+      // Tool results make up most of a transcript; skip parsing lines that cannot hold usage
+      if (!options.includeToolCalls && !line.includes('"usage"')) continue;
       let entry: Record<string, unknown>;
       try {
         entry = JSON.parse(line);
@@ -182,6 +187,7 @@ export function scanTranscripts(options: ScanOptions = {}): TranscriptScan {
         output: u.output_tokens ?? 0,
         cacheRead: u.cache_read_input_tokens ?? 0,
         cacheWrite: u.cache_creation_input_tokens ?? 0,
+        cacheWrite1h: (message.usage as { cache_creation?: { ephemeral_1h_input_tokens?: number } }).cache_creation?.ephemeral_1h_input_tokens ?? 0,
       });
     }
   }
@@ -190,23 +196,48 @@ export function scanTranscripts(options: ScanOptions = {}): TranscriptScan {
   return { usage, toolCalls, files: selected.length };
 }
 
-/**
- * Approximate relative price of a model family; plan limits are spent in proportion to cost,
- * not raw token count. Unknown families count as the most expensive tier.
- */
-export function modelFactor(model: string): number {
-  const m = model.toLowerCase();
-  if (m.includes("haiku")) return 0.2;
-  if (m.includes("sonnet")) return 0.6;
-  return 1;
+/** Changes when the weighting below does, so stored calibrations in the old unit are dropped. */
+export const WEIGHTS_VERSION = 2;
+
+/** "claude-opus-5-5" → 5.5; dated ids ("claude-sonnet-4-20250514") → 4; undefined when there is none. */
+function versionOf(model: string): number | undefined {
+  const match = /-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/.exec(model);
+  return match ? Number(match[1]) + Number(match[2] ?? 0) / 10 : undefined;
 }
 
 /**
- * Cost-weighted tokens, in input-token equivalents: cache reads bill at a tenth of input,
- * cache writes at 1.25x and output at 5x. Raw token totals are dominated by cheap cache reads.
+ * Input price of a model relative to current Opus ($4/MTok), from the public price list; plan limits
+ * are spent in proportion to cost, not raw token count. A model without a version counts as its
+ * family's newest, an unknown family as Opus. `promptTokens` matters where long prompts cost more.
  */
-export function weightedTokens(r: Pick<UsageRecord, "input" | "output" | "cacheRead" | "cacheWrite" | "model">): number {
-  return (r.input + 1.25 * r.cacheWrite + 0.1 * r.cacheRead + 5 * r.output) * modelFactor(r.model);
+export function modelFactor(model: string, promptTokens = 0): number {
+  const m = model.toLowerCase();
+  const v = versionOf(m) ?? Number.POSITIVE_INFINITY;
+  if (m.includes("haiku")) return v >= 5.5 ? (promptTokens > 100_000 ? 0.125 : 0.025) : 0.25;
+  if (m.includes("sonnet")) return v >= 5 ? 0.5 : 0.75;
+  if (m.includes("fable") || m.includes("mythos")) return v >= 5.2 ? 2 : 2.5;
+  if (m.includes("opus")) return v >= 5.5 ? 1 : v >= 4.5 ? 1.25 : 3.75;
+  return 1;
+}
+
+/** Price of a cache read relative to the model's input price. */
+export function cacheReadRate(model: string): number {
+  const m = model.toLowerCase();
+  const v = versionOf(m) ?? Number.POSITIVE_INFINITY;
+  if (m.includes("fable") || m.includes("mythos")) return v >= 5.1 ? 0.025 : 0.1;
+  if (m.includes("opus") || m.includes("sonnet")) return v >= 5.5 ? 0.05 : 0.1;
+  return 0.1;
+}
+
+/**
+ * Cost-weighted tokens, in current-Opus input-token equivalents: cache reads bill at 0.025-0.1x of
+ * input depending on the model, cache writes at 1.25x (5 minutes) or 2x (1 hour, what Claude Code
+ * mostly uses) and output at 5x. Raw token totals are dominated by cheap cache reads.
+ */
+export function weightedTokens(r: Pick<UsageRecord, "input" | "output" | "cacheRead" | "cacheWrite" | "cacheWrite1h" | "model">): number {
+  const longWrite = Math.min(r.cacheWrite1h ?? 0, r.cacheWrite);
+  const tokens = r.input + 1.25 * (r.cacheWrite - longWrite) + 2 * longWrite + cacheReadRate(r.model) * r.cacheRead + 5 * r.output;
+  return tokens * modelFactor(r.model, r.input + r.cacheRead + r.cacheWrite);
 }
 
 /** Size of the prompt this call sent: what one more message in the session costs to re-read. */

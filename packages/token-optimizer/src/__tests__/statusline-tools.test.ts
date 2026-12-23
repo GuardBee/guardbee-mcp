@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { readSnapshots, recordSnapshot, type ClaudePaths } from "@guardbee/mcp-claude-usage-guard";
+import { WEIGHTS_VERSION, readSnapshots, recordSnapshot, type ClaudePaths } from "@guardbee/mcp-claude-usage-guard";
 import { installContextHooks } from "../context-hook.js";
 import { installStatusLineCommand, statusLine } from "../statusline.js";
 import { outputChars, toolOutputHook } from "../tool-output.js";
@@ -42,11 +42,11 @@ describe("statusLine", () => {
   it("adds the plan cost per message, the limit warning and the alarm, in Turkish", () => {
     const paths = tempClaude();
     mkdirSync(paths.stateDir, { recursive: true });
-    writeFileSync(join(paths.stateDir, "alarm.json"), JSON.stringify({ tokensPerPct: { five_hour: 10_000 }, lastAlert: { at: NOW - 3_600_000, message: "x" } }));
+    writeFileSync(join(paths.stateDir, "alarm.json"), JSON.stringify({ weights: WEIGHTS_VERSION, tokensPerPct: { five_hour: 10_000 }, lastAlert: { at: NOW - 3_600_000, message: "x" } }));
     // 20 points in the last 40 minutes: 30 pt/hour, so 100% well before the reset
     recordSnapshot({ at: NOW - 40 * 60_000, fiveHour: 22.4, fiveHourResetsAt: new Date(RESET_S * 1000).toISOString() }, paths);
     const line = statusLine(input(paths), { paths, now: NOW, color: false, lang: "tr" });
-    expect(line).toMatch(/ctx 314k\/1M \(~%3\.1\/mesaj\)/);
+    expect(line).toMatch(/ctx 314k\/1M \(~%1\.6\/mesaj\)/);
     expect(line).toMatch(/5h 42% ↻2h30m → %100 \d\d:\d\d/);
     expect(line).toMatch(/🚨 dış kullanım/);
   });
@@ -63,6 +63,19 @@ describe("statusLine", () => {
     expect(line).toBe("ctx 250k · 7d 30%");
   });
 
+  it("adds the session's totals as a second line with detail", () => {
+    const paths = tempClaude();
+    const dir = join(paths.claudeDir, "projects", "-w");
+    mkdirSync(dir, { recursive: true });
+    const call = (id: string, isSidechain: boolean) =>
+      JSON.stringify({ type: "assistant", timestamp: new Date(NOW).toISOString(), sessionId: "sess-1", isSidechain, requestId: id, message: { id, model: "claude-opus-5-5", usage: { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 9000 } } });
+    writeFileSync(join(dir, "sess-1.jsonl"), `${call("a", false)}\n${call("b", true)}\n`);
+    const event = input(paths, { session_id: "sess-1" });
+    expect(statusLine(event, { paths, now: NOW, color: false })).not.toContain("\n");
+    expect(statusLine(event, { paths, now: NOW, color: false, detail: true }).split("\n")[1]).toBe("session 2 calls · in 2k · out 400 · cache 90% · subagents 50%");
+    expect(statusLine({ ...event, session_id: "unknown" }, { paths, now: NOW, color: false, detail: true })).not.toContain("\n");
+  });
+
   it("colours the context by threshold", () => {
     const paths = tempClaude();
     expect(statusLine(input(paths), { paths, now: NOW, threshold: 200_000 })).toContain("\x1b[33mctx 314k");
@@ -70,9 +83,9 @@ describe("statusLine", () => {
 
   it("installs as Claude Code's status line", () => {
     const paths = tempClaude();
-    const result = installStatusLineCommand({ paths, apply: true, scriptPath: "/opt/o/cli.js", version: "1.0.0", lang: "tr" });
+    const result = installStatusLineCommand({ paths, apply: true, scriptPath: "/opt/o/cli.js", version: "1.0.0", lang: "tr", detail: true });
     expect(result.applied).toBe(true);
-    expect(JSON.parse(readFileSync(join(paths.claudeDir, "settings.json"), "utf8")).statusLine.command).toBe('node "/opt/o/cli.js" statusline --lang tr # guardbee:token-optimizer:statusline');
+    expect(JSON.parse(readFileSync(join(paths.claudeDir, "settings.json"), "utf8")).statusLine.command).toBe('node "/opt/o/cli.js" statusline --lang tr --detail # guardbee:token-optimizer:statusline');
   });
 });
 

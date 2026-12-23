@@ -31,7 +31,7 @@ describe("lastMainCall", () => {
     const file = transcript(root, [call(100_000), JSON.stringify({ type: "user", message: { content: "hi" } }), call(250_000), call(900_000, { sidechain: true })]);
     const last = lastMainCall(file)!;
     expect(last.context).toBe(250_000);
-    expect(last.perMessageWeighted).toBeCloseTo(25_000);
+    expect(last.perMessageWeighted).toBeCloseTo(12_500);
   });
 
   it("reads only the tail of a large transcript", () => {
@@ -69,7 +69,7 @@ describe("contextHook", () => {
     const paths = tempClaude();
     const file = transcript(paths.root, [call(400_000)]);
     const out = contextHook({ session_id: "s2", transcript_path: file }, { paths, planPct: (w) => w / 10_000 });
-    expect(out?.systemMessage).toMatch(/~4\.0% of the 5-hour limit per message/);
+    expect(out?.systemMessage).toMatch(/~2\.0% of the 5-hour limit per message/);
   });
 
   it("uses context_tokens on a resume before any new call", () => {

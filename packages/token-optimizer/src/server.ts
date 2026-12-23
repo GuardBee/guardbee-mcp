@@ -187,12 +187,13 @@ export function registerTools(server: McpServer): void {
       inputSchema: z.object({
         threshold: z.number().min(20_000).optional().describe("Context size that turns the context yellow (red at twice it)"),
         lang: z.enum(["en", "tr"]).optional(),
+        detail: z.boolean().optional().describe("Add a second line: the session's calls, tokens, cache hit rate, subagent and plan share"),
         force: z.boolean().optional().describe("Replace a status line someone else set"),
         dryRun: z.boolean().optional().describe("Default true"),
       }),
     },
-    async ({ threshold, lang, force, dryRun }) =>
-      text(formatHookResult(installStatusLineCommand({ apply: dryRun === false, force, scriptPath: process.argv[1], version: packageVersion(), threshold, lang })))
+    async ({ threshold, lang, detail, force, dryRun }) =>
+      text(formatHookResult(installStatusLineCommand({ apply: dryRun === false, force, scriptPath: process.argv[1], version: packageVersion(), threshold, lang, detail })))
   );
 
   server.registerTool(

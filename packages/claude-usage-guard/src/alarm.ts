@@ -5,7 +5,7 @@ import { readAccount, readPlanUtilization } from "./account.js";
 import { analyseIntervals, buildIntervals, type UsageInterval } from "./detect.js";
 import { resolvePaths, type ClaudePaths } from "./paths.js";
 import { readSnapshots } from "./snapshots.js";
-import { scanTranscripts } from "./transcripts.js";
+import { WEIGHTS_VERSION, scanTranscripts } from "./transcripts.js";
 
 export type AlarmLang = "en" | "tr";
 
@@ -18,6 +18,8 @@ export interface AlarmState {
   alertedMismatch?: number;
   /** Learned at the last check, so the status line can price a message without scanning */
   tokensPerPct?: Partial<Record<UsageInterval["window"], number>>;
+  /** Weighting the rates were learned with */
+  weights?: number;
   lastAlert?: { at: number; message: string };
 }
 
@@ -28,6 +30,8 @@ export interface AlarmResult {
 }
 
 const DAY = 86_400_000;
+// Matches the stretch calibration prefers, so the stored rate equals the one reports compute
+const HISTORY = 14 * DAY;
 // On the first check, older history is reported by `detect`, not pushed as a fresh alarm
 const FIRST_RUN_LOOKBACK = DAY;
 
@@ -37,7 +41,10 @@ export function alarmStateFile(paths?: Partial<ClaudePaths>): string {
 
 export function readAlarmState(paths?: Partial<ClaudePaths>): AlarmState {
   try {
-    return JSON.parse(readFileSync(alarmStateFile(paths), "utf8")) as AlarmState;
+    const state = JSON.parse(readFileSync(alarmStateFile(paths), "utf8")) as AlarmState;
+    // Rates from another weighting are in another unit
+    if (state.weights !== WEIGHTS_VERSION) delete state.tokensPerPct;
+    return state;
   } catch {
     return {};
   }
@@ -96,7 +103,7 @@ export function checkForeignUsage(
   const now = options.now ?? Date.now();
   const lang = options.lang ?? "en";
   const state = readAlarmState(options.paths);
-  const snapshots = readSnapshots(options.paths).filter((s) => s.at >= now - 7 * DAY);
+  const snapshots = readSnapshots(options.paths).filter((s) => s.at >= now - HISTORY);
   const messages: string[] = [];
 
   const plan = readPlanUtilization(options.paths);
@@ -107,9 +114,9 @@ export function checkForeignUsage(
   }
 
   let flagged: UsageInterval[] = [];
-  const checked = snapshots.length !== state.checkedSnapshots;
+  const checked = snapshots.length !== state.checkedSnapshots || state.weights !== WEIGHTS_VERSION;
   if (checked) {
-    const since = snapshots.length ? Math.min(snapshots[0].at, now - 7 * DAY) : now - 7 * DAY;
+    const since = snapshots.length ? snapshots[0].at : now;
     const { usage } = scanTranscripts({ paths: options.paths, sinceMs: since });
     const { intervals, tokensPerPct } = analyseIntervals(buildIntervals(snapshots, usage), options.minUnexplainedPct);
     const after = state.alertedTo ?? (state.checkedSnapshots === undefined ? now - FIRST_RUN_LOOKBACK : 0);
@@ -119,7 +126,9 @@ export function checkForeignUsage(
       messages.push(alarmMessage(flagged, lang));
     }
     state.checkedSnapshots = snapshots.length;
-    state.tokensPerPct = tokensPerPct;
+    // Too little recent history to relearn a rate: keep the last one
+    state.tokensPerPct = { ...state.tokensPerPct, ...tokensPerPct };
+    state.weights = WEIGHTS_VERSION;
   }
 
   const message = messages.length ? messages.join("\n") : undefined;

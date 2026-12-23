@@ -14,6 +14,7 @@ Planın 5 saatlik ve 7 günlük limitleri hesaba bağlı her şey tarafından pa
 |---|---|
 | `detect_foreign_usage` | Bir plan okuması kaydeder, okumalar arasındaki sayaç artışını bu makinenin kullanımıyla karşılaştırır; sonuç: `insufficient-data`, `no-evidence`, `suspicious` veya `likely-other-usage`. |
 | `usage_report` | Yerel transcript'lerden bu makinenin Claude Code kullanımı; oturum, gün, proje, giriş noktası veya modele göre, her oturumun en büyük bağlamıyla. |
+| `usage_dashboard` | Hepsi tek görünümde: hızıyla plan sayaçları, güncel oturum, türüne göre token, zaman içinde etkinlik, en çok harcayan modeller, projeler ve oturumlar. |
 | `account_status` | Claude Code'un hangi hesapla oturum açtığı ve son çektiği 5 saatlik / 7 günlük sayaçlar. |
 | `plan_forecast` | Güncel 5 saatlik / 7 günlük sayaçlar, harcama hızı (tüm cihazları kapsayan plan sayacından ya da kalibrasyondan sonra bu makinenin kullanımından) ve limitin sıfırlanmadan önce dolup dolmayacağı. |
 | `install_hooks` / `uninstall_hooks` | Plan okumalarını otomatik kaydeden ve yabancı kullanım alarmını veren (istenirse masaüstü bildirimiyle) Claude Code hook'larını ekler/kaldırır. Varsayılan dry run. |
@@ -22,7 +23,7 @@ Planın 5 saatlik ve 7 günlük limitleri hesaba bağlı her şey tarafından pa
 
 1. **Plan okumaları.** Claude Code, `/usage`'da gösterdiği sayaçları `~/.claude.json` içinde önbelleğe alır. Her çağrı bu okumayı `~/.guardbee/claude-usage-guard/snapshots.jsonl`'e yazar.
 2. **Yerel harcama.** `~/.claude/projects` altındaki transcript'ler bu makinenin her model çağrısını içerir. Claude Code her içerik bloğu için ayrı satır yazıp yanıtın usage'ını her satırda tekrarladığı için çağrılar mesaj kimliğine göre bir kez sayılır (tüm satırları toplamak kullanımı 2-3 kat şişirir).
-3. **Ağırlıklandırma.** Limitler ham token'ı değil maliyeti izler: `input + 1.25×cache yazma + 0.1×cache okuma + 5×output`, Sonnet ve Haiku için düşürülerek.
+3. **Ağırlıklandırma.** Limitler ham token'ı değil maliyeti izler: girdi, artı 1,25× (5 dakikalık) ya da 2× (1 saatlik, Claude Code'un çoğunlukla kullandığı) cache yazma, modele göre 0,025-0,1× cache okuma ve 5× çıktı; modelin liste fiyatına göre ölçeklenir.
 4. **Karşılaştırma.** Aynı limit penceresindeki her okuma çifti için:
    - sayaç **bu makine boştayken 3+ puan arttıysa** kalibrasyona gerek kalmadan işaretlenir;
    - aksi halde, üç yoğun aralıktan bir puanın kaç ağırlıklı token olduğunu öğrendikten sonra, bu makinenin artışın yarısından azını açıkladığı aralıklar işaretlenir.
@@ -56,6 +57,16 @@ Her dönem için bir kez uyarır; yeni okuma yoksa kontrol bedavadır, varsa ~0,
 
 ```bash
 npx @guardbee/mcp-claude-usage-guard install-hooks --lang tr --notify --apply
+```
+
+## Panel
+
+Plan sayaçlarını, güncel oturumu, türüne göre token dağılımını, saatlik veya günlük etkinliği ve en çok harcayan modelleri, projeleri ve oturumları terminalde gösterir. `--session ID` başka bir oturumu açar, `--json` ham veriyi verir. Plan sayaçları tüm hesabı, geri kalanı bu makinedeki Claude Code'u kapsar.
+
+```bash
+npx @guardbee/mcp-claude-usage-guard dashboard --lang tr                 # son 24 saat
+npx @guardbee/mcp-claude-usage-guard dashboard --lang tr --hours 168     # son 7 gün
+npx @guardbee/mcp-claude-usage-guard dashboard --lang tr --watch 5       # canlı, 5 saniyede bir (varsayılan 10)
 ```
 
 ## Plan tahmini ve plan payı

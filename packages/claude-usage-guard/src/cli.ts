@@ -2,6 +2,7 @@
 import { readPlanUtilization } from "./account.js";
 import { checkForeignUsage, notifyDesktop, type AlarmLang } from "./alarm.js";
 import { packageVersion } from "./version.js";
+import { formatDashboard, usageDashboard } from "./dashboard.js";
 import { detectForeignUsage, formatReport } from "./detect.js";
 import { formatForecast, planForecast } from "./forecast.js";
 import { formatHookResult, readHookInput, uninstallHooks } from "./hooks.js";
@@ -25,6 +26,8 @@ Usage:
   guardbee-claude-usage-guard                 Start the MCP server (stdio)
   guardbee-claude-usage-guard detect [--json] Is all plan usage coming from this machine?
   guardbee-claude-usage-guard report [--hours N] [--by session|day|project|entrypoint|model] [--json]
+  guardbee-claude-usage-guard dashboard [--hours N] [--session ID] [--watch [SECONDS]] [--lang en|tr] [--json]
+                                              Plan, session, tokens, activity, models and projects in one view
   guardbee-claude-usage-guard forecast        Plan meters, current pace, and when the limit would be hit
   guardbee-claude-usage-guard snapshot        Store the current plan reading
   guardbee-claude-usage-guard install-hooks [--lang en|tr] [--notify] [--apply]
@@ -39,6 +42,34 @@ install-hooks and uninstall-hooks are dry runs unless --apply is given.
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
   return i === -1 ? undefined : args[i + 1];
+}
+
+function dashboard(args: string[]): void {
+  const hours = Number(flag(args, "--hours") ?? 24);
+  if (!Number.isFinite(hours) || hours <= 0) throw new Error("--hours must be a positive number");
+  const options = { hours, sessionId: flag(args, "--session") };
+  if (args.includes("--json")) {
+    console.log(JSON.stringify(usageDashboard(options), null, 2));
+    return;
+  }
+  const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+  const render = () => formatDashboard(usageDashboard(options), { lang: flag(args, "--lang") as AlarmLang | undefined, color });
+  if (!args.includes("--watch") || !process.stdout.isTTY) {
+    console.log(render());
+    return;
+  }
+  // `--watch` alone, or followed by another flag, uses the default interval
+  const seconds = Math.max(2, Number(flag(args, "--watch")) || 10);
+  const draw = () => {
+    const view = render();
+    process.stdout.write(`\x1b[H\x1b[2J${view}\n`);
+  };
+  // The alternate screen keeps the shell's scrollback intact
+  process.stdout.write("\x1b[?1049h\x1b[?25l");
+  process.on("exit", () => process.stdout.write("\x1b[?25h\x1b[?1049l"));
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => process.exit(0));
+  draw();
+  setInterval(draw, seconds * 1000);
 }
 
 async function main(): Promise<void> {
@@ -62,6 +93,9 @@ async function main(): Promise<void> {
       console.log(json ? JSON.stringify(report, null, 2) : formatUsageReport(report));
       return;
     }
+    case "dashboard":
+      dashboard(args);
+      return;
     case "forecast":
       console.log(formatForecast(planForecast()));
       return;

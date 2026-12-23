@@ -131,3 +131,14 @@ describe("install options", () => {
     expect(JSON.parse(readFileSync(file, "utf8")).statusLine).toBeUndefined();
   });
 });
+
+describe("stored calibration", () => {
+  it("drops rates learned with an older weighting and relearns", () => {
+    const paths = tempClaude();
+    recordSnapshot({ at: NOW - H, fiveHour: 1, fiveHourResetsAt: "r" }, paths);
+    writeFileSync(join(paths.stateDir, "alarm.json"), JSON.stringify({ checkedSnapshots: 1, tokensPerPct: { five_hour: 38_000 } }));
+    expect(readAlarmState(paths).tokensPerPct).toBeUndefined();
+    expect(checkForeignUsage({ paths, now: NOW }).checked).toBe(true);
+    expect(checkForeignUsage({ paths, now: NOW }).checked).toBe(false);
+  });
+});
