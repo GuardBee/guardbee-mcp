@@ -2,36 +2,21 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-MCP (Model Context Protocol) sunucusu — **başka MCP server'ların** tool tanımlarını güvensiz kalıplar için tarar.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-server-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-server-auditor)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-server-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-server-auditor)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor/LICENSE)
 
-`ai-code-scanner` genel LLM/AI entegrasyon koduna bakarken, bu paket özellikle bir MCP server'ın kendisine bakar: `server.tool(...)` ile tanımlanan bir tool ne kadar yetkili, parametreleri ne kadar gevşek, handler'ı hangi tehlikeli sink'lere (shell/dosya sistemi/HTTP/SQL) doğrudan tool girdisi geçiriyor. MCP ekosistemi hızla büyüyor ama bu server'ların güvenlik denetimi için yaygın bir araç henüz yok.
+Bir MCP sunucusu kurmayı mı düşünüyorsunuz, yoksa kendiniz mi yazıyorsunuz? Bu araç sunucunun kaynak kodunu okur ve modelden gelen girdinin tehlikeli bir yere ulaştığı noktaları bildirir: kabuk, veritabanı sorgusu, dosya yolu veya web isteği. TypeScript, JavaScript, Python ve Go sunucularında çalışır. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+## Kurulum
+
+**Claude Code**
+
+```bash
+claude mcp add guardbee-mcp-server-auditor -- npx -y @guardbee/mcp-server-auditor
 ```
-Claude ──► mcp-server-auditor ──► Bir MCP server'ın kaynak kodu
-              │
-              ├─ Excessive agency    (execSync(input.command), "run_shell" adlı bir tool)
-              ├─ Unsafe input        (fetch(input.url) → SSRF, SQL string interpolation)
-              ├─ Loose schema        (bir parametre z.any()/z.unknown() tipinde)
-              ├─ Secrets exposure    (şema default'unda sabit API key, process.env'in tamamı)
-              └─ Network exposure    (wildcard CORS)
-```
 
----
-
-## Özellikler
-
-- **10 kalıp, 5 kategori** — excessive-agency, unsafe-input, loose-schema, secrets-exposure, network-exposure
-- **Python ve Go server'ları**: tool girdisi, tool tanımından (FastMCP parametreleri, düşük seviyeli `arguments`, go-sdk tipli argümanları, mcp-go `request.RequireString(...)`) düz atamalar üzerinden shell, dosya yazma/silme, HTTP ve SQL çağrılarına kadar izlenir
-- Her bulguda **neden riskli olduğu ve ne yapılması gerektiği** (`recommendation`) — sadece "bulundu" demez
-- SARIF 2.1.0 çıktısı — CI/CD entegrasyonu (GitHub Code Scanning vb.)
-- `guardbee.yml` ile config dosyası desteği
-- Her kalıp için hem pozitif hem negatif (yanlış-pozitif) test; açık ve temiz Python ve Go fixture'ları
-
----
-
-## Hızlı Başlangıç
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -44,88 +29,130 @@ Claude ──► mcp-server-auditor ──► Bir MCP server'ın kaynak kodu
 }
 ```
 
-### CLI (CI/CD)
+**MCP istemcisi olmadan**
 
 ```bash
-npx @guardbee/mcp-server-auditor scan ./src --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-server-auditor scan ./src
 ```
 
----
+Node.js 18 veya üstü gerekir.
 
-## MCP Tools
+## Deneyin
 
-| Tool | Açıklama |
-|------|----------|
-| `scan_text` | Verilen bir metin/kod parçasını tarar |
-| `scan_file` | Tek bir dosyayı tarar |
-| `scan_directory` | Bir dizini recursive tarar (`node_modules`, `.git`, `dist` otomatik atlanır) |
-| `list_patterns` | Desteklenen tüm kalıpları kategoriye göre listeler |
+Asistanınıza sorun:
 
----
+> ./some-mcp-server içindeki MCP sunucusunu kurmak istiyorum. Kodu güvenli mi?
 
-## Tespit Edilen Kalıplar
+Şu dosya için:
 
-| Kategori | Kalıp | Önem | Ne demek |
-|---|---|---|---|
-| excessive-agency | `shell_exec_from_tool_input` | critical | Tool handler'ı, tool girdisini doğrudan `execSync`/`spawn` gibi bir shell çağrısına geçiriyor |
-| excessive-agency | `eval_of_tool_input` | critical | Tool girdisi `eval()`/`new Function()` ile kod olarak çalıştırılıyor |
-| excessive-agency | `unrestricted_shell_tool_name` | high | Tool adı (`run_shell`, `execute_sql` vb.) doğrudan shell/SQL çalıştırma yetkisi ima ediyor |
-| unsafe-input | `fs_write_from_raw_tool_input` | high | Tool girdisindeki bir path, doğrulama olmadan dosya yazma/silme çağrısına geçiyor (path traversal) |
-| unsafe-input | `ssrf_fetch_from_tool_input` | high | Tool girdisindeki bir URL, allowlist olmadan doğrudan `fetch`/`axios`'a geçiyor (SSRF) |
-| unsafe-input | `sql_injection_via_tool_input` | critical | Tool girdisi bir SQL string'ine template-literal ile enjekte ediliyor |
-| loose-schema | `overly_permissive_tool_schema` | medium | Bir tool parametresi `z.any()`/`z.unknown()` tipinde — her şeyi kabul ediyor |
-| secrets-exposure | `hardcoded_secret_in_tool_schema` | critical | Credential-benzeri bir şema alanının default değeri sabit bir literal |
-| secrets-exposure | `full_env_exposed_to_tool_caller` | critical | `process.env`'in tamamı spread/stringify/return ediliyor (tek bir named değişken değil) |
-| network-exposure | `permissive_cors_on_server` | medium | Wildcard CORS (`Access-Control-Allow-Origin: *`) ya da opsiyonsuz `cors()` |
+```ts
+server.registerTool("run", { inputSchema: { command: z.string() } }, async (input) => {
+  return execSync(input.command).toString();
+});
+```
 
-### Python ve Go
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
 
-Python (`.py`) ve Go (`.go`) dosyalarına ayrıca tool-girdisi akış kontrolü uygulanır. Tool'un girdi adları tanımından okunur, handler içindeki düz atamalar üzerinden izlenir (`command = f"du {directory}"`) ve bir sink çağrısına ulaştığında bulgu verilir:
+```
+🔴 [CRITICAL] Tool handler passes raw tool input to a shell/process exec call (excessive-agency)
+   File           : server.ts:2:10
+   Match          : execSync(input.command
+   Recommendation : […] Validate against a strict allowlist of commands/args instead of executing the parameter directly.
+```
 
-| Kalıp | Önem | Sink'ler |
+## Erişim ve gizlilik
+
+| | |
+|---|---|
+| **Bağlandığı yerler** | Hiçbir yer. İnternet olmadan çalışır. |
+| **Okudukları** | Gösterdiğiniz metin, dosya ve klasörler; CLI kullanırken bir de `guardbee.yml`. `node_modules`, `.git`, derleme çıktıları, ikili dosyalar ve 1 MB üstü dosyalar atlanır. |
+| **Değiştirdikleri** | Hiçbir şey. Sorunları bildirir, dosyalarınıza dokunmaz. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
+
+Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yani bu alıntılar, diğer araç sonuçları gibi kullandığınız modele gider.
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `scan_text` | Yapıştırdığınız bir kod parçasını kontrol etmek |
+| `scan_file` | Tek bir dosyayı kontrol etmek |
+| `scan_directory` | Bir klasörü içindekilerle birlikte kontrol etmek |
+| `list_patterns` | Bildiği bütün kontrolleri görmek |
+
+## Neleri bulur
+
+**Komut ve kod çalıştırma**
+
+| Bulgu | Önem | Anlamı |
 |---|---|---|
-| `python_shell_from_tool_input` | critical | `subprocess.*`, `os.system`, `os.popen`, `asyncio.create_subprocess_*` |
-| `python_eval_of_tool_input` | critical | `eval`, `exec` |
-| `python_fs_write_from_tool_input` | high | `open(..., "w"/"a"/"x")`, `os.remove`/`rename`/…, `shutil.rmtree`/`move`, `Path(...).write_text`/`unlink` |
-| `python_ssrf_from_tool_input` | high | `requests.*`, `httpx.*`, `client.get(...)`, `urlopen` (URL argümanı) |
-| `python_sql_injection_via_tool_input` | critical | `cursor.execute(f"...{x}...")`, `%` / `.format` / `+` |
-| `go_shell_from_tool_input` | critical (`sh -c`), high (argüman listesi) | `exec.Command`, `exec.CommandContext` |
-| `go_fs_write_from_tool_input` | high | `os.WriteFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Create`, yazma için `os.OpenFile` |
-| `go_ssrf_from_tool_input` | high | `http.Get`/`Post`/`NewRequest…`, `client.Get` |
-| `go_sql_injection_via_tool_input` | critical | `fmt.Sprintf` ya da `+` ile `db.Query…`/`Exec…` |
+| `shell_exec_from_tool_input`, `python_shell_from_tool_input` | Kritik | Araç girdisi kabuğa veya bir sürece veriliyor |
+| `go_shell_from_tool_input` | Yüksek veya kritik | Aynı sorunun Go'daki hali: `sh -c` üzerinden kritik, argüman listesinde yüksek |
+| `eval_of_tool_input`, `python_eval_of_tool_input` | Kritik | Araç girdisi kod olarak çalıştırılıyor |
+| `unrestricted_shell_tool_name`, `python_unrestricted_shell_tool_name` | Yüksek | `run_shell` veya `execute_sql` gibi bir araç adı sınırsız erişim vadediyor |
 
-Handler path'i bir temel dizine göre kontrol ediyorsa (`is_relative_to`, `commonpath`, `.parents`, `filepath.IsLocal`, `filepath.Rel`, `strings.HasPrefix`) dosya bulguları, bir host allowlist'i kontrol ediyorsa HTTP bulguları verilmez. `run_shell`, `execute_sql` gibi adlı tool'lar iki dilde de raporlanır. Rust, Java, Kotlin, C# ve diğer diller yalnızca dilden bağımsız kalıpları alır.
+**Kontrol edilmeyen girdi**
 
-Bunlar **heuristic** bulgulardır — tam bir AST/tip analizi değil, statik metin kalıbı taraması yapar. Düşük yanlış-pozitif oranı için tasarlandı ama her bulgu yine de manuel gözden geçirilmelidir.
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `sql_injection_via_tool_input`, `python_sql_injection_via_tool_input`, `go_sql_injection_via_tool_input` | Kritik | Araç girdisi doğrudan SQL sorgusuna ekleniyor |
+| `fs_write_from_raw_tool_input`, `python_fs_write_from_tool_input`, `go_fs_write_from_tool_input` | Yüksek | Araç girdisinden gelen yoldaki dosya yazılıyor veya siliniyor |
+| `ssrf_fetch_from_tool_input`, `python_ssrf_from_tool_input`, `go_ssrf_from_tool_input` | Yüksek | Araç girdisinden gelen adrese istek gönderiliyor; iç ağınıza ulaşılabilir |
+| `overly_permissive_tool_schema` | Orta | Parametre her şeyi kabul ediyor (`z.any()`, `z.unknown()`) |
 
----
+**Gizli bilgiler ve ağ**
 
-## Yapılandırma (`guardbee.yml`)
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `hardcoded_secret_in_tool_schema` | Kritik | Araç tanımında varsayılan değer olarak bir parola veya anahtar yazılı |
+| `full_env_exposed_to_tool_caller` | Kritik | Tek bir değişken yerine bütün ortam değişkenleri döndürülüyor veya kopyalanıyor |
+| `permissive_cors_on_server` | Orta | Sunucuyu her web sitesi çağırabilir (joker CORS) |
+
+Python ve Go dosyalarında girdi, `command = f"du {directory}"` gibi basit atamalar üzerinden izlenir. Kod, yolu bir ana klasöre göre kontrol ediyorsa dosya bulgusu; izinli sunucu listesine bakıyorsa istek bulgusu verilmez.
+
+## CI'da kullanım
+
+```yaml
+name: mcp-server-auditor
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-server-auditor scan ./src --fail-on=high
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`, `low`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
+| `--format=<…>` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
 mcp-server-auditor:
-  fail-on: high       # any | critical | high | medium | low | none
+  fail-on: high
   max-files: 5000
   exclude:
     - ".test.ts"
     - "fixtures/"
 ```
 
----
+## Sınırlar
 
-## Geliştirme
+- Yardımcı fonksiyonlardan veya başka dosyalardan geçen girdiyi izlemez.
+- Rust, Java, Kotlin, C# ve diğer dillerdeki sunucularda yalnızca birkaç genel kontrol çalışır.
+- Güvensiz kod arar, araç açıklamalarına gizlenmiş talimatları aramaz. Onlar için [tool-poisoning-scanner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/tool-poisoning-scanner) kullanın.
+- Kaynak koddaki kalıplara bakar, kodunuzu çalıştırmaz. Her bulguyu düzeltmeden önce inceleyin; temiz bir raporu da kodun güvenli olduğunun kanıtı saymayın.
 
-```bash
-npm run build
-npm test             # 32 unit test
-```
+## Yardım ve lisans
 
----
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor/LICENSE) © GuardBee

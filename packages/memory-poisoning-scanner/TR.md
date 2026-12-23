@@ -2,42 +2,21 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-MCP (Model Context Protocol) sunucusu — agent kodunu **memory poisoning** için tarar: bir agent'ın *kalıcı, oturumlar-arası* hafızasına yazılan güvenilmeyen girdinin, sonradan geri çağrılıp modele güvenilir context olarak beslenmesi, muhtemelen tamamen ilgisiz bir gelecek oturumda.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-memory-poisoning-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-memory-poisoning-scanner)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-memory-poisoning-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-memory-poisoning-scanner)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/memory-poisoning-scanner/LICENSE)
 
-`prompt-injection-scanner` modelin bir kez okuduğu içerikte (bir doküman, scrape edilmiş bir sayfa) oturan bir injection payload'ını yakalar. Bu paket yapısal olarak farklı bir şeyi yakalıyor: bir injection payload'ının modelin kendi uzun-vadeli bilgisinin bir parçası haline gelmesine izin veren kod kalıbını — reflected ile stored XSS arasındaki aynı boşluk, bir tarayıcının DOM'u yerine bir agent'ın hafızasına uygulanmış.
+Bir agent, yabancı birinin yazdığını uzun süreli hafızasına kaydederse o metin sonraki bir konuşmada agent'ın doğru bildiği bir şey olarak geri dönebilir. Bu araç buna yol açan kodu bulur: hafızaya giren kontrolsüz girdi ve hafızadan modele güvenilir talimat gibi verilen içerik. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+## Kurulum
+
+**Claude Code**
+
+```bash
+claude mcp add guardbee-memory-poisoning-scanner -- npx -y @guardbee/mcp-memory-poisoning-scanner
 ```
-Claude ──► memory-poisoning-scanner ──► Agent'ınızın kaynağı
-              │
-              ├─ memory-write     (güvenilmeyen girdi archival/core memory ya da vektör KB'a kalıcı yazılıyor)
-              └─ memory-readback  (geri çağrılan hafıza bir system/assistant-role mesajına ya da prompt'a besleniyor)
-```
 
----
-
-## Sıradan conversation memory neden kapsam dışı
-
-Ham chat turn'lerini tutan bir `ConversationBufferMemory`, ya da düz bir `chatHistory.push({role: "user", content: userInput})`, tamamen normal — bu sadece konuşma geçmişi, bir zafiyet değil. Bu paket bunu bilinçli olarak **yakalamıyor**.
-
-Hedeflediği şey daha dar ve daha yüksek riskli: mevcut konuşmadan daha uzun yaşayan *kalıcı* hafızaya yazmalar — MemGPT-tarzı archival memory (gelecekteki, ilgisiz oturumlarda geri çağrılıyor) ve core memory (tasarım gereği HER turn'de system prompt'a yeniden enjekte ediliyor), ya da konuşma-başına RAG context'i yerine uzun-vadeli bir bilgi tabanı olarak kullanılan bir vektör store. Güvenilmeyen girdi buraya sanitize edilmeden düşerse, sadece mevcut alışverişi etkilemekle kalmıyor — birisi fark edene kadar, herkes için, süresiz olarak, agent'ın doğru olduğuna inandığı şeyin bir parçası haline geliyor.
-
-Riskin ikinci yarısı simetrik: bir hafıza/vektör retrieval sonucunun doğrudan bir `system`/`assistant`-role mesajına ya da bir prompt template'e akması, zehirlenmiş bir hafızanın modelin sadece okuduğu bir veri değil, uyduğu bir talimat olarak "nakde çevrildiği" yer.
-
----
-
-## Özellikler
-
-- **5 memory-write kalıbı**: ham girdiyle beslenen MemGPT `archival_memory_insert`/`core_memory_append`/`core_memory_replace`, ham girdiyle beslenen vektör store `add_texts`/`add_documents`/`upsert`, ve özel-adlandırılmış uzun-vadeli-hafıza/bilgi-tabanı store'ları için genel bir catch-all
-- **3 memory-readback kalıbı**: archival/vektör retrieval sonuçlarının bir system/assistant-role mesajına akması, ya da doğrudan bir prompt template'e interpolate edilmesi
-- SARIF 2.1.0 çıktısı — CI/CD entegrasyonu (GitHub Code Scanning vb.)
-- `guardbee.yml` ile config dosyası desteği
-- 17 unit test — her kalıp için hem pozitif hem negatif (yanlış-pozitif) senaryo, sıradan conversation-buffer kullanımının sıfır bulgu ürettiğine dair açık bir kontrol dahil. Gerçekçi, kasıtlı-zafiyetli bir fixture'a karşı (hem write hem read-back'i yakaladı) ve tüm guardbee-mcp monorepo'suna karşı (386 dosya, production kodunda yanlış-pozitif yok) uçtan uca doğrulandı
-
----
-
-## Hızlı Başlangıç
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -50,72 +29,121 @@ Riskin ikinci yarısı simetrik: bir hafıza/vektör retrieval sonucunun doğrud
 }
 ```
 
-### CLI (CI/CD)
+**MCP istemcisi olmadan**
 
 ```bash
-npx @guardbee/mcp-memory-poisoning-scanner scan ./src --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-memory-poisoning-scanner scan ./src
 ```
 
----
+Node.js 18 veya üstü gerekir.
 
-## MCP Tools
+## Deneyin
 
-| Tool | Açıklama |
-|------|----------|
-| `scan_text` | Bir kod snippet'ini tarar |
-| `scan_file` | Tek bir dosyayı tarar |
-| `scan_directory` | Bir dizini recursive tarar |
-| `list_patterns` | Desteklenen tüm kalıpları kategoriye göre listeler |
+Asistanınıza sorun:
 
----
+> Biri agent'ımın uzun süreli hafızasını zehirleyebilir mi? Kod ./src içinde.
 
-## Tespit Edilen Kalıplar
+Şu dosya için:
 
-| Kategori | Kalıp | Önem |
+```ts
+app.post("/chat", async (req, res) => {
+  await archival_memory_insert(req.body.message);
+});
+```
+
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
+
+```
+🔴 [CRITICAL] Raw input written to MemGPT-style archival memory (memory-write)
+   File           : memory.ts:2:9
+   Match          : archival_memory_insert(req.body
+   Recommendation : […] lets one session plant an instruction that surfaces as "fact" in someone else's conversation later.
+```
+
+## Erişim ve gizlilik
+
+| | |
+|---|---|
+| **Bağlandığı yerler** | Hiçbir yer. İnternet olmadan çalışır. |
+| **Okudukları** | Gösterdiğiniz metin, dosya ve klasörler; CLI kullanırken bir de `guardbee.yml`. `node_modules`, `.git`, derleme çıktıları, ikili dosyalar ve 1 MB üstü dosyalar atlanır. |
+| **Değiştirdikleri** | Hiçbir şey. Sorunları bildirir, dosyalarınıza dokunmaz. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
+
+Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yani bu alıntılar, diğer araç sonuçları gibi kullandığınız modele gider.
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `scan_text` | Yapıştırdığınız bir kod parçasını kontrol etmek |
+| `scan_file` | Tek bir dosyayı kontrol etmek |
+| `scan_directory` | Bir klasörü içindekilerle birlikte kontrol etmek |
+| `list_patterns` | Bildiği bütün kontrolleri görmek |
+
+## Neleri bulur
+
+**Hafızaya yazma**
+
+| Bulgu | Önem | Anlamı |
 |---|---|---|
-| memory-write | `archival_memory_insert_raw_input` | critical |
-| memory-write | `core_memory_write_raw_input` (append/replace) | critical |
-| memory-write | `vector_store_add_raw_input` | high |
-| memory-write | `generic_named_memory_write_raw_input` | medium |
-| memory-readback | `archival_memory_feeds_trusted_role` | critical |
-| memory-readback | `vector_retrieval_feeds_trusted_role` | high |
-| memory-readback | `memory_retrieval_feeds_prompt_template` | high |
+| `archival_memory_insert_raw_input` | Kritik | Ham girdi, sonraki oturumların aradığı arşiv hafızasına kaydediliyor |
+| `core_memory_write_raw_input` | Kritik | Ham girdi, her prompt'un parçası olan çekirdek hafızaya kaydediliyor |
+| `vector_store_add_raw_input` | Yüksek | Ham girdi bir vektör deposuna ekleniyor |
+| `generic_named_memory_write_raw_input` | Orta | Ham girdi, adı uzun süreli hafızaya veya bilgi tabanına benzeyen bir yere kaydediliyor |
 
----
+**Hafızadan okuma**
 
-## Yapılandırma (`guardbee.yml`)
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `archival_memory_feeds_trusted_role` | Kritik | Arşiv hafızası sonucu, sistem veya asistan mesajında kullanılıyor |
+| `vector_retrieval_feeds_trusted_role` | Yüksek | Vektör arama sonucu, sistem veya asistan mesajında kullanılıyor |
+| `memory_retrieval_feeds_prompt_template` | Yüksek | Hafıza sonucu doğrudan prompt şablonuna ekleniyor |
+
+Kullanıcı mesajını o anki konuşmaya eklemek gibi normal sohbet geçmişi bildirilmez.
+
+## CI'da kullanım
+
+```yaml
+name: memory-poisoning-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-memory-poisoning-scanner scan ./src --fail-on=high
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
+| `--format=<…>` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
 memory-poisoning-scanner:
-  fail-on: high       # any | critical | high | medium | none
+  fail-on: high
   max-files: 5000
   exclude:
     - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Sınırlar
 
-## Kısıtlamalar (bilinçli tasarım)
+- Riskli her yazma ve okumayı ayrı bildirir, birinin diğerine yol açtığını kanıtlamaz.
+- MemGPT adlarını, yaygın vektör deposu çağrılarını ve adında "memory" ya da "knowledge base" geçenleri tanır. Diğerlerini kaçırır.
+- Kodu kontrol eder, var olan bir hafızanın içeriğini değil. Kayıtlı metni taramak için [prompt-injection-scanner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/prompt-injection-scanner) kullanın.
+- Kaynak koddaki kalıplara bakar, kodunuzu çalıştırmaz. Her bulguyu düzeltmeden önce inceleyin; temiz bir raporu da kodun güvenli olduğunun kanıtı saymayın.
 
-- **Heuristic, taint tracking değil.** Write ve read-back kontrolleri her biri tek bir sınırlı konuma bakıyor, belirli bir yazmadan belirli bir sonraki okumaya kanıtlanmış bir data-flow yolu değil. Bir bulgu, riskin *şeklinin* kodda mevcut olduğu anlamına gelir, matematiksel olarak doğrulanmış bir exploit zinciri değil.
-- **Kalıp kapsamı MemGPT terminolojisi ve genel-JS-adlandırma tabanlı.** Tamamen farklı fonksiyon/değişken adları kullanan özel-yapım bir uzun-vadeli hafıza sistemi, genel kalıplarla (`*memory*`/`*knowledge_base*` adlandırması, ya da bir `vectorstore`-tarzı API) tesadüfen eşleşmedikçe tanınmaz.
-- Bu, **memory poisoning'i mümkün kılan kod kalıplarını** bulur, runtime'da gerçekten zehirlenmiş bir hafıza store'unu değil — hafıza içeriğini doğrudan inceleyebiliyorsanız `prompt-injection-scanner` ile (gerçekte ne saklandığını taramak için) eşleştirin.
+## Yardım ve lisans
 
----
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-## Geliştirme
-
-```bash
-npm run build
-npm test             # 17 unit test
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/memory-poisoning-scanner/LICENSE) © GuardBee

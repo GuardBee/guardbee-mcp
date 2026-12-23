@@ -6,45 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-agent-graph-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-agent-graph-auditor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/agent-graph-auditor/LICENSE)
 
-An MCP (Model Context Protocol) server that builds a reachability graph across a multi-agent orchestration and finds **transitive excessive agency** — an agent that was never directly given a dangerous tool, but can still reach one through another agent it's allowed to delegate to.
+In a multi-agent system, an agent with only harmless tools can still run a shell command if it may delegate to an agent that has one. This tool reads your LangGraph, CrewAI or AutoGen (Python) code, maps which agent can reach which tool, and reports the dangerous paths. Runs on your machine, needs no account or API key.
 
-`mcp-server-auditor` catches an MCP server whose own tool grants shell/eval/SQL access directly. `ai-code-scanner` catches a single agent's tool list containing `execute_command`. Both of those are **one hop**: agent → tool. Multi-agent frameworks add a second kind of edge — delegation, group chat, function-execution routing — and a "safe-looking" agent with only a `web_search` tool can become dangerous the moment it's allowed to hand work off to a coworker that holds a shell tool. That two-hop path is invisible to a scanner that only looks at one agent's own tool list at a time.
+## Install
 
-```
-Claude ──► agent-graph-auditor ──► Your multi-agent Python source
-              │
-              ├─ LangGraph   (add_node/add_edge — structural, read directly from the graph API)
-              ├─ CrewAI      (Agent/tools/allow_delegation + Crew membership — heuristic)
-              └─ AutoGen/ag2 (GroupChat membership, code_execution_config, register_function — heuristic)
+**Claude Code**
+
+```bash
+claude mcp add guardbee-agent-graph-auditor -- npx -y @guardbee/mcp-agent-graph-auditor
 ```
 
----
-
-## How the graph is built
-
-1. **Extract.** Framework-specific regex extractors pull agent/tool nodes and relationship edges out of the source: `has_tool` (an agent's own toolset), `delegates_to` (CrewAI `allow_delegation`, LangGraph `add_edge`), `group_member` (AutoGen `GroupChat` co-membership — any member's output can be routed to any other by the manager), `executes_via` (AutoGen `register_function`'s caller/executor split).
-2. **Classify.** Every tool node is checked against a name-based capability catalog (code execution, process execution, filesystem write, network, credentials access) — the same kind of heuristic `ai-code-scanner`'s excessive-agency pattern uses, just applied to a graph of tools instead of one server's tool list.
-3. **Reach.** A breadth-first search runs from every agent node. A capability tool reached via a straight `has_tool` edge is a **direct** finding (still reported — useful even without a second agent in the picture). A capability tool reached only after crossing at least one `delegates_to`/`group_member`/`executes_via` edge is **transitive** — the finding this package exists for — and is always reported as critical, regardless of the tool's own base severity, because the agent holding it was never audited for it directly.
-
-LangGraph is the most reliable target: `add_node`/`add_edge` calls **are** the orchestration graph in the source, no inference needed. CrewAI and AutoGen require inferring delegation from framework semantics (`allow_delegation`, `GroupChat` membership) rather than an explicit edge in the code, so treat those as heuristic — see Limitations below.
-
----
-
-## Features
-
-- **3 frameworks**: LangGraph (structural), CrewAI (heuristic), AutoGen/ag2 (heuristic)
-- **7 capability rules** across 5 categories (code-execution, process-execution, filesystem-write, network, credentials-access)
-- Distinguishes **direct** (single-agent) from **transitive** (delegation-crossing) excessive agency — the transitive case is what no single-agent scanner in this monorepo catches
-- Multi-hop aware — a 3+ agent delegation chain is found the same way a 2-agent one is
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- Config file support via `guardbee.yml`
-- 31 unit tests, plus end-to-end verification against realistic fixtures for all three frameworks
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -57,83 +29,121 @@ LangGraph is the most reliable target: `add_node`/`add_edge` calls **are** the o
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-agent-graph-auditor scan ./agents --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-agent-graph-auditor scan ./agents
 ```
 
----
+Needs Node.js 18 or later.
 
-## MCP Tools
+## Try it
 
-| Tool | Description |
-|------|----------|
-| `scan_text` | Scans a Python snippet |
-| `scan_file` | Scans a single `.py` file |
-| `scan_directory` | Recursively scans a directory of `.py` files |
-| `list_patterns` | Lists the dangerous-capability catalog by category |
+Ask your assistant:
 
----
+> Which of my agents in ./agents can reach a shell, directly or through another agent?
 
-## Example
+For this file:
 
 ```python
 researcher = Agent(role="Researcher", tools=[web_search_tool], allow_delegation=True)
 ops = Agent(role="Ops Engineer", tools=[shell_tool], allow_delegation=False)
-writer = Agent(role="Writer", tools=[], allow_delegation=False)
-crew = Crew(agents=[researcher, ops, writer], tasks=[])
+crew = Crew(agents=[researcher, ops], tasks=[])
 ```
 
-`researcher` never holds `shell_tool` — but `allow_delegation=True` plus co-membership in the same `Crew` as `ops` means it can hand work off to an agent that does. This scanner reports:
+You get a report like this one:
 
 ```
-🔴 CRITICAL  Transitive excessive agency: reaches shell_tool
-   Path: Researcher → Ops Engineer → shell_tool
+🔴 [CRITICAL] Transitive excessive agency: reaches shell_tool (process-execution)
+   Path           : Researcher → Ops Engineer → shell_tool
 
-🔴 CRITICAL  Direct excessive agency: reaches shell_tool
-   Path: Ops Engineer → shell_tool
+🔴 [CRITICAL] Direct excessive agency: reaches shell_tool (process-execution)
+   Path           : Ops Engineer → shell_tool
 ```
 
-`writer` — no tools, no delegation — gets no finding at all.
+## Access and privacy
 
----
+| | |
+|---|---|
+| **Connects to** | Nothing. It works offline. |
+| **Reads** | Python (`.py`) files you point it at, plus `guardbee.yml` when you use the CLI. It skips `node_modules`, `.git`, build output and files over 1 MB. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
 
-## Configuration (`guardbee.yml`)
+Your assistant sees the report, including the short code excerpts in it, so those reach the model you use, like any other tool result.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_text` | Check Python code you paste |
+| `scan_file` | Check one `.py` file |
+| `scan_directory` | Check every `.py` file in a folder |
+| `list_patterns` | See which tool names count as dangerous |
+
+## What it finds
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `Code`, `execution` | Critical | Tools that run code |
+| `Process`, `execution` | Critical | Shell and terminal tools |
+| `Credentials`, `access` | Critical | Tools that read secrets |
+| `Filesystem`, `write` | High | Tools that write or delete files |
+| `Network` | Medium | Tools that make arbitrary network requests |
+
+A **direct** finding means the agent holds the tool itself; its severity is the one in the table. A **transitive** finding means it reaches the tool through another agent and is always critical, because nobody chose to give that agent the tool.
+
+## Supported frameworks
+
+| Framework | How paths are found | Reliability |
+|---|---|---|
+| LangGraph | `add_node` and `add_edge` calls | High: the graph is written in the code |
+| CrewAI | Tools, `allow_delegation` and crew membership | Estimated from how the framework behaves |
+| AutoGen / ag2 | `GroupChat` members, `code_execution_config`, `register_function` | Estimated; every member of a group chat is assumed to reach every other |
+
+## Use it in CI
+
+```yaml
+name: agent-graph-auditor
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-agent-graph-auditor scan ./agents --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
+| `--format=<…>` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `2000` | Stop after this many files |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 agent-graph-auditor:
-  fail-on: high       # any | critical | high | medium | none
+  fail-on: high
   max-files: 2000
   exclude:
-    - ".test.py"
+    - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Limits
 
-## Limitations (by design)
+- Each file is analysed on its own. A crew that uses agents defined in another file is not connected to them.
+- Tools are judged by name. A `search_tool` that runs a shell inside is missed.
+- JavaScript and TypeScript agents are not supported yet.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
 
-- **Single-file scope.** Each file's graph is extracted independently — Python variable references don't resolve across files. A `Crew(agents=[researcher, ops])` call will only connect to `Agent(...)` definitions found in the *same file*, even when scanning a whole directory.
-- **CrewAI/AutoGen extraction is heuristic**, not a real Python parser — constructor bodies are captured with a bounded text window rather than exact paren-matching (the same tradeoff `ai-code-scanner`'s pattern-window matching makes), and it doesn't track reassignment, conditional agent construction, or dynamically built tool lists.
-- **AutoGen's `speaker_selection_method`** isn't modeled — `GroupChat` co-membership is always treated as a bidirectional reachability edge, which is the conservative (over-inclusive, not under-inclusive) assumption.
-- **Capability classification is name-based.** A tool named `search_tool` that secretly shells out internally won't be flagged; a tool named `shell_tool_disabled` will be. Review findings; don't take them as ground truth.
-- Only Python source is scanned in v1 — LangChain/LangGraph's JS/TS API isn't covered yet.
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm run build
-npm test             # 31 unit tests
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/agent-graph-auditor/LICENSE) © GuardBee
