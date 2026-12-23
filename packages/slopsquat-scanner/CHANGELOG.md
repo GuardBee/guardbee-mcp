@@ -1,5 +1,11 @@
 # @guardbee/mcp-slopsquat-scanner
 
+## 0.4.1
+
+### Patch Changes
+
+- [#419](https://github.com/GuardBee/guardbee-mcp/pull/419) [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Rewritten README (English and Turkish): what the package does in plain words, how to install it, an example with real output, what it connects to, reads and changes, and its limits.
+
 ## 0.4.0
 
 ### Minor Changes

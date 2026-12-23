@@ -1,5 +1,16 @@
 # @guardbee/mcp-config-auditor
 
+## 0.15.1
+
+### Patch Changes
+
+- [#419](https://github.com/GuardBee/guardbee-mcp/pull/419) [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Rewritten README (English and Turkish): what the package does in plain words, how to install it, an example with real output, what it connects to, reads and changes, and its limits.
+
+- [#419](https://github.com/GuardBee/guardbee-mcp/pull/419) [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Update the Sigstore client (`@sigstore/tuf` 5). It installs fewer packages and no longer brings in versions of `glob` and `minimatch` with known vulnerabilities.
+- Updated dependencies [[`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3), [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3)]:
+  - @guardbee/guard-core@1.13.2
+  - @guardbee/mcp-rug-pull-detector@0.6.1
+
 ## 0.15.0
 
 ### Minor Changes

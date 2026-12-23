@@ -1,5 +1,45 @@
 # @guardbee/security-suite
 
+## 0.10.1
+
+### Patch Changes
+
+- [#419](https://github.com/GuardBee/guardbee-mcp/pull/419) [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Rewritten README (English and Turkish): what the package does in plain words, how to install it, an example with real output, what it connects to, reads and changes, and its limits.
+
+- [#419](https://github.com/GuardBee/guardbee-mcp/pull/419) [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Update the Sigstore client (`@sigstore/tuf` 5). It installs fewer packages and no longer brings in versions of `glob` and `minimatch` with known vulnerabilities.
+- Updated dependencies [[`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3), [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3), [`a2942a9`](https://github.com/GuardBee/guardbee-mcp/commit/a2942a9eec0f5d1d328886f5d5d26303803237a3)]:
+  - @guardbee/mcp-a2a-auditor@0.4.1
+  - @guardbee/mcp-agent-graph-auditor@0.4.1
+  - @guardbee/mcp-ai-code-scanner@0.6.1
+  - @guardbee/mcp-audit-gap-auditor@0.5.1
+  - @guardbee/mcp-compliance-checker@0.5.1
+  - @guardbee/mcp-context-oversharing-auditor@0.5.1
+  - @guardbee/mcp-dependency-auditor@0.9.1
+  - @guardbee/mcp-dns-intelligence@0.11.1
+  - @guardbee/mcp-document-scanner@0.5.1
+  - @guardbee/mcp-elicitation-auditor@0.4.1
+  - @guardbee/mcp-llm-redteam@0.4.1
+  - @guardbee/mcp-config-auditor@0.15.1
+  - @guardbee/mcp-server-auditor@0.5.1
+  - @guardbee/mcp-memory-poisoning-scanner@0.4.1
+  - @guardbee/mcp-model-scanner@0.5.1
+  - @guardbee/mcp-oauth-auditor@0.6.1
+  - @guardbee/mcp-owasp-scan@0.8.1
+  - @guardbee/mcp-prompt-injection-scanner@1.3.1
+  - @guardbee/mcp-prompt-leak-scanner@1.2.1
+  - @guardbee/mcp-reverse-shield@0.9.1
+  - @guardbee/mcp-rug-pull-detector@0.6.1
+  - @guardbee/mcp-secret-scanner@1.2.1
+  - @guardbee/mcp-security-engineer@0.3.1
+  - @guardbee/mcp-slopsquat-scanner@0.4.1
+  - @guardbee/mcp-ssl-inspector@0.7.1
+  - @guardbee/mcp-threat-rules@0.6.1
+  - @guardbee/mcp-tool-poisoning-scanner@0.8.1
+  - @guardbee/mcp-toxic-flow-auditor@1.2.1
+  - @guardbee/mcp-unbounded-consumption-auditor@0.4.1
+  - @guardbee/mcp-vector-store-scanner@0.4.1
+  - @guardbee/mcp-vulnerability-scanner@0.5.1
+
 ## 0.10.0
 
 ### Minor Changes
