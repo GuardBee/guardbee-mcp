@@ -1,53 +1,188 @@
-# guardbee-mcp
+# GuardBee MCP
 
 [🇬🇧 English](README.md) | [🇹🇷 Türkçe](TR.md) | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | **🇪🇸 Español** | [🇩🇪 Deutsch](DE.md)
 
-> Este es un resumen breve. La documentación completa (en inglés) está en [README.md](README.md).
+[![npm](https://img.shields.io/npm/v/@guardbee/mcp-security-proxy.svg?label=mcp-security-proxy)](https://www.npmjs.com/package/@guardbee/mcp-security-proxy)
+[![CI](https://github.com/GuardBee/guardbee-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/GuardBee/guardbee-mcp/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/GuardBee/guardbee-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/GuardBee/guardbee-mcp)
+[![Socket](https://socket.dev/api/badge/npm/package/@guardbee/mcp-security-proxy)](https://socket.dev/npm/package/@guardbee/mcp-security-proxy)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![GuardBee/guardbee-mcp MCP server](https://glama.ai/mcp/servers/GuardBee/guardbee-mcp/badges/score.svg)](https://glama.ai/mcp/servers/GuardBee/guardbee-mcp)
 
-La familia de servidores MCP de GuardBee: paquetes npm independientes para la seguridad de agentes de IA y aplicaciones, en un solo monorepo — secretos, CVE de dependencias, TLS/DNS, prompt injection, tool poisoning, un gateway MCP y más.
+Herramientas de seguridad gratuitas y de código abierto para asistentes y agentes de IA. Ocultan los datos personales y las contraseñas antes de que una IA los vea, bloquean instrucciones ocultas y buscan problemas de seguridad en tu código, tus paquetes y tus servidores MCP. Funcionan en tu propio ordenador.
+
+MCP (Model Context Protocol) es la forma en que aplicaciones como Claude y Cursor se conectan a archivos, bases de datos y otras herramientas.
+
+![Un agente llama a un CRM a través de GuardBee: los datos personales se enmascaran, se bloquea una inyección de prompt y se rechaza enviar datos fuera tras leer contenido no fiable y sensible](docs/demo.gif)
+
+## Empieza aquí
+
+**Protege la aplicación de IA que usas.** Este comando pone tus servidores MCP detrás de GuardBee y antes hace una copia de tus ajustes:
+
+```bash
+npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # o cursor, vscode, windsurf, …
+```
+
+Después reinicia la aplicación. Añade `--dry-run` para ver los cambios sin aplicarlos; `--undo` los deshace.
+
+**Revisa tu proyecto.** No hace falta configurar nada:
+
+```bash
+npx -y @guardbee/mcp-secret-scanner scan . --history      # claves y contraseñas filtradas, también en el historial de Git
+npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high     # un servidor MCP frente al OWASP MCP Top 10
+npx -y @guardbee/mcp-config-auditor discover              # los servidores MCP instalados en este ordenador
+```
+
+**Da las comprobaciones a tu asistente**, y pídeselas sin más:
+
+```bash
+claude mcp add guardbee-security-suite -- npx -y @guardbee/security-suite serve
+```
+
+Los contenedores, Helm, los IDE, los hooks para agentes de programación y la CI están en [INSTALL.md](INSTALL.md).
+
+## Privacidad
+
+- **Sin telemetría.** Los paquetes no envían datos de uso a GuardBee.
+- **No necesitas cuenta**, salvo para los tres paquetes que trabajan con tu cuenta de GuardBee.
+- **Sin scripts de instalación** en los paquetes de GuardBee. Los modelos locales opcionales usan `onnxruntime-node`, que sí tiene uno.
+- La página de cada paquete indica a qué se conecta, qué lee y qué cambia.
 
 ## Paquetes
 
-- [`@guardbee/mcp-a2a-auditor`](packages/a2a-auditor/ES.md) — Analiza código que implementa el protocolo Agent2Agent (A2A) en busca de webhooks de notificación sin autenticación (SSRF), Agent Cards sin requisito de autenticación y credenciales incrustadas en Agent Cards públicos.
-- [`@guardbee/mcp-agent-graph-auditor`](packages/agent-graph-auditor/ES.md) — Construye un grafo de alcanzabilidad a partir de configuraciones multiagente (LangGraph, CrewAI, AutoGen/ag2) para encontrar agentes sin herramientas peligrosas propias que llegan a una por delegación o grupo (agencia excesiva transitiva).
-- [`@guardbee/mcp-ai-code-scanner`](packages/ai-code-scanner/ES.md) — Encuentra patrones inseguros de integración con LLM/IA en el código: claves de API expuestas en el cliente, manejo inseguro de la salida del modelo, permisos excesivos de agentes y datos personales enviados a LLM de terceros.
-- [`@guardbee/mcp-audit-gap-auditor`](packages/audit-gap-auditor/ES.md) — Audita el código de servidores MCP según OWASP MCP08:2025 (falta de auditoría y telemetría): llamadas a herramientas sin registro, argumentos y resultados en bruto en los logs, auditoría desactivada y errores silenciados.
-- [`@guardbee/mcp-compliance-checker`](packages/compliance-checker/ES.md) — Comprueba el cumplimiento de sitios web con KVKK, GDPR y CCPA a través de la API de GuardBee.
-- [`@guardbee/mcp-context-oversharing-auditor`](packages/context-oversharing-auditor/ES.md) — Audita código de agentes/MCP según OWASP MCP10:2025 (exceso de contexto compartido): volcado completo de sesión o memoria, contexto compartido entre usuarios, fuga del system prompt por herramientas y búsquedas vectoriales sin filtro.
-- [`@guardbee/mcp-db-gateway`](packages/db-gateway/ES.md) — Gateway MCP conforme a KVKK/GDPR entre LLM y bases de datos: enmascaramiento de datos personales, control de acceso por roles, límite de peticiones y registro de auditoría.
-- [`@guardbee/mcp-dependency-auditor`](packages/dependency-auditor/ES.md) — Contrasta manifiestos de npm y pip con la base de datos OSV e informa de CVE conocidos. Las consultas de un solo paquete también cubren PyPI, crates.io, Maven, Go y RubyGems.
-- [`@guardbee/mcp-dns-intelligence`](packages/dns-intelligence/ES.md) — Enumera registros DNS y detecta configuraciones incorrectas, fallos de seguridad del correo (SPF/DMARC) y subdominios colgantes que pueden ser secuestrados.
-- [`@guardbee/mcp-elicitation-auditor`](packages/elicitation-auditor/ES.md) — Analiza código de servidores MCP en busca de patrones inseguros de elicitation: formularios que piden secretos, modo URL que apunta directamente al endpoint de autorización de un tercero y credenciales o datos personales en la URL.
-- [`@guardbee/guard-core`](packages/guard-core/ES.md) — Detectores compartidos por los paquetes de GuardBee: enmascaramiento de datos personales con validación de checksum, reglas de secretos y de prompt injection, clasificación de herramientas y el esquema de política del gateway.
-- [`@guardbee/mcp-llm-redteam`](packages/llm-redteam/ES.md) — Hace red teaming de un endpoint LLM o chatbot en producción con sondas de jailbreak, extracción y ofuscación basadas en canarios, para comprobar si técnicas conocidas superan sus protecciones.
-- [`@guardbee/mcp-config-auditor`](packages/mcp-config-auditor/ES.md) — Audita configuraciones de clientes MCP instaladas (Cursor, Claude Desktop, Windsurf, VS Code) y archivos SKILL.md de agentes: paquetes sin versión fija, secretos, aprobación automática con comodín, remotos sin autenticación, typosquats y Shadow MCP (OWASP MCP09) frente a la lista permitida de la organización.
-- [`@guardbee/mcp-server-auditor`](packages/mcp-server-auditor/ES.md) — Audita las definiciones de herramientas de otros servidores MCP: nombres que indican agencia excesiva, shell/eval/SQL/SSRF alimentados con entrada sin validar, esquemas demasiado permisivos, secretos en el código y CORS con comodín.
-- [`@guardbee/mcp-memory-poisoning-scanner`](packages/memory-poisoning-scanner/ES.md) — Busca riesgos de envenenamiento de memoria en el código de agentes: entrada no confiable escrita en memoria persistente entre sesiones (memoria tipo MemGPT o un vector store a largo plazo) y luego recuperada como contexto de confianza.
-- [`@guardbee/mcp-model-scanner`](packages/model-scanner/ES.md) — Analiza archivos de modelos de ML (PyTorch, pickle, safetensors, Keras/H5, ONNX) en busca de riesgos de cadena de suministro: gadgets maliciosos en pickle, cabeceras safetensors disfrazadas, RCE mediante capas Lambda de Keras y path traversal en datos externos de ONNX.
-- [`@guardbee/mcp-oauth-auditor`](packages/oauth-auditor/ES.md) — Analiza el código de autorización del propio servidor MCP en busca de los problemas de OAuth 2.1 que cita la especificación MCP: reenvío de tokens, falta de validación de audience, SSRF vía discovery, falta de PKCE, validación laxa de redirect_uri y client secrets en el código.
-- [`@guardbee/mcp-owasp-scan`](packages/owasp-scan/ES.md) — Escáner unificado del OWASP MCP Top 10: un solo CLI/MCP ejecuta los auditores de GuardBee sobre una ruta o un tools/list en vivo, asigna los hallazgos a MCP01–MCP10 y califica de A a F.
-- [`@guardbee/mcp-prompt-injection-scanner`](packages/prompt-injection-scanner/ES.md) — Encuentra prompt injection indirecta en documentos, páginas extraídas y contenido de RAG: frases que anulan instrucciones, roles falsos de plantilla de chat, texto oculto, contenido dirigido a la IA y intentos de exfiltrar datos.
-- [`@guardbee/mcp-prompt-leak-scanner`](packages/prompt-leak-scanner/ES.md) — Servidor MCP y proxy inverso que detecta credenciales y datos personales (claves de API, TC Kimlik No, tarjetas de crédito, IBAN) en los prompts que van a un LLM antes de que salgan de tu aplicación.
-- [`@guardbee/mcp-rug-pull-detector`](packages/rug-pull-detector/ES.md) — Se conecta a otro servidor MCP (stdio o Streamable HTTP), guarda su tools/list como línea base y detecta 'rug pulls': una herramienta que cambia en silencio su descripción, esquema o anotaciones después de ser aprobada.
-- [`@guardbee/mcp-secret-scanner`](packages/secret-scanner/ES.md) — Encuentra secretos, claves de API y credenciales expuestos en archivos, directorios, historial de git y transcripciones de agentes de código (76 reglas, detección por entropía, baselines y verificación en vivo en el CLI).
-- [`@guardbee/mcp-security-proxy`](packages/security-proxy/ES.md) — Gateway de seguridad MCP: varios servidores MCP detrás de una sola política, con bloqueo de flujos tóxicos (lethal trifecta), aprobaciones, enmascaramiento de datos personales, usuarios OIDC, cuotas, OpenTelemetry y registro de auditoría encadenado por hash.
-- [`@guardbee/security-suite`](packages/security-suite/ES.md) — Todos los escáneres y auditores de GuardBee en una sola instalación: un servidor MCP con los grupos que elijas y una CLI que ejecuta cualquier paquete.
-- [`@guardbee/mcp-slopsquat-scanner`](packages/slopsquat-scanner/ES.md) — Contrasta cada dependencia de package.json, requirements.txt y pyproject.toml con el registro real de npm/PyPI y señala nombres que no existen (dependencias alucinadas por un LLM que un atacante puede registrar antes — slopsquatting) y nombres publicados hace muy poco.
-- [`@guardbee/mcp-ssl-inspector`](packages/ssl-inspector/ES.md) — Inspecciona certificados TLS, cipher suites y protocolos de cualquier dominio. Handshakes adicionales muestran lo que el servidor aún acepta: TLS 1.0/1.1, intercambio de claves RSA, DH y cifrados débiles.
-- [`@guardbee/mcp-threat-rules`](packages/threat-rules/ES.md) — Puente MCP de GuardBee hacia Agent Threat Rules (ATR): evalúa eventos de agentes/MCP con el estándar abierto de detección estilo Sigma para prompt injection, tool poisoning, exfiltración de contexto y ataques MCP.
-- [`@guardbee/mcp-tool-poisoning-scanner`](packages/tool-poisoning-scanner/ES.md) — Analiza las definiciones de herramientas de otros servidores MCP en busca de tool poisoning (instrucciones ocultas en la descripción, que el LLM lee como contexto de confianza) y de 'confused deputy': herramientas que prometen solo lectura pero ejecutan shell o escriben archivos.
-- [`@guardbee/mcp-toxic-flow-auditor`](packages/toxic-flow-auditor/ES.md) — Detecta flujos tóxicos (lethal trifecta) en un catálogo de herramientas MCP: contenido no confiable, datos sensibles y exfiltración o destrucción en el mismo servidor.
-- [`@guardbee/mcp-unbounded-consumption-auditor`](packages/unbounded-consumption-auditor/ES.md) — Busca en el código de aplicaciones LLM/agentes los patrones de consumo ilimitado ('denial of wallet', LLM10 del OWASP LLM Top 10 2025): sin límite de tokens de salida, llamadas HTTP a LLM sin timeout, bucles de herramientas o reintentos sin límite, límites de seguridad desactivados y herramientas MCP sin rate limit.
-- [`@guardbee/mcp-claude-usage-guard`](packages/claude-usage-guard/ES.md) — ¿Todo tu uso del plan de Claude viene de ti? Compara el medidor del plan de toda la cuenta con las transcripciones de Claude Code de esta máquina y señala el uso que nada local explica, además de cambios de cuenta, uso de tu sesión por SDK/scripts e inicios de sesión remotos.
-- [`@guardbee/mcp-token-optimizer`](packages/token-optimizer/ES.md) — Encuentra qué consume tokens de Claude Code y lo detiene: contextos sobredimensionados, lecturas de archivos y herramientas MCP que llenan el contexto, servidores MCP sin uso, sesiones inactivas; detener/desactivar es simulación por defecto y reversible.
-- [`@guardbee/mcp-document-scanner`](packages/document-scanner/ES.md) — Encuentra datos personales y credenciales en PDF, capturas y documentos escaneados —capa de texto del PDF más OCR opcional (turco e inglés)— antes de que lleguen a un LLM.
-- [`@guardbee/injection-model`](packages/injection-model/ES.md) — (Opcional) Clasificador local de inyecciones de prompt y jailbreaks en turco e inglés: ONNX int8 en CPU, sin conexión; lo usan el proxy y prompt-injection-scanner.
-- [`@guardbee/ner`](packages/ner/ES.md) — (Opcional) NER BERTurk local que encuentra nombres de personas en turco para enmascararlos: ONNX Runtime en CPU, sin conexión, en proceso o como sidecar.
-- [`@guardbee/mcp-reverse-shield`](packages/reverse-shield/ES.md) — Muestra lo que tu app publicada regala a la ingeniería inversa: builds web y sitios en producción, Electron, Android APK/AAB, iOS IPA, Unity/PyInstaller/Java, binarios nativos y .NET, con correcciones sugeridas.
-- [`@guardbee/mcp-security-engineer`](packages/security-engineer/ES.md) — Corrige los hallazgos del GuardBee AI Security Engineer en tu repositorio con tu agente de código y verifica la corrección en el sitio en producción.
-- [`@guardbee/mcp-vector-store-scanner`](packages/vector-store-scanner/ES.md) — Sondea endpoints de bases de datos vectoriales (Weaviate, Qdrant, Chroma, Elasticsearch/OpenSearch, Redis, Postgres/pgvector) para comprobar si los embeddings y datos de RAG están expuestos sin autenticación.
-- [`@guardbee/mcp-vulnerability-scanner`](packages/vulnerability-scanner/ES.md) — Lanza análisis de seguridad de GuardBee, consulta los hallazgos y ofrece guía de corrección asistida por IA.
+### Protege una IA en funcionamiento
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [security-proxy](packages/security-proxy/ES.md) | Se sitúa entre tu aplicación de IA y sus servidores MCP: oculta datos personales, bloquea ataques y guarda un registro |
+| [db-gateway](packages/db-gateway/ES.md) | Permite que una IA trabaje con tu base de datos sin ver todo lo que contiene |
+| [injection-model](packages/injection-model/ES.md) | Un pequeño modelo local que reconoce ataques contra la IA |
+| [ner](packages/ner/ES.md) | Encuentra nombres en textos en turco para poder enmascararlos |
+
+### Revisa muchas cosas a la vez
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [security-suite](packages/security-suite/ES.md) | 31 comprobaciones en una sola instalación |
+| [owasp-scan](packages/owasp-scan/ES.md) | Un servidor MCP frente al OWASP MCP Top 10 |
+
+### Revisa tu código
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [secret-scanner](packages/secret-scanner/ES.md) | Claves y contraseñas en archivos y en el historial de Git |
+| [ai-code-scanner](packages/ai-code-scanner/ES.md) | Uso inseguro de modelos de IA en el código |
+| [agent-graph-auditor](packages/agent-graph-auditor/ES.md) | Qué agente puede llegar a qué herramienta peligrosa |
+| [a2a-auditor](packages/a2a-auditor/ES.md) | Agentes Agent2Agent (A2A) |
+| [memory-poisoning-scanner](packages/memory-poisoning-scanner/ES.md) | Memoria de agentes que otros pueden envenenar |
+| [unbounded-consumption-auditor](packages/unbounded-consumption-auditor/ES.md) | Código que puede generar una factura de IA enorme |
+| [reverse-shield](packages/reverse-shield/ES.md) | Qué revela tu aplicación publicada |
+
+### Revisa los servidores MCP que escribes
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [mcp-server-auditor](packages/mcp-server-auditor/ES.md) | Código inseguro en un servidor MCP |
+| [tool-poisoning-scanner](packages/tool-poisoning-scanner/ES.md) | Descripciones de herramientas engañosas |
+| [oauth-auditor](packages/oauth-auditor/ES.md) | Errores de inicio de sesión y tokens en un servidor MCP |
+| [audit-gap-auditor](packages/audit-gap-auditor/ES.md) | Registros ausentes o inseguros en un servidor MCP |
+| [context-oversharing-auditor](packages/context-oversharing-auditor/ES.md) | Herramientas que revelan demasiado |
+| [elicitation-auditor](packages/elicitation-auditor/ES.md) | Formas inseguras de pedir información a los usuarios |
+
+### Revisa lo que instalas
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [mcp-config-auditor](packages/mcp-config-auditor/ES.md) | Cómo están configurados tus servidores MCP |
+| [rug-pull-detector](packages/rug-pull-detector/ES.md) | Servidores MCP que cambian después de aprobarlos |
+| [toxic-flow-auditor](packages/toxic-flow-auditor/ES.md) | Herramientas que se pueden combinar para robar datos |
+| [dependency-auditor](packages/dependency-auditor/ES.md) | Paquetes con fallos de seguridad conocidos |
+| [slopsquat-scanner](packages/slopsquat-scanner/ES.md) | Nombres de paquetes que no existen |
+| [model-scanner](packages/model-scanner/ES.md) | Archivos de modelos de IA que pueden ejecutar código |
+
+### Revisa documentos y prompts
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [prompt-injection-scanner](packages/prompt-injection-scanner/ES.md) | Instrucciones ocultas en documentos y páginas web |
+| [prompt-leak-scanner](packages/prompt-leak-scanner/ES.md) | Claves y datos personales en prompts |
+| [document-scanner](packages/document-scanner/ES.md) | Datos personales en PDF e imágenes |
+| [threat-rules](packages/threat-rules/ES.md) | Textos frente a ataques conocidos contra agentes de IA |
+
+### Revisa sitios web, dominios y servidores
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [ssl-inspector](packages/ssl-inspector/ES.md) | Certificados y ajustes de TLS |
+| [dns-intelligence](packages/dns-intelligence/ES.md) | Ajustes de DNS y correo |
+| [vector-store-scanner](packages/vector-store-scanner/ES.md) | Bases de datos vectoriales abiertas sin contraseña |
+| [llm-redteam](packages/llm-redteam/ES.md) | Si se puede engañar a un chatbot |
+
+### Usa tu cuenta de GuardBee
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [vulnerability-scanner](packages/vulnerability-scanner/ES.md) | Tu sitio web, con un análisis de GuardBee |
+| [compliance-checker](packages/compliance-checker/ES.md) | KVKK, RGPD y CCPA |
+| [security-engineer](packages/security-engineer/ES.md) | Correcciones para los hallazgos de GuardBee |
+
+### Vigila tu uso de Claude
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [claude-usage-guard](packages/claude-usage-guard/ES.md) | En qué se va tu límite de Claude y si algo más lo usa |
+| [token-optimizer](packages/token-optimizer/ES.md) | Por qué Claude Code usa tantos tokens y cómo reducirlos |
+
+### Para desarrolladores
+
+| Paquete | Qué hace o revisa |
+|---|---|
+| [guard-core](packages/guard-core/ES.md) | Las reglas de detección, como biblioteca |
+| [telemetry](packages/telemetry/ES.md) | Ya no lo usa ningún paquete |
+
+Qué funciona con qué sistemas, lenguajes y tipos de conexión está en la [matriz de capacidades](docs/capability-matrix.md).
+
+## Qué tal funciona
+
+Publicamos nuestros datos de prueba y los resultados, también donde otras herramientas lo hacen mejor.
+
+| Prueba | Qué se midió | Resultado |
+|---|---|---|
+| [Datos personales en turco](packages/pii-bench) | Números de identidad, tarjeta y teléfono, IBAN, correo y más | Los encuentra todos; el 8.1% de los documentos limpios da una falsa alarma |
+| [Nombres](packages/pii-bench) | Nombres turcos difíciles, con el modelo opcional | Puntuación F1 de 97.1 sobre 100 |
+| [Instrucciones ocultas](packages/injection-bench) | Ataques detectados por las reglas incluidas | 17% en turco, 11% en inglés, sin falsas alarmas |
+| [Instrucciones ocultas](packages/injection-bench) | Con el [modelo local](packages/injection-model/README.md) opcional | 91% en turco, 86% en inglés, entre 1 y 3% de falsas alarmas |
+| [Ataques a MCP](packages/mcp-bench) | Descripciones de herramientas engañosas detectadas por las reglas | 33%. `mcp-guardian` detecta el 47%, con más falsas alarmas |
+| [Velocidad](packages/gateway-bench) | Tiempo que añade el gateway a una llamada pequeña | Unos 0.4 ms en un Apple M1 Max |
+
+Hemos hecho estas pruebas nosotros mismos y algunas son pequeñas, así que tómalas como una comparación, no como una promesa. Cada página explica sus límites.
+
+También hay una [lista de notas de seguridad](https://guardbee.github.io/guardbee-mcp/) de los servidores del MCP Registry oficial.
+
+## Más
+
+- [Ejemplos](examples): ajustes listos, configuraciones de clientes y archivos de CI. [examples/demo](examples/demo) ejecuta la demo que se ve arriba.
+- [Documentación del proxy](docs/proxy) y el [archivo lock](docs/lockfile.md) que detecta cuándo cambia un servidor MCP
+- [CHANGELOG.md](CHANGELOG.md) del proyecto, y un `CHANGELOG.md` en cada paquete
+
+## Ayuda
+
+Pregunta en [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) o [abre un issue](https://github.com/GuardBee/guardbee-mcp/issues). Informa de los problemas de seguridad en privado, como se describe en [SECURITY.md](SECURITY.md).
+
+## Desarrollo
+
+```bash
+pnpm install
+pnpm build
+pnpm test
+```
+
+Los paquetes están en `packages/` y usan workspaces de pnpm y Turborepo. Añade un changeset (`pnpm changeset`) al pull request que cambie un paquete; la publicación es automática tras fusionar el pull request de versión. Consulta [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Los paquetes con versión 1.0 o posterior siguen el [versionado semántico](https://semver.org): los comandos, nombres de herramientas, ajustes y funciones exportadas solo se rompen en una nueva versión mayor. Las versiones menores pueden traer comprobaciones nuevas, así que un análisis puede avisar de más cosas que antes. Los paquetes 0.x pueden cambiar entre versiones menores.
+
+Los servidores admiten las versiones de MCP 2026-07-28 y 2025-11-25.
 
 ## Licencia
 
-MIT — [GuardBee](https://guardbee.ai)
+[MIT](LICENSE)

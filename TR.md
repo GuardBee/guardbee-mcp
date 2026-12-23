@@ -20,10 +20,10 @@ MCP (Model Context Protocol), Claude ve Cursor gibi uygulamaların dosyalara, ve
 **Kullandığınız yapay zekâ uygulamasını koruyun.** Bu komut MCP sunucularınızı GuardBee'nin arkasına alır, önce ayarlarınızı yedekler:
 
 ```bash
-npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # veya cursor, claude-code
+npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # veya cursor, vscode, windsurf, …
 ```
 
-Ardından uygulamayı yeniden başlatın. Değişiklikleri yapmadan görmek için `--dry-run` ekleyin.
+Ardından uygulamayı yeniden başlatın. Değişiklikleri yapmadan görmek için `--dry-run` ekleyin; `--undo` onları geri alır.
 
 **Projenizi kontrol edin.** Kurulum gerekmez:
 

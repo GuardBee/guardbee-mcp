@@ -20,10 +20,10 @@ MCP (Model Context Protocol) is the way apps such as Claude and Cursor connect t
 **Protect the AI app you use.** This moves your MCP servers behind GuardBee and backs up your settings first:
 
 ```bash
-npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # or cursor, claude-code
+npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # or cursor, vscode, windsurf, …
 ```
 
-Restart the app afterwards. Add `--dry-run` to see the changes without making them.
+Restart the app afterwards. Add `--dry-run` to see the changes without making them; `--undo` takes them back.
 
 **Check your project.** These need no setup:
 
