@@ -3,10 +3,10 @@ packages:
 
 catalog:
   zod: ^4.6.7
-  "@modelcontextprotocol/sdk": ^1.32.2
-  "@modelcontextprotocol/server": ^2.5.0
-  "@modelcontextprotocol/client": ^2.5.0
-  "@modelcontextprotocol/node": ^2.1.2
+  "@modelcontextprotocol/sdk": ^1.32.3
+  "@modelcontextprotocol/server": ^2.6.0
+  "@modelcontextprotocol/client": ^2.6.0
+  "@modelcontextprotocol/node": ^2.1.3
 
 # Patched versions of transitive dependencies with published advisories, inside the
 # ranges their parents already accept (MCP SDK → express/hono/cross-spawn, sigstore → cacache → glob, secretlint → ajv; vite is a peer of vitest, so it is a root devDependency instead).
