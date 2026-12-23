@@ -1,5 +1,16 @@
 # @guardbee/mcp-security-proxy
 
+## 1.54.0
+
+### Minor Changes
+
+- [#413](https://github.com/GuardBee/guardbee-mcp/pull/413) [`987c56d`](https://github.com/GuardBee/guardbee-mcp/commit/987c56d35179690a746abebbcac55cdc646838fe) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Removed the usage-telemetry client. It was opt-in and off by default; now no GuardBee MCP server can send usage data to GuardBee, `GUARDBEE_TELEMETRY` has no effect, and `@guardbee/mcp-telemetry` is no longer installed.
+
+### Patch Changes
+
+- Updated dependencies [[`987c56d`](https://github.com/GuardBee/guardbee-mcp/commit/987c56d35179690a746abebbcac55cdc646838fe)]:
+  - @guardbee/mcp-document-scanner@0.5.0
+
 ## 1.53.1
 
 ### Patch Changes
