@@ -1,5 +1,16 @@
 # @guardbee/mcp-secret-scanner
 
+## 1.3.0
+
+### Minor Changes
+
+- [#421](https://github.com/GuardBee/guardbee-mcp/pull/421) [`bf970c1`](https://github.com/GuardBee/guardbee-mcp/commit/bf970c1234ad11c9610928414e368a2b333b299f) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Your own patterns: `--rules=<file.json>`, or `rules` in guardbee.yml. New `install-hook` and `uninstall-hook` add and remove a Git pre-commit hook that checks every commit.
+
+### Patch Changes
+
+- Updated dependencies [[`bf970c1`](https://github.com/GuardBee/guardbee-mcp/commit/bf970c1234ad11c9610928414e368a2b333b299f)]:
+  - @guardbee/guard-core@1.14.0
+
 ## 1.2.1
 
 ### Patch Changes

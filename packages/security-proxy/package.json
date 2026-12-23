@@ -1,6 +1,6 @@
 {
   "name": "@guardbee/mcp-security-proxy",
-  "version": "1.54.1",
+  "version": "1.55.0",
   "mcpName": "io.github.GuardBee/security-proxy",
   "description": "MCP security gateway, MCP proxy and LLM firewall. An MCP gateway with MCP guardrails: masks PII and secrets, blocks prompt injection and data leaks, asks before risky tool calls and keeps an audit log. Works as an MCP firewall in front of any MCP server",
   "author": "GuardBee <hello@guardbee.ai>",
