@@ -1,51 +1,23 @@
 # @guardbee/mcp-a2a-auditor
 
-[![Listed on AgentHub](https://myagenthub.cn/badge/io.github.4hmetuyar/a2a-auditor)](https://myagenthub.cn/p/io.github.4hmetuyar/a2a-auditor)
-
 **🇬🇧 English** | [🇹🇷 Türkçe](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/TR.md) | [🇨🇳 中文](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/ZH.md) | [🇯🇵 日本語](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/JA.md) | [🇰🇷 한국어](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/KO.md) | [🇧🇷 Português](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/PT-BR.md) | [🇪🇸 Español](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/ES.md) | [🇩🇪 Deutsch](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/DE.md)
 
+[![Listed on AgentHub](https://myagenthub.cn/badge/io.github.4hmetuyar/a2a-auditor)](https://myagenthub.cn/p/io.github.4hmetuyar/a2a-auditor)
 [![npm version](https://img.shields.io/npm/v/@guardbee/mcp-a2a-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-a2a-auditor)
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-a2a-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-a2a-auditor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/LICENSE)
 
-An MCP (Model Context Protocol) server that scans an agent's own **Agent2Agent (A2A) protocol implementation** for anti-patterns — not invented from the spec text, but read directly out of the reference SDKs (`@a2a-js/sdk`, `a2a-sdk`) and their own official sample code.
+Agent2Agent (A2A) lets AI agents call each other over the network. This tool checks the source code of an A2A agent, in TypeScript or Python, for three mistakes that leave it open: no authentication, webhook addresses that are fetched without a check, and secrets in the public Agent Card. Runs on your machine, needs no account or API key.
 
-A2A doesn't have an MCP-style "Security Considerations" section yet to quote. So instead of guessing, this package's patterns come from three things found in the reference SDK source itself: the official push-notification sender fetches a client-supplied webhook URL with no host check at all, the official *sample* agent ships with an empty security scheme and a literal `noAuthentication` request handler, and the Python SDK's `AgentCard(...)` constructor treats its two security kwargs as fully optional — silently meaning "no auth" if you don't pass them.
+## Install
 
-```
-Claude ──► a2a-auditor ──► Your A2A agent's source
-              │
-              ├─ webhook-ssrf            (push-notification webhook URL fetched with no allowlist)
-              ├─ missing-authentication  (Agent Card / request handler requires no auth at all)
-              └─ credential-exposure     (literal credential inside publicly-served Agent Card metadata)
+**Claude Code**
+
+```bash
+claude mcp add guardbee-a2a-auditor -- npx -y @guardbee/mcp-a2a-auditor
 ```
 
----
-
-## Why these three specifically
-
-**Webhook SSRF** because the reference `DefaultPushNotificationSender` does exactly `const url = pushConfig.url; ... fetch(url, ...)` — `pushConfig.url` is set by whichever client subscribed to task updates, and the SDK fetches it with zero host validation. A caller can point a server running this code at an internal service, a cloud metadata endpoint, or anything else reachable from the server's network.
-
-**Missing authentication** because the SDK's own sample agent (`src/samples/agents/movie-agent`) ships with `securitySchemes: {}`, `securityRequirements: []`, and `userBuilder: UserBuilder.noAuthentication` — a copy-paste-friendly shape that looks like a placeholder but is, functionally, "accept every request from anyone." The Python SDK has the same failure mode via absence rather than an explicit empty value: `AgentCard(...)` never requires `security_schemes`/`security_requirements`, so a real agent built by following the reference examples can end up with no authentication and no error telling you so.
-
-**Credential exposure** because an Agent Card is served publicly — anyone who can reach `/.well-known/agent-card.json` (or the equivalent discovery response) can read it, no authentication required to *fetch the card itself*. A literal API key sitting in that JSON is effectively public.
-
----
-
-## Features
-
-- **3 categories**: webhook-ssrf, missing-authentication, credential-exposure
-- **Both TypeScript and Python A2A code** — the SDKs use different idioms for the same failure (empty object vs. absent kwargs), so this checks both, not just one language
-- Two of the six checks track data flow across a few lines instead of matching a single call site: the webhook check follows a `url` variable back to a `pushConfig.url`-shaped assignment before flagging the `fetch()` that uses it, and the credential check extracts the full Agent Card object span (brace-matched) before searching inside it for a literal secret — so it doesn't just flag any `apiKey:` anywhere in the file
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- Config file support via `guardbee.yml`
-- 18 unit tests — a positive and a negative (false-positive) scenario for every pattern, including a regression test for a real bug found during development (`\bAgentCard` doesn't match inside `movieAgentCard` — no word boundary between a lowercase and uppercase letter — fixed to match the class name as a suffix instead). End-to-end verified against fixtures with all patterns deliberately planted in both TypeScript and Python (caught all of them), and against the entire guardbee-mcp monorepo (461 files — zero findings in any real code; the only matches were this package's own test fixtures, pattern-definition source, and manifest description text)
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -58,71 +30,124 @@ Claude ──► a2a-auditor ──► Your A2A agent's source
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-a2a-auditor scan ./src --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-a2a-auditor scan ./src
 ```
 
----
+Needs Node.js 18 or later.
 
-## MCP Tools
+## Try it
 
-| Tool | Description |
-|------|----------|
-| `scan_text` | Scans a code snippet |
-| `scan_file` | Scans a single file |
-| `scan_directory` | Recursively scans a directory |
-| `list_patterns` | Lists all supported patterns by category |
+Ask your assistant:
 
----
+> Check the A2A agent in ./src for security problems.
 
-## Detected Patterns
+For this file:
 
-| Category | Pattern | Severity |
+```ts
+async function notify(pushConfig, task) {
+  await fetch(pushConfig.url, { method: "POST", body: JSON.stringify(task) });
+}
+```
+
+You get a report like this one:
+
+```
+🔴 [CRITICAL] Push-notification webhook URL fetched directly from client-supplied config (webhook-ssrf)
+   File           : a2a.ts:2:9
+   Match          : fetch(pushConfig.url
+   Recommendation : […] Validate the host against an allowlist before fetching it.
+```
+
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Nothing. It works offline. |
+| **Reads** | The text, files and folders you point it at, plus `guardbee.yml` when you use the CLI. It skips `node_modules`, `.git`, build output, binary files and files over 1 MB. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+Your assistant sees the report, including the short code excerpts in it, so those reach the model you use, like any other tool result.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_text` | Check a piece of code you paste |
+| `scan_file` | Check one file |
+| `scan_directory` | Check a folder and everything in it |
+| `list_patterns` | See every check it knows |
+
+## What it finds
+
+**Webhooks**
+
+| Finding | Severity | Meaning |
 |---|---|---|
-| webhook-ssrf | `webhook_url_direct_fetch_no_allowlist` | critical |
-| webhook-ssrf | `webhook_url_indirect_fetch_no_allowlist` | critical |
-| missing-authentication | `no_authentication_user_builder` | critical |
-| missing-authentication | `empty_agent_card_security` | high |
-| missing-authentication | `python_agent_card_no_auth` | high |
-| credential-exposure | `agent_card_credential_in_metadata` | high |
+| `webhook_url_direct_fetch_no_allowlist` | Critical | The agent calls a webhook address supplied by the client without checking the host. A caller can point it at your internal network (SSRF) |
+| `webhook_url_indirect_fetch_no_allowlist` | Critical | The same, when the address goes through a variable first |
 
----
+**Authentication**
 
-## Configuration (`guardbee.yml`)
+| Finding | Severity | Meaning |
+|---|---|---|
+| `no_authentication_user_builder` | Critical | The request handler uses `UserBuilder.noAuthentication`, so anyone can call the agent |
+| `empty_agent_card_security` | High | The Agent Card declares an empty list of security schemes |
+| `python_agent_card_no_auth` | High | A Python `AgentCard(...)` leaves out its security arguments. The SDK accepts that silently and the agent requires no login |
+
+**Secrets**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `agent_card_credential_in_metadata` | High | The Agent Card contains a literal key or token. The card is public, so the secret is too |
+
+These checks come from the official A2A SDKs and their sample code, where the same shapes appear. Code copied from the samples is the usual cause.
+
+## Use it in CI
+
+```yaml
+name: a2a-auditor
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-a2a-auditor scan ./src --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `5000` | Stop after this many files |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 a2a-auditor:
-  fail-on: high       # any | critical | high | medium | none
+  fail-on: high
   max-files: 5000
   exclude:
     - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Limits
 
-## Limitations (by design)
+- It recognises the naming used by the SDKs, such as `pushConfig.url` and `AgentCard`. Renamed equivalents are missed.
+- It follows a webhook address through a nearby variable, not through helper functions.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
 
-- **Heuristic, not a full A2A conformance test.** This finds specific anti-patterns taken from the reference SDK's own source, not a live protocol conformance check against a running agent. A2A is a young, fast-moving spec — new failure modes will show up over time that aren't covered here yet.
-- **The data-flow checks (indirect webhook fetch, Agent Card credential span) use a bounded text window and bracket-matching**, not a real parser — a `url` variable assigned through a more indirect chain (e.g. passed through a helper function) won't be traced correctly, and neither will an Agent Card object spread across multiple `Object.assign()`-style merges instead of one literal.
-- **Naming-convention dependent.** The checks look for identifiers shaped like `pushConfig.url`, `*AgentCard`, `UserBuilder.noAuthentication` — code that renames these away from the SDK's own conventions won't be recognized, the same limitation every pattern-based scanner in this family has.
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm run build
-npm test             # 18 unit tests
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/a2a-auditor/LICENSE) © GuardBee

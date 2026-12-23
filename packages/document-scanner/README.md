@@ -6,81 +6,134 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-document-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-document-scanner)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/document-scanner/LICENSE)
 
-An MCP server and CLI that finds **personal data and credentials inside documents** — PDFs, screenshots, scanned pages — before they are handed to an LLM. Text checks in a proxy or a DLP see a PDF attachment or an image as an opaque blob; this package reads it: the PDF text layer first, and OCR (Turkish and English) for images and for PDF pages that have no text.
-
-```
-document ──► type from the bytes (PDF, PNG, JPEG, GIF, WebP, BMP, TIFF, text)
-              │
-              ├─ PDF page with a text layer ──► text
-              ├─ PDF page without one ─────► render (@napi-rs/canvas) ──► OCR (tesseract.js)
-              └─ image ─────────────────────► OCR (tesseract.js)
-                                                 │
-                     guard-core detectors ◄──────┘  TC Kimlik No, VKN, IBAN, card (checksums),
-                                                    passport, SGK, MERSİS, birth date, address,
-                                                    e-mail, KEP, phone, 22+ credential formats
-```
+Finds personal data and passwords inside PDFs, scans, screenshots and photos before you give them to an AI. It reads the text in a PDF directly and uses text recognition (OCR, Turkish and English) for images and scanned pages. Runs on your machine, needs no account or API key.
 
 ## Install
 
+**Claude Code**
+
 ```bash
-npx -y @guardbee/mcp-document-scanner scan ./contracts      # text layers only
-npm i -g @guardbee/mcp-document-scanner tesseract.js @napi-rs/canvas   # with OCR
+claude mcp add guardbee-document-scanner -- npx -y @guardbee/mcp-document-scanner
 ```
 
-OCR is optional: `tesseract.js` reads images, and `@napi-rs/canvas` (prebuilt, no compiler needed) renders scanned PDF pages for it. Without them the scanner still reads every PDF text layer and says which pages or images it could not read. Tesseract downloads the `tur` and `eng` language data (~10 MB) on first use into `~/.cache/guardbee/tessdata` (or `$XDG_CACHE_HOME/guardbee/tessdata`) — never into your working directory. Offline: put `<lang>.traineddata` in a folder and pass `--lang-path`.
-
-## MCP tools
-
-| Tool | What it does |
-|---|---|
-| `scan_document` | Scan a file, or every PDF and image in a folder |
-| `scan_base64` | Scan bytes given as base64 (an attachment, an image a tool returned); the type comes from the bytes |
-| `list_detectors` | The personal-data and credential detectors that run |
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
-{ "mcpServers": { "documents": { "command": "npx", "args": ["-y", "@guardbee/mcp-document-scanner"] } } }
+{
+  "mcpServers": {
+    "guardbee-document-scanner": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-document-scanner"]
+    }
+  }
+}
 ```
 
-## CLI
+**Without an MCP client**
 
 ```bash
-guardbee-document-scanner scan <file|folder> [--format=text|json|sarif] [--fail-on=any|critical|high|medium|low|none]
-                               [--no-ocr] [--lang=tur,eng] [--lang-path=<dir>] [--cache-path=<dir>] [--include=ip_address,plate_tr]
-                               [--max-pages=50] [--max-files=500] [--text]
+npx @guardbee/mcp-document-scanner scan ./contracts
 ```
 
+Needs Node.js 22 or later.
+
+## Try it
+
+Ask your assistant:
+
+> Is there personal data in the files in ./contracts?
+
+For this file:
+
+```text
+Contact: jane@example.com
+Card: 4111 1111 1111 1111
 ```
-⚠️  Found 3 item(s) in 1 document(s) (812ms)
-   Critical: 0  High: 2  Medium: 1  Low: 0
 
-contracts/acme.pdf (pdf, 2 page(s) read)
-  [HIGH] tc_kimlik (personal) — page 1, pdf-text: 10*******46
-  [HIGH] iban (personal) — page 2, pdf-ocr: TR************26
-  [MEDIUM] email (personal) — page 2, pdf-ocr: al***********om
+You get a report like this one:
+
+```
+⚠️  Found 2 item(s) in 1 document(s) (7ms)
+
+docs/note.txt (text, 1 page(s) read)
+  [HIGH] credit_card (personal) — page 1, text: 41************11
+  [MEDIUM] email (personal) — page 1, text: ja************om
 ```
 
-Findings show only the first and last characters. `--format=sarif` gives SARIF 2.1.0 with the page as the line, for GitHub Code Scanning. Exit code 1 when something at or above `--fail-on` was found.
+## Access and privacy
 
-## In the security proxy
+| | |
+|---|---|
+| **Connects to** | Nothing, unless you install the optional OCR package. That one downloads its language files (about 10 MB) the first time. |
+| **Reads** | The documents and folders you point it at. |
+| **Changes** | Nothing in your documents. OCR language files are kept in `~/.cache/guardbee/tessdata`. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
 
-[`@guardbee/mcp-security-proxy`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-proxy) uses this package for `interceptors.documents`: images and embedded PDFs in tool results and resource blobs are scanned before the model sees them, and a document holding personal data or a credential is withheld (`block`) or logged (`warn`).
+Your assistant sees the report with masked values: the first two and last two characters.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_document` | Check one file, or every PDF and image in a folder |
+| `scan_base64` | Check an attachment or image given as Base64 |
+| `list_detectors` | See every kind of data it knows |
+
+## What it finds
+
+- **Personal data:** Turkish national ID, tax, passport, social security (SGK) and MERSİS numbers, IBAN, card number, birth date, address, email, registered email (KEP) and phone number. Numbers that have check digits are verified first.
+- **Credentials:** API keys, tokens and private keys of common services.
+- **Only when you ask for them** with `--include`: `ip_address`, `mac_address`, `plate_tr` (Turkish number plate).
+
+## Read images and scanned pages
+
+Text recognition is optional. Install it together with the scanner:
+
+```bash
+npm i -g @guardbee/mcp-document-scanner tesseract.js @napi-rs/canvas
+guardbee-document-scanner scan ./contracts
+```
+
+`tesseract.js` reads images, and `@napi-rs/canvas` prepares scanned PDF pages for it. Without them, PDFs that contain text still work, and the report says which pages it could not read. To work offline, put the language files (`tur.traineddata`, `eng.traineddata`) in a folder and pass it with `--lang-path`.
+
+## Use it in CI
 
 ```yaml
-interceptors:
-  documents: { enabled: true, action: block, ocr: true, maxBytes: 26214400 }
+name: document-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-document-scanner scan ./docs --fail-on=high
 ```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--no-ocr` | off | Read only the text in PDFs |
+| `--lang=<list>` | `tur,eng` | Languages for text recognition |
+| `--include=<list>` | none | Turn on the extra kinds of data above |
+| `--text` | off | Also check `.txt`, `.md` and `.csv` files in a folder |
+| `--max-pages=<n>` | `50` | Pages to read in each PDF |
+| `--max-files=<n>` | `500` | Files to check in a folder |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
 
 ## Limits
 
-- The type is taken from the bytes, never from a file name or a MIME type.
-- 25 MB and 50 pages per document by default (`maxBytes`, `--max-pages`).
-- OCR quality depends on the scan; a blurry photo can miss a digit and so fail a checksum — such a value is not reported, which errs towards silence rather than false alarms.
-- Names, signatures and handwriting are not detected.
+- Names, signatures and handwriting are not recognised.
+- A blurry scan can hide a digit. The number then fails its check and is not reported.
+- Files over 25 MB are not read.
+- Word and Excel files are not supported.
+- To check documents automatically while an agent works, use [security-proxy](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-proxy).
 
-## License
+## Help and license
 
-MIT
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/document-scanner/LICENSE) © GuardBee

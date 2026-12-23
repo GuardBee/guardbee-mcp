@@ -18,7 +18,7 @@
     "@guardbee/mcp-server-auditor": "workspace:^",
     "@guardbee/mcp-tool-poisoning-scanner": "workspace:^",
     "@sigstore/bundle": "^4.0.0",
-    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/tuf": "^5.0.2",
     "@sigstore/verify": "^3.1.1"
   },
   "license": "MIT",

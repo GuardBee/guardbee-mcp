@@ -4,31 +4,19 @@
 
 [![npm version](https://img.shields.io/npm/v/@guardbee/mcp-dns-intelligence.svg)](https://www.npmjs.com/package/@guardbee/mcp-dns-intelligence)
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-dns-intelligence.svg)](https://www.npmjs.com/package/@guardbee/mcp-dns-intelligence)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dns-intelligence/LICENSE)
 
-DNS kayıtlarını sıralayan, SPF / DMARC / DKIM yapılandırma hatalarını tespit eden ve asılı (dangling) subdomain'leri bulan MCP sunucusu. Node.js yerleşik `dns/promises` kullanır — harici bağımlılık yoktur.
+Bir alan adının DNS ayarlarını dışarıdan kontrol eder: Biri sizin adınıza e-posta gönderebilir mi, unutulmuş bir alt alan adı ele geçirilebilir mi, ad sunucuları doğru yanıt veriyor mu? A'dan F'ye bir not ve her sorun için düzeltme önerisi alırsınız. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
----
+## Kurulum
 
-## Özellikler
-
-- **Tam DNS Sıralaması** — A, AAAA, MX, NS, TXT, CNAME, SOA kayıtları
-- **SPF Analizi** — `+all`, `?all`, yinelenen kayıtlar ve alıcı sunucuların saydığı biçimde RFC 7208 sınırları: iç içe `include`/`redirect` dahil DNS sorguları (en fazla 10), boş sorgular (en fazla 2), include döngüleri ve eksik include'lar
-- **DMARC Analizi** — Politika (`none`/`quarantine`/`reject`), `pct`, `rua` adresi eksikliği
-- **DKIM Kontrolü** — 9 yaygın seçici probu (`default`, `google`, `selector1`, `mail`, vb.)
-- **Subdomain Keşfi** — Certificate Transparency kayıtlarından adlar (crt.sh ve Cert Spotter paralel sorgulanır; yalnızca alan adı gönderilir) ve 75 adlık kelime listesi; wildcard DNS ayıklanır; her canlı ad subdomain ele geçirmeye karşı kontrol edilir
-- **E-posta Güvenliği Özeti** — SPF + DMARC + DKIM birleşik analizi ve kopyalanabilir düzeltme önerileri
-- **23 Unit Test** — Ağ bağlantısı gerektirmeyen saf mantık testleri
-
----
-
-## Hızlı Başlangıç
+**Claude Code**
 
 ```bash
-npm install -g @guardbee/mcp-dns-intelligence
+claude mcp add guardbee-dns-intelligence -- npx -y @guardbee/mcp-dns-intelligence
 ```
 
-`claude_desktop_config.json` dosyasına ekleyin:
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -41,250 +29,184 @@ npm install -g @guardbee/mcp-dns-intelligence
 }
 ```
 
----
-
-## MCP Tools
-
-| Tool | Açıklama |
-|------|----------|
-| `enumerate_dns` | A–F notlu tam DNS kontrolü: kayıtlar, SPF/DMARC/DKIM, MTA-STS, DNSSEC, CAA, nameserver'lar |
-| `audit_domains` | 20'ye kadar alan adını denetler, notlarını ve en önemli bulgularını karşılaştırır |
-| `enumerate_subdomains` | Yaygın subdomain'leri dener (wildcard'ı ayırt eder); subdomain ele geçirmelerini tespit eder |
-| `check_takeover` | Verilen host adlarını subdomain ele geçirmeye karşı kontrol eder |
-| `check_email_security` | SPF + DMARC + DKIM birleşik denetimi ve düzeltme önerileri |
-| `lookup_dns` | Belirli bir kayıt türü için hedefli DNS sorgusu (A/MX/TXT/vb.) |
-
-### Örnek Kullanım
-
-Claude'a şunu sorabilirsiniz:
-
-> "example.com'un DNS yapılandırmasında sorun var mı?"
-
-> "example.com'un e-posta güvenliğini denetle — SPF, DMARC ve DKIM"
-
-> "example.com'un subdomain'lerini listele, asılı olanları işaretle"
-
-> "example.com'un MX kayıtları neler?"
-
-### Örnek Çıktı
-
-```
-Email Security Check: example.com
-──────────────────────────────────────────────────
-
-── SPF ─────────────────────────────────────────
-✓ v=spf1 include:_spf.google.com -all
-
-── DMARC ───────────────────────────────────────
-✗ No DMARC record found at _dmarc.example.com
-  Add:  v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com
-
-── DKIM ────────────────────────────────────────
-✓ Found DKIM selectors: google
-```
-
----
-
-## SPF Bulguları
-
-| Kod | Severity | Açıklama |
-|-----|----------|----------|
-| `SPF_MISSING` | 🟡 Medium | SPF kaydı bulunamadı |
-| `SPF_PERMISSIVE_ALL` | 🔴 Critical | `+all` — her sunucuya izin veriyor |
-| `SPF_NEUTRAL_ALL` | 🟠 High | `?all` — yetkisiz gönderenleri reddetmiyor |
-| `SPF_NO_ALL` | 🟡 Medium | `all` mekanizması yok |
-| `SPF_TOO_MANY_LOOKUPS` | 🟠 High | > 10 DNS sorgusu — SPF hatasına yol açar |
-| `SPF_DUPLICATE` | 🟠 High | Birden fazla SPF kaydı |
-| `SPF_AT_LOOKUP_LIMIT` | 🔵 Low | Tam 10 sorgu — bir include daha SPF'yi bozar |
-| `SPF_TOO_MANY_VOID_LOOKUPS` | 🟠 High | 2'den fazla include kayıt döndürmüyor |
-| `SPF_INCLUDE_MISSING` | 🟠 High | Bir `include`/`redirect` hedefinde SPF kaydı yok (permerror) |
-| `SPF_INCLUDE_DUPLICATE` | 🟠 High | Dahil edilen alan adı birden fazla SPF kaydı yayınlıyor |
-| `SPF_INCLUDE_LOOP` | 🟠 High | Include'lar değerlendirilen kayda geri dönüyor |
-| `SPF_PTR` | 🔵 Low | Kullanımdan kalkmış `ptr` mekanizması |
-
-## DMARC Bulguları
-
-| Kod | Severity | Açıklama |
-|-----|----------|----------|
-| `DMARC_MISSING` | 🟠 High | DMARC kaydı yok |
-| `DMARC_NO_POLICY` | 🟠 High | `p=` politikası eksik |
-| `DMARC_POLICY_NONE` | 🟡 Medium | `p=none` — izleme modu, engelleme yok |
-| `DMARC_PCT_LOW` | 🔵 Low | `pct` < 100 — kısmi uygulama |
-| `DMARC_NO_RUA` | 🔵 Low | Toplu rapor adresi (`rua`) yok |
-| `DMARC_MULTIPLE` | 🟠 High | Birden fazla DMARC kaydı — alıcılar hepsini yok sayar |
-| `DMARC_INVALID_POLICY` | 🟠 High | `p=` değeri none, quarantine veya reject değil |
-| `DMARC_SUBDOMAINS_NONE` | 🟡 Medium | `sp=none` alt alan adlarını taklide açık bırakır |
-| `DOMAIN_NOT_FOUND` | 🟠 High | Alan adı yok (NXDOMAIN) |
-
-Kendi DMARC kaydı olmayan alt alan adları, alıcıların yaptığı gibi üst alan adının kaydını (`sp=` politikasıyla) devralır. Alt alan adı taraması wildcard DNS'i tespit eder ve yalnızca wildcard'ın yanıtladığı adları listelemez.
-
-## DKIM, MX ve Taşıma Güvenliği Bulguları
-
-| Kod | Önem | Açıklama |
-|-----|----------|----------|
-| `DKIM_NOT_FOUND` | 🟡 Medium | ~35 yaygın seçicide DKIM anahtarı yok (kendi seçicinizi `dkimSelectors` ile verin) |
-| `DKIM_KEY_WEAK` | 🟠 High | 1024 bitten küçük RSA anahtarı |
-| `DKIM_KEY_1024` | 🟡 Medium | 1024 bit RSA anahtarı — 2048'e yenileyin (RFC 8301) |
-| `DKIM_KEY_INVALID` | 🟡 Medium | Yayınlanan anahtar okunamıyor |
-| `DKIM_TESTING` | 🔵 Low | `t=y` test modu |
-| `MX_UNRESOLVABLE` | 🟠 High | Bir MX sunucusunun A/AAAA kaydı yok |
-| `MTA_STS_MISSING` | 🔵 Low | MTA-STS yok: gelen posta düz metne düşürülebilir |
-| `MTA_STS_MX_MISMATCH` | 🟠 High | Enforce politikası canlı bir MX'i listelemiyor — uyumlu göndericiler teslim etmez |
-| `MTA_STS_POLICY_UNREACHABLE` / `_INVALID` | 🟡 Medium | Politika dosyası yok, yönlendiriliyor veya bozuk — göndericiler MTA-STS'i yok sayar |
-| `MTA_STS_TESTING` / `_MODE_NONE` / `_MAX_AGE_SHORT` | 🔵 Low | Uygulanmıyor, geri çekilmiş veya `max_age` bir günden kısa |
-| `TLSRPT_MISSING` / `_INVALID` | 🔵 Low | MTA-STS'in yanında kullanılabilir TLS-RPT yok |
-
-`SPF_MISSING`, alan adının MX kaydı varsa 🟠 High (başlangıç kaydıyla, örn. Google Workspace için `v=spf1 include:_spf.google.com ~all`), yoksa 🟡 Medium'dur (`v=spf1 -all` önerilir).
-
-## Nameserver Bulguları
-
-Zone'un her nameserver'ı doğrudan DNS üzerinden (UDP/TCP 53) sorgulanır: özyinelemesiz bir SOA sorgusu, bir AXFR isteği (yalnızca ilk mesajlar okunur — zone asla indirilmez) ve sunucunun barındırmadığı bir ad için özyinelemeli bir sorgu. `--no-ns-probe` / `nameserverProbe: false` ile atlanır.
-
-| Kod | Önem | Açıklama |
-|-----|----------|----------|
-| `NS_AXFR_ALLOWED` | 🟠 High | Herkes zone'un tamamını indirebilir (zone transferi) |
-| `NS_LAME` | 🟠 High | Listelenen bir nameserver yetkili yanıt vermiyor (REFUSED, SERVFAIL, AA yok veya yanıt yok) |
-| `NS_UNRESOLVABLE` | 🟠 High | Bir nameserver'ın kendi adının adresi yok |
-| `NS_OPEN_RESOLVER` | 🟡 Medium | Nameserver herkese özyinelemeli yanıt veriyor (amplifikasyon, önbellek zehirleme) |
-| `NS_SOA_SERIAL_MISMATCH` | 🔵 Low | Aynı birincil sunucuya bağlı sunucular farklı serial döndürüyor (çoklu sağlayıcı kurulumları birincile göre karşılaştırılır) |
-
-## DNSSEC ve CAA Bulguları
-
-| Kod | Önem | Açıklama |
-|-----|----------|----------|
-| `DNSSEC_BROKEN` | 🔴 Critical | Doğrulama başarısız — doğrulayan resolver'lar (Google, Cloudflare, çoğu ISP) alan adını çözemez |
-| `DNSSEC_NO_DS` | 🟡 Medium | Zone imzalı ama üst zone'da DS yok; hiçbir şey doğrulanmıyor |
-| `DNSSEC_WEAK_ALGORITHM` | 🟡 Medium | Kullanımdan kalkmış imza algoritması (RSASHA1, RSAMD5, DSA, GOST; RFC 8624) |
-| `DNSSEC_DS_SHA1` | 🔵 Low | Tek DS özeti SHA-1 |
-| `DNSSEC_DISABLED` | 🔵 Low | Zone imzalı değil |
-| `CAA_BLOCKS_CURRENT_CA` | 🟡 Medium | CAA, canlı sertifikayı veren CA'ya izin vermiyor — yenileme başarısız olur |
-| `CAA_UNKNOWN_CRITICAL` | 🟠 High | CA'ların anlamadığı kritik bir CAA etiketi — her CA reddetmek zorunda |
-| `CAA_MISSING` | 🔵 Low | Ağaçta hiç CAA yok: herhangi bir CA sertifika verebilir |
-
-DNSSEC, Node'un resolver'ı DS/DNSKEY kayıtlarını ve AD bayrağını göremediği için DNS-over-HTTPS (dns.google) üzerinden, doğrulayan bir sorgu ile `cd=1` (doğrulama kapalı) sorgu karşılaştırılarak okunur. CAA, RFC 8659'a göre (en yakın üst alan adı) bulunur ve :443'teki sertifikanın vereni bununla karşılaştırılır. İki kontrol de `http: false` ile atlanır.
-
-## Subdomain Ele Geçirme Tespiti
-
-CNAME'i olan her canlı subdomain, CNAME zinciri (en fazla 5 adım) izlenerek kontrol edilir. Wildcard kaydı da kontrol edilir: asılı bir `*.alanadi`, listelenmeyen her adı ele geçirilebilir yapar.
-
-| Risk | Ne zaman | Sağlayıcılar |
-|---|---|---|
-| ⚠️ **ele geçirilebilir** | Sağlayıcı adı herkesin almasına izin verir | AWS S3 (`NoSuchBucket` sayfası), Microsoft Azure ve AWS Elastic Beanstalk (CNAME hedefi NXDOMAIN), Surge.sh (`project not found`) ve **kayıtsız** bir alan adına giden her CNAME |
-| ⚠️ **elle doğrula** | Kaynak silinmiş ama sağlayıcı alan adı doğrulaması isteyebilir | GitHub Pages, Heroku, Netlify, Vercel, Ghost, Pantheon, WordPress.com, Help Scout, Tumblr, ngrok |
-| 🧹 **bayat** | Hedef silinmiş ama yalnızca sahibinin kontrol ettiği kayıtlı bir alan adı altında — kaydı silin; ele geçirme değildir, CI'ı kırmaz | diğer sağlayıcılar |
-
-Her sayfa parmak izi, sağlayıcıdaki rastgele sahiplenilmemiş bir adla doğrulandı; "bulunamadı" sayfası artık sabit bir işaret taşımayan sağlayıcılar listede yok. HTTP kontrolleri subdomain'e tek bir `GET /` gönderir (önce HTTPS, sonra HTTP); `--no-http` / `httpProbe: false` ile kapatılır. Bildiğiniz host adları için `check_takeover` / `takeover <host…>` kullanın.
-
----
-
-## CLI — CI/CD Entegrasyonu
-
-MCP server moduna ek olarak doğrudan CLI olarak da kullanılabilir:
+**MCP istemcisi olmadan**
 
 ```bash
-# Tam DNS + e-posta güvenliği kontrolü
 npx @guardbee/mcp-dns-intelligence check example.com
-
-# Sadece high ve üstünde başarısız ol
-npx @guardbee/mcp-dns-intelligence check example.com --fail-on=high
-
-# Subdomain taraması — dangling CNAME varsa exit 1
-npx @guardbee/mcp-dns-intelligence subdomains example.com
-
-# Yüksek concurrency ile subdomain tarama
-npx @guardbee/mcp-dns-intelligence subdomains example.com --concurrency=50
-
-# JSON çıktı
-npx @guardbee/mcp-dns-intelligence check example.com --format=json
-
-# Birden fazla alan adı: her birine A–F notu ve özet tablo (alan adı verilmezse guardbee.yml'deki tüm alan adları)
-npx @guardbee/mcp-dns-intelligence check example.com example.de example.co.uk
-npx @guardbee/mcp-dns-intelligence check --format=sarif > dns.sarif
 ```
 
-Notlar: her bulgu puan düşürür (critical 40, high 20, medium 8, low 2) ve en kötü bulgu notu sınırlar — herhangi bir critical F, herhangi bir high en fazla C, herhangi bir medium en fazla B.
+Node.js 18 veya üstü gerekir.
 
-**Exit kodları:** `0` = sorun yok · `1` = threshold üstü bulgu / dangling subdomain · `2` = hata
+## Deneyin
 
-### guardbee.yml ile Konfigürasyon
+Asistanınıza sorun:
 
-Proje kökünde `guardbee.yml` oluşturarak CLI flag'lerini kalıcı hale getirebilirsiniz. CLI flag'leri her zaman dosya ayarlarını geçersiz kılar.
+> guardbee.ai'nin DNS ve e-posta ayarlarında bir sorun var mı?
+
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
+
+```
+DNS Intelligence Report: guardbee.ai
+Grade B (88/100; 1 medium, 2 low)
+
+SPF: v=spf1 include:_spf.google.com ~all
+  all-mechanism: ~all | DNS lookups: 1/10 including nested includes
+
+DMARC: v=DMARC1; p=quarantine; […]
+  policy: quarantine | pct: 100%
+
+DKIM keys found: google (rsa 2048-bit), resend (rsa 1024-bit)
+```
+
+## Erişim ve gizlilik
+
+| | |
+|---|---|
+| **Bağlandığı yerler** | DNS çözümleyiciniz, alan adının kendi ad sunucuları, `dns.google` (DNSSEC için) ve alan adının HTTPS adresi. Alt alan adı araması herkese açık `crt.sh` ve `api.certspotter.com` sertifika kayıtlarına da sorar ve kontrol ettiği her alt alan adına bir istek gönderir. Bunları `--no-http`, `--no-ct` ve `--no-ns-probe` kapatır. |
+| **Okudukları** | CLI kullanırken `guardbee.yml`. |
+| **Değiştirdikleri** | Hiçbir şey. Kayıt önerir, onları DNS sağlayıcınızda siz eklersiniz. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
+
+Yukarıdaki servisler, kontrol ettiğiniz alan adını görür. **Alt alan adlarını yalnızca size ait olan ya da test etme izniniz bulunan alan adlarında arayın.**
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `enumerate_dns` | Tek bir alan adını eksiksiz kontrol edip not almak |
+| `audit_domains` | 20 alan adına kadar karşılaştırmak |
+| `check_email_security` | Yalnızca SPF, DMARC ve DKIM kontrolü ve düzeltmeleri |
+| `enumerate_subdomains` | Alt alan adlarını ve ele geçirilebilecek olanları bulmak |
+| `check_takeover` | Adını verdiğiniz alt alan adlarını kontrol etmek |
+| `lookup_dns` | Tek bir kayıt türüne bakmak |
+
+## Neleri bulur
+
+**SPF: sizin adınıza kim e-posta gönderebilir**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `SPF_MISSING` | Orta veya yüksek | SPF kaydı yok. Alan adı e-posta alıyorsa yüksek |
+| `SPF_PERMISSIVE_ALL` | Kritik | `+all`, dünyadaki her sunucunun sizin adınıza göndermesine izin verir |
+| `SPF_NEUTRAL_ALL` | Yüksek | `?all` kimseyi reddetmez |
+| `SPF_NO_ALL` | Orta | Kayıt, diğer gönderenlere ne yapılacağını söylemiyor |
+| `SPF_DUPLICATE`, `SPF_INCLUDE_DUPLICATE` | Yüksek | Birden fazla kayıt var; alıcılar bunları yok sayar |
+| `SPF_TOO_MANY_LOOKUPS`, `SPF_TOO_MANY_VOID_LOOKUPS`, `SPF_INCLUDE_LOOP`, `SPF_INCLUDE_MISSING` | Yüksek | Kayıt fazla uzun, döngüye giriyor veya olmayan bir yeri gösteriyor; alıcılar onu bozuk sayar |
+| `SPF_AT_LOOKUP_LIMIT`, `SPF_INCLUDE_UNRESOLVED`, `SPF_PTR` | Düşük | Kayıt çalışıyor ama sınırda, tam kontrol edilemedi ya da eski bir seçenek kullanıyor |
+
+**DMARC: sahte e-postaya ne olur**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `DMARC_MISSING`, `DMARC_NO_POLICY`, `DMARC_INVALID_POLICY`, `DMARC_MULTIPLE` | Yüksek | Geçerli bir DMARC kaydı yok |
+| `DMARC_POLICY_NONE`, `DMARC_SUBDOMAINS_NONE` | Orta | Alan adı veya alt alan adları için sahte e-posta bildiriliyor ama yine de teslim ediliyor |
+| `DMARC_PCT_LOW`, `DMARC_NO_RUA` | Düşük | Politika e-postaların yalnızca bir kısmını kapsıyor ya da raporları kimse almıyor |
+
+**DKIM: e-postalarınızdaki imza**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `DKIM_KEY_WEAK` | Yüksek | Anahtar 1024 bitten kısa |
+| `DKIM_KEY_1024`, `DKIM_KEY_INVALID`, `DKIM_NOT_FOUND` | Orta | Anahtar kısa (1024 bit), okunamıyor ya da bilinen adlarda bulunamadı |
+| `DKIM_TESTING` | Düşük | Anahtar test modunda |
+
+**E-posta alma**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `MX_UNRESOLVABLE` | Yüksek | Bir e-posta sunucusunun adresi yok |
+| `MTA_STS_MX_MISMATCH` | Yüksek | Şifreleme politikasında bir e-posta sunucusu eksik; bazı gönderenler teslim edemez |
+| `MTA_STS_POLICY_UNREACHABLE`, `MTA_STS_POLICY_INVALID`, `MTA_STS_MULTIPLE`, `MTA_STS_NO_ID` | Orta | Şifreleme politikası eksik veya hatalı; bu yüzden yok sayılıyor |
+| `MTA_STS_MISSING`, `MTA_STS_TESTING`, `MTA_STS_MODE_NONE`, `MTA_STS_MAX_AGE_SHORT` | Düşük | Gelen e-postada şifreleme zorunlu tutulmuyor |
+| `TLSRPT_MISSING`, `TLSRPT_INVALID`, `TLSRPT_MULTIPLE` | Düşük | Şifreleme sorunları size bildirilmez |
+
+**Ad sunucuları**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `DOMAIN_NOT_FOUND` | Yüksek | Alan adı yok |
+| `NS_AXFR_ALLOWED` | Yüksek | Herkes DNS kayıtlarınızın tam listesini indirebilir |
+| `NS_LAME`, `NS_UNRESOLVABLE`, `NS_MISSING` | Yüksek | Bir ad sunucusu eksik, adresi yok ya da alan adı için yanıt vermiyor |
+| `NS_OPEN_RESOLVER`, `NS_SINGLE` | Orta | Bir ad sunucusu herkesin sorularını yanıtlıyor ya da yalnızca bir ad sunucusu var |
+| `NS_SOA_SERIAL_MISMATCH` | Düşük | Ad sunucularında kayıtlarınızın farklı sürümleri var |
+
+**DNSSEC ve sertifikalar**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `DNSSEC_BROKEN` | Kritik | İmza hatalı; birçok kişi alan adına ulaşamaz |
+| `DNSSEC_NO_DS`, `DNSSEC_WEAK_ALGORITHM` | Orta | DNSSEC yarım kurulmuş veya eski bir yöntem kullanıyor |
+| `DNSSEC_DISABLED`, `DNSSEC_DS_SHA1` | Düşük | DNSSEC kapalı ya da yalnızca eski SHA-1 özetini kullanıyor |
+| `CAA_UNKNOWN_CRITICAL` | Yüksek | Bir kural bütün sertifika kurumlarını engelliyor |
+| `CAA_BLOCKS_CURRENT_CA` | Orta | Bir sonraki sertifika yenilemeniz başarısız olacak |
+| `CAA_MISSING` | Düşük | Her sertifika kurumu bu alan adı için sertifika verebilir |
+
+Raporda önem derecesini etkilemeyen notlar da olabilir: `DKIM_KEY_REVOKED`, `SPF_MACROS`.
+
+Tek bir kritik bulgu notu F yapar; yüksek bulgu varsa en iyi not C, orta bulgu varsa B olur.
+
+## Unutulmuş alt alan adları
+
+Silinmiş bir bulut servisini göstermeye devam eden alt alan adını bazen yabancı biri sahiplenip sizin adınız altında site çalıştırabilir.
+
+```bash
+npx @guardbee/mcp-dns-intelligence subdomains example.com
+npx @guardbee/mcp-dns-intelligence takeover old.example.com shop.example.com
+```
+
+| Sonuç | Anlamı |
+|---|---|
+| Takeover possible (`SUBDOMAIN_TAKEOVER`) | Adı herkes sahiplenebilir; örneğin AWS S3, Azure, Elastic Beanstalk veya Surge.sh üzerinde ya da hedef alan adı kayıtlı olmadığı için |
+| Verify manually | Servis silinmiş ama sağlayıcı sahiplik kanıtı isteyebilir; örneğin GitHub Pages, Heroku, Netlify veya Vercel |
+| Stale (`SUBDOMAIN_STALE_CNAME`) | Hedef silinmiş, yalnızca sahibi geri getirebilir. Kaydı silin |
+
+## CI'da kullanım
+
+```yaml
+name: dns-intelligence
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-dns-intelligence check example.com --fail-on=high
+      - run: npx -y @guardbee/mcp-dns-intelligence subdomains example.com
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `high` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`, `low`, `info` |
+| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--no-http` | kapalı | Web sitelerine bağlanmaz |
+| `--no-ct` | kapalı | Sertifika kayıtlarını kullanmaz |
+| `--no-ns-probe` | kapalı | Ad sunucularına doğrudan soru sormaz |
+| `--concurrency=<n>` | `20` | Aynı anda kontrol edilecek alt alan adı |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+`subdomains`, ele geçirme mümkünse `1` döndürür.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
 dns-intelligence:
-  fail-on: high          # critical | high | medium | low
-  concurrency: 20        # paralel subdomain probe sayısı
-  domains:               # CLI'da domain verilmezse bu liste kullanılır
+  fail-on: high
+  concurrency: 20
+  domains:
     - example.com
-    - staging.example.com
+    - example.org
 ```
 
-Örnek dosya için [`guardbee.example.yml`](guardbee.example.yml) dosyasına bakın.
+## Sınırlar
 
-### GitHub Actions — DNS Güvenlik Denetimi
+- DKIM anahtarlarının adı herhangi bir şey olabilir. Yaygın olanları dener; sizinkini MCP aracına `dkimSelectors` ile verin.
+- Alt alan adı araması, herkese açık kayıtlardaki ve kısa bir kelime listesindeki adları bulur, hepsini değil.
 
-```yaml
-name: DNS Security Check
-on:
-  schedule:
-    - cron: "0 6 * * *"  # Her gün 06:00
-  workflow_dispatch:
+## Yardım ve lisans
 
-jobs:
-  dns-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check DNS configuration
-        run: npx @guardbee/mcp-dns-intelligence check ${{ vars.DOMAIN }} --fail-on=high
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-      - name: Scan for dangling subdomains
-        run: npx @guardbee/mcp-dns-intelligence subdomains ${{ vars.DOMAIN }}
-```
-
-### GitLab CI
-
-```yaml
-dns-security:
-  image: node:20
-  script:
-    - npx @guardbee/mcp-dns-intelligence check $DOMAIN --fail-on=high
-    - npx @guardbee/mcp-dns-intelligence subdomains $DOMAIN
-  only:
-    - schedules
-```
-
-### Deployment Öncesi E-posta Güvenliği Kontrolü
-
-```yaml
-- name: Verify email security records
-  run: |
-    npx @guardbee/mcp-dns-intelligence check ${{ vars.DOMAIN }} \
-      --fail-on=high \
-      --format=json | tee dns-report.json
-
-- name: Upload DNS report
-  uses: actions/upload-artifact@v4
-  with:
-    name: dns-security-report
-    path: dns-report.json
-```
-
----
-
-## Geliştirme
-
-```bash
-npm install
-npm test          # 23 unit test
-npm run build     # TypeScript derleme
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dns-intelligence/LICENSE) © GuardBee

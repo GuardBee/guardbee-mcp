@@ -2,23 +2,21 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-Birleşik bir **[OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) kontrolü** için tek CLI ve MCP sunucusu. Bir kod tabanında yedi GuardBee denetçisini tek seferde çalıştırır ya da canlı bir MCP sunucusunun tool listesini notlar; her bulguyu OWASP kimliğiyle ve A–F notuyla raporlar. Çıktı metin, JSON veya GitHub code scanning için SARIF olabilir.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-owasp-scan.svg)](https://www.npmjs.com/package/@guardbee/mcp-owasp-scan)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-owasp-scan.svg)](https://www.npmjs.com/package/@guardbee/mcp-owasp-scan)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/owasp-scan/LICENSE)
 
-## Hızlı başlangıç
+Bir MCP sunucusunu, en yaygın MCP güvenlik risklerinin listesi olan [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/)'a göre kontrol eder ve A'dan F'ye not verir. Birkaç GuardBee tarayıcısını tek seferde çalıştırır. Kaynak kodu, çalışan bir sunucuyu veya bilgisayarınızda kurulu bütün MCP sunucularını kontrol edebilirsiniz. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
+
+## Kurulum
+
+**Claude Code**
 
 ```bash
-# Bir reponun statik taraması; high veya critical bulguda CI başarısız olsun
-npx @guardbee/mcp-owasp-scan scan ./src --format=sarif --fail-on=high > owasp.sarif
-
-# Çalışan bir MCP sunucusuna bağlan ve tool'larını notla
-npx @guardbee/mcp-owasp-scan live --url=https://mcp.example.com/mcp
-npx @guardbee/mcp-owasp-scan live --stdio=npx --arg=-y --arg=@modelcontextprotocol/server-filesystem --arg=.
-
-# Kaydedilmiş bir tools/list yanıtını notla
-npx @guardbee/mcp-owasp-scan catalog ./tools.json --format=json
+claude mcp add guardbee-owasp-scan -- npx -y @guardbee/mcp-owasp-scan
 ```
 
-MCP sunucusu olarak (Claude Desktop, Cursor, VS Code):
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -31,94 +29,133 @@ MCP sunucusu olarak (Claude Desktop, Cursor, VS Code):
 }
 ```
 
-## Modlar
-
-| Mod | Girdi | Ne çalışır |
-|---|---|---|
-| `scan <path>` | Dosya veya klasör | secret-scanner, mcp-server-auditor, oauth-auditor, audit-gap-auditor, context-oversharing-auditor, toxic-flow-auditor, tool-poisoning-scanner |
-| `live` | `--url=<streamable HTTP URL>` ya da `--arg=…` ile `--stdio=<komut>` | Bağlanır, `tools/list` çağırır, ardından toxic-flow-auditor ve tool-poisoning-scanner |
-| `catalog <tools.json>` | Bir `tools/list` dökümü (`{ "tools": [...] }` ya da düz dizi) | `live` ile aynı kontroller, çevrimdışı |
-| `installed` | Girdi yok: bu makinedeki MCP istemci configlerini okur | Kurulu her sunucuya bağlanır; her sunucu için `live` kontrolleri ve sunucular arası kontroller |
-
-### `installed`: bu makinedeki tüm sunucular
-
-`installed`; Claude Desktop, Claude Code (kullanıcı ve proje bazlı), Cursor, VS Code, Windsurf, Cline, Roo Code, Zed, Gemini CLI, Codex (`~/.codex/config.toml`), Kiro, Copilot CLI, Amazon Q, LM Studio ve opencode configlerindeki MCP sunucularını bulur, her birine bir kez bağlanır ve şunları raporlar:
-
-- **Sunucu başına:** `tools/list` içindeki tool poisoning ve zehirli akışlar.
-- **Sunucular arası:** Ajan bağlı tüm sunucuların araçlarını aynı anda görür. Üç masum görünen sunucuya bölünmüş lethal trifecta (`cross_server_lethal_trifecta`) ve iki sunucuda aynı ya da benzer araç adı (`cross_server_tool_shadow`, `confusable_tool_name`) raporlanır.
-- **Son çalıştırmadan beri değişiklikler (rug pull):** İlk çalıştırmada araç tanımları `~/.guardbee/tool-pins` altına sabitlenir. Değişen açıklama ya da şema, o sunucunun pin dosyasını silip yeniden onaylayana kadar her çalıştırmada `tool_definition_drift` (critical) olarak raporlanır. Pin dosyaları env ya da header değerlerini içermez.
-- **Shadow MCP (MCP09):** `--allowlist=<yol>` ile onaylı olmayan sunucular.
-
-Uzak sunuculara her zaman configteki header'larla, önce Streamable HTTP sonra legacy SSE ile bağlanılır. **Yerel (stdio) sunucular yalnızca `--run-stdio` ile başlatılır**, çünkü başlatmak kodlarını configteki env ile makinende çalıştırmak demektir. Devre dışı kayıtlar hiç başlatılmaz.
+**MCP istemcisi olmadan**
 
 ```bash
-npx @guardbee/mcp-owasp-scan installed --run-stdio --allowlist=./mcp-allowlist.json --format=sarif --fail-on=high
+npx @guardbee/mcp-owasp-scan scan ./src
 ```
 
-`scan`, TypeScript/JavaScript, Python (FastMCP, resmi SDK, düşük seviyeli server) ve Go (resmi go-sdk, mark3labs/mcp-go) MCP server'larını tam okur: tool tanımları, handler sink'leri ve OAuth kuralları. Diğer diller (Rust, Java, Kotlin, C#, Ruby, PHP, Swift) yalnızca dilden bağımsız kuralları alır (secret'lar, URL'ler, config). Rapordaki `coverage`, her kaynak dosyayı dili, bu derinlik (`full` ya da `patterns`) ve bulunan tool tanımı sayısıyla, ayrıca dil bazında bir özetle (metin çıktısında `languages:`) listeler; böylece taramanın derin okuyamadığı bir dosya sessizce geçmiş gibi görünmez.
+Node.js 18 veya üstü gerekir.
 
-`--discover-shadow`, `scan`'e bir **MCP09** kontrolü ekler: bu makinede yapılandırılmış MCP sunucularını (Cursor, Claude Desktop, Windsurf, VS Code) `mcp-config-auditor` ile listeler; `--allowlist=<path>` onaylı olanları işaretler.
+## Deneyin
 
-## OWASP MCP Top 10 kapsamı
+Asistanınıza sorun:
 
-| ID | Risk | Kapsayan |
+> ./src içindeki MCP sunucusunu OWASP MCP Top 10'a göre kontrol et.
+
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
+
+```
+Grade D (25/100) — 3 finding(s), 23ms
+  languages: typescript 2 file(s), 1 tool(s)
+  notRun: MCP04:2025, MCP06:2025
+
+MCP05:2025 Command / code injection via tools: 1
+  [critical] Tool handler passes raw tool input to a shell/process exec call — srv/server.ts:2
+
+MCP07:2025 Auth / OAuth misconfiguration: 2
+  [critical] Incoming Authorization header forwarded unchanged to a downstream request — srv/oauth.ts:2
+  [high] redirect_uri validated with startsWith/includes instead of exact match — srv/oauth.ts:3
+```
+
+## Erişim ve gizlilik
+
+| | |
+|---|---|
+| **Bağlandığı yerler** | `scan` ve `catalog` için hiçbir yer. `live` ve `installed`, kontrol ettikleri MCP sunucularına bağlanır. `--with-supply-chain`, paket adlarını `api.osv.dev`, `registry.npmjs.org` ve `pypi.org` gibi adreslere gönderir. |
+| **Okudukları** | Gösterdiğiniz kod. `installed` ve `--discover-shadow`, bu bilgisayardaki yapay zekâ uygulamalarının MCP ayarlarını da okur. |
+| **Değiştirdikleri** | Hiçbir şey; yalnızca `installed`, değişiklikleri fark edebilmek için araç tanımlarını `~/.guardbee/tool-pins` içine kaydeder. `--no-pin` bunu kapatır. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
+
+`installed`, uzak sunuculara bağlanmak için ayarlarınızdaki adresleri ve başlıkları kullanır. Bir sunucuyu başlatmak kodunu çalıştırmak demek olduğu için yerel sunucuları yalnızca `--run-stdio` ile başlatır. `live --stdio`, verdiğiniz komutu çalıştırır. Değişken ve başlık değerleri hiçbir zaman kaydedilmez.
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `owasp_scan_path` | Kaynak kodu kontrol etmek |
+| `owasp_scan_live` | Çalışan bir sunucunun araçlarını kontrol etmek |
+| `owasp_scan_catalog` | Kaydedilmiş bir araç listesini kontrol etmek |
+| `list_owasp_coverage` | Hangi risklerin neyle kontrol edildiğini görmek |
+
+## Neleri kontrol eder
+
+| ID | Risk | Kontrol eden |
 |---|---|---|
-| MCP01 | Token / kimlik bilgisi sızıntısı | secret-scanner, mcp-server-auditor |
-| MCP02 | Yetki / aşırı yetkili ajan | mcp-server-auditor |
-| MCP03 | Tool poisoning / rug pull yüzeyi | tool-poisoning-scanner (`scan`, `live`, `catalog`) |
-| MCP04 | Tedarik zinciri | İsteğe bağlı: `--with-supply-chain` / `withSupplyChain` ile [`mcp-dependency-auditor`](../dependency-auditor) (OSV) ve [`mcp-slopsquat-scanner`](../slopsquat-scanner) (ağ gerekir). Kapalıyken `notRun` içinde |
-| MCP05 | Tool'lar üzerinden komut / kod enjeksiyonu | mcp-server-auditor |
-| MCP06 | Prompt / bağlam enjeksiyonu | İsteğe bağlı: `--with-content` / `withContent` ile [`mcp-prompt-injection-scanner`](../prompt-injection-scanner). Kapalıyken `notRun` içinde |
-| MCP07 | Auth / OAuth yanlış yapılandırması | oauth-auditor |
-| MCP08 | Denetim ve telemetri eksikliği | audit-gap-auditor |
-| MCP09 | Gölge MCP sunucuları | mcp-config-auditor (`--discover-shadow`) |
-| MCP10 | Zehirli akışlar / bağlam aşırı paylaşımı | toxic-flow-auditor, context-oversharing-auditor (`scan`, `live`, `catalog`) |
+| MCP01 | Açığa çıkan gizli bilgiler | secret-scanner, mcp-server-auditor |
+| MCP02 | Fazla yetkili araçlar | mcp-server-auditor |
+| MCP03 | Zehirli araç açıklamaları | tool-poisoning-scanner |
+| MCP04 | Açık içeren veya sahte paketler (`--with-supply-chain`) | dependency-auditor, slopsquat-scanner |
+| MCP05 | Komut ve kod enjeksiyonu | mcp-server-auditor |
+| MCP06 | Belgelerde prompt injection (`--with-content`) | prompt-injection-scanner |
+| MCP07 | Giriş ve token hataları | oauth-auditor |
+| MCP08 | Eksik denetim kayıtları | audit-gap-auditor |
+| MCP09 | Onaysız sunucular (`--discover-shadow`) | mcp-config-auditor |
+| MCP10 | Tehlikeli araç birleşimleri ve fazla paylaşım | toxic-flow-auditor, context-oversharing-auditor |
 
-## Not
+Yanında seçenek yazan üç kontrol varsayılan olarak kapalıdır ve raporda `notRun` altında görünür.
 
 | Not | Ne zaman |
 |---|---|
-| **F** | Lethal trifecta: tek bir ajan güvenilmeyen içeriği okuyabiliyor, hassas veriye erişebiliyor ve veriyi dışarı gönderebiliyor |
-| **D** | Herhangi bir critical bulgu |
-| **C** | Herhangi bir high bulgu |
-| **B** | Yalnızca medium veya low bulgular |
-| **A** | Bulgu yok |
+| A | Hiçbir şey bulunmadı |
+| B | Yalnızca orta veya düşük bulgular var |
+| C | Yüksek bulgu var |
+| D | Kritik bulgu var |
+| F | Tek bir agent güvenilmeyen içeriği okuyabiliyor, özel verilere ulaşabiliyor ve bunları dışarı gönderebiliyor |
 
-## CLI seçenekleri
+## Diğer çalıştırma yolları
 
-| Seçenek | Varsayılan | Anlamı |
-|---|---|---|
-| `--format=text\|json\|sarif` | `text` | Rapor biçimi. SARIF, GitHub code scanning'e yüklenir |
-| `--fail-on=any\|critical\|high\|medium\|none` | `any` | Bu şiddette veya üstünde bulgu varsa 1 ile çıkar |
-| `--max-files=<n>` | `5000` | Klasör taramasını bu kadar dosyadan sonra durdurur |
-| `--discover-shadow` | kapalı | `scan`'e MCP09 makine envanterini ekler |
-| `--allowlist=<path>` | – | `--discover-shadow` için onaylı sunucular |
+```bash
+# Adresiyle veya komutuyla çalışan bir sunucu
+npx @guardbee/mcp-owasp-scan live --url=https://mcp.example.com/mcp
+npx @guardbee/mcp-owasp-scan live --stdio=node --arg=dist/server.js
 
-Çıkış kodları: `0` temiz (ya da `--fail-on` altında), `1` `--fail-on` ve üstünde bulgu, `2` kullanım hatası.
+# Kaydedilmiş bir tools/list yanıtı
+npx @guardbee/mcp-owasp-scan catalog tools.json
 
-## MCP tool'ları
-
-| Tool | Ne yapar |
-|---|---|
-| `owasp_scan_path` | Bir yol üzerinde `scan` modu (`path`, `maxFiles`, `discoverShadow`, `allowlistPath`) |
-| `owasp_scan_live` | `live` modu (`url` ya da `args` ile `command`) |
-| `owasp_scan_catalog` | Bir JSON metni üzerinde `catalog` modu |
-| `list_owasp_coverage` | Yukarıdaki kapsam tablosu |
-
-## GitHub Actions
-
-```yaml
-- run: npx -y @guardbee/mcp-owasp-scan scan . --format=sarif --fail-on=high > owasp.sarif
-- uses: github/codeql-action/upload-sarif@v3
-  if: always()
-  with:
-    sarif_file: owasp.sarif
+# Claude, Cursor, VS Code, Codex, Gemini CLI ve diğerlerinde kurulu bütün MCP sunucuları
+npx @guardbee/mcp-owasp-scan installed
 ```
 
-## İlgili paketler
+`installed` sunucularınıza birlikte de bakar: zararsız sunucular yan yana tehlikeli olabilir (`cross_server_lethal_trifecta`) ya da aynı veya benzer adlı araçlar sunabilir (`cross_server_tool_shadow`, `confusable_tool_name`). Son çalıştırmadan beri değişen araç `tool_definition_drift` olarak bildirilir. Değişikliği kabul etmek için o sunucunun `~/.guardbee/tool-pins` içindeki dosyasını silin.
 
-Her denetçi daha fazla seçenekle ayrı bir paket olarak da var: [`mcp-secret-scanner`](../secret-scanner), [`mcp-server-auditor`](../mcp-server-auditor), [`mcp-oauth-auditor`](../oauth-auditor), [`mcp-audit-gap-auditor`](../audit-gap-auditor), [`mcp-context-oversharing-auditor`](../context-oversharing-auditor), [`mcp-toxic-flow-auditor`](../toxic-flow-auditor), [`mcp-tool-poisoning-scanner`](../tool-poisoning-scanner), [`mcp-config-auditor`](../mcp-config-auditor). Bu kuralları kodda bulmak yerine çalışma anında uygulamak için MCP sunucularınızın önüne [`mcp-security-proxy`](../security-proxy) koyun.
+## CI'da kullanım
 
-## Geri bildirim
+```yaml
+name: owasp-scan
+on: [pull_request]
 
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
+| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
+| `--with-supply-chain` | kapalı | Paketleri de kontrol eder. İnternet kullanır |
+| `--with-content` | kapalı | Belgelerde prompt injection da arar |
+| `--discover-shadow` | kapalı | Bu bilgisayardaki MCP sunucularını da listeler |
+| `--allowlist=<dosya>` | yok | Onaylı sunucular; diğerleri bildirilir |
+| `--run-stdio` | kapalı | `installed` ile: yerel sunucuları da başlatır |
+| `--timeout=<ms>` | `15000` | Her sunucu için bekleme süresi |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+## Sınırlar
+
+- TypeScript, JavaScript, Python, Go ve Rust sunucuları tam okunur. Diğer dillerde yalnızca genel kontroller çalışır. Rapor hangisinin geçerli olduğunu yazar.
+- `live`, `catalog` ve `installed` yalnızca araç adlarını, açıklamalarını ve şemalarını görür, arkalarındaki kodu görmez.
+- Kaynak koddaki kalıplara bakar, kodunuzu çalıştırmaz. Her bulguyu düzeltmeden önce inceleyin; temiz bir raporu da kodun güvenli olduğunun kanıtı saymayın.
+
+## Yardım ve lisans
+
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/owasp-scan/LICENSE) © GuardBee

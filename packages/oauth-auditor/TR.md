@@ -2,46 +2,21 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-MCP (Model Context Protocol) sunucusu — bir MCP server'ın kendi authorization kodunu **MCP spesifikasyonunun kendi Security Considerations bölümünde adlandırılan OAuth 2.1 anti-pattern'leri** için tarar.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-oauth-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-oauth-auditor)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-oauth-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-oauth-auditor)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/oauth-auditor/LICENSE)
 
-MCP spec'i bunu tahmine bırakmıyor — bir OAuth resource server olarak davranan bir server için **token passthrough**'u (bir client'ın token'ını değiştirmeden, exchange/re-scope etmeden downstream bir API'ye forward etmek) ve **eksik audience doğrulamasını** (`aud` claim'i bu server için hiç issue edilmemiş bir token'ı kabul etmek) merkezi authorization hata modları olarak açıkça adlandırıyor. Bu paket tam olarak bu ikisini, artı aynı ailenin 3 ilişkili anti-pattern'ini kontrol ediyor.
+Bir MCP sunucusunun giriş ve token kodunda, MCP şartnamesinin uyardığı OAuth hatalarını arar: başka bir servis için verilmiş token'ı kabul etmek ya da kullanıcının token'ını başka bir servise iletmek gibi. TypeScript, JavaScript, Python ve Go ile çalışır. Çalışan bir sunucuyu da test edebilir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+## Kurulum
+
+**Claude Code**
+
+```bash
+claude mcp add guardbee-oauth-auditor -- npx -y @guardbee/mcp-oauth-auditor
 ```
-Claude ──► oauth-auditor ──► MCP server'ınızın auth kodu
-              │
-              ├─ token-passthrough    (client'ın token'ı değiştirilmeden downstream'e forward ediliyor)
-              ├─ token-validation     (jwt.verify() audience kontrolü olmadan)
-              ├─ discovery-ssrf       (OAuth/OIDC discovery URL'i client girdisinden kuruluyor)
-              ├─ pkce                 (authorization request'te code_challenge eksik)
-              ├─ redirect-validation  (redirect_uri startsWith/includes ile kontrol ediliyor, tam eşitlik değil)
-              └─ secrets-exposure     (sabit client_secret)
-```
 
----
-
-## Neden özellikle bu ikisi
-
-**Token passthrough** önemli çünkü bir client'ın *bu* server'a sunduğu token, bu server için scope'lanmış ve audience'lanmış — server'ın kendi tool handler'larının sonra çağırdığı herhangi bir downstream API için değil. Değiştirmeden forward etmek, downstream servisin hiç issue etmediği bir credential'a, orijinal token issuer'ının hiç onaylamadığı bir server-side karara dayanarak güvenmesi anlamına geliyor.
-
-**Eksik audience doğrulaması** aynı hatanın diğer yönden hali: `jwt.verify(token, key)` bir token'ın *imzasının* geçerli olduğunu doğruluyor, ama *kimin için* issue edildiği hakkında hiçbir şey söylemiyor. Açık bir `audience` kontrolü olmadan, aynı issuer/signing key'i paylaşan tamamen ilgisiz bir resource server için basılmış bir token, burada da başarıyla doğrulanacak. Bu, MCP spec'inin uyardığı ders kitabı confused-deputy substitution'ı.
-
-Diğer 3 kalıp, aynı "bir MCP server'ın auth kodu güvenmemesi gereken bir şeye güveniyor" temasının bitişik, somut örnekleri: client-sağlanan girdiden kurulan bir OAuth/OIDC discovery URL'i (gerçek, açıklanmış bir CVE'nin arkasındaki şekil), tam eşitlik yerine prefix/substring kontrolüyle doğrulanan bir redirect_uri (open-redirect bypass), ve bir authorization request'ten sessizce eksik PKCE (sadece public client'lar için değil, koşulsuz olarak OAuth 2.1 tarafından gerekli).
-
----
-
-## Özellikler
-
-- **6 kategori**: token-passthrough, token-validation, discovery-ssrf, pkce, redirect-validation, secrets-exposure
-- Kontrollerden ikisi (eksik audience doğrulaması, eksik PKCE) sabit bir regex yerine bir çağrı konumu yakınında bir **yokluğu** arıyor — tam `jwt.verify(...)` çağrısını (ya da authorization-request URL kurulumunu) çıkarıp `audience:` / `code_challenge`'ın gerçekten hiçbir yerde olmadığını doğruluyor, sadece şanslı bir string konumuyla eşleşmiyor
-- SARIF 2.1.0 çıktısı — CI/CD entegrasyonu (GitHub Code Scanning vb.)
-- `guardbee.yml` ile config dosyası desteği
-- 18 unit test — her kalıp için hem pozitif hem negatif (yanlış-pozitif) senaryo, artı sıfır bulgu üreten tamamen-doğru bir OAuth akışı. Geliştirme sırasında gerçek bir regex hatası bulunup düzeltildi (bir `]` karakterinden sonraki trailing `\b` asla eşleşemez, çünkü `]` bir word karakteri değil — header erişiminin bracket-notation formunu sessizce kaçırıyordu). Kasıtlı olarak 6 anti-pattern'in hepsinin yerleştirildiği bir fixture'a karşı (6/6 yakalandı) ve tüm guardbee-mcp monorepo'suna karşı (401 dosya — gerçek üçüncü-taraf kodda sıfır bulgu; test dışı tek eşleşmeler scanner'ın kendi pattern-tanımlama kaynağının bir regex literal'i ve bir doc yorumu içinde `jwt.verify(` string'ini metinsel olarak içermesiydi, gerçek zafiyetli kullanım değil) uçtan uca doğrulandı
-
----
-
-## Hızlı Başlangıç
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -54,98 +29,139 @@ Diğer 3 kalıp, aynı "bir MCP server'ın auth kodu güvenmemesi gereken bir ş
 }
 ```
 
-### CLI (CI/CD)
+**MCP istemcisi olmadan**
 
 ```bash
-npx @guardbee/mcp-oauth-auditor scan ./src --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-oauth-auditor scan ./src
 ```
 
----
+Node.js 18 veya üstü gerekir.
 
-## MCP Tools
+## Deneyin
 
-| Tool | Açıklama |
-|------|----------|
-| `scan_text` | Bir kod snippet'ini tarar |
-| `scan_file` | Tek bir dosyayı tarar |
-| `scan_directory` | Bir dizini recursive tarar |
-| `list_patterns` | Desteklenen tüm kalıpları kategoriye göre listeler |
+Asistanınıza sorun:
 
----
+> ./src içindeki OAuth kodunu MCP güvenlik önerilerine göre incele.
 
-## Tespit Edilen Kalıplar
+Şu dosya için:
 
-| Kategori | Kalıp | Önem | OWASP |
-|---|---|---|---|
-| token-passthrough | `token_passthrough_to_downstream` | critical | MCP07 |
-| token-validation | `missing_audience_validation` | high | MCP07 |
-| discovery-ssrf | `oauth_discovery_ssrf` | critical | MCP07 |
-| pkce | `missing_pkce_on_auth_request` | high | MCP07 |
-| redirect-validation | `loose_redirect_uri_validation` | high | MCP07 |
-| secrets-exposure | `hardcoded_oauth_client_secret` | high | MCP07 |
-| state-handle | `predictable_state_handle` (+ Python) — state / oturum handle'ı `Math.random`, `Date.now` ya da sayaçla üretilmiş | high | MCP07 |
-| state-handle | `state_handle_not_bound_to_user` — tool argümanından gelen handle, çağıranın olup olmadığı kontrol edilmeden kullanılıyor | medium | MCP07 |
-| mix-up | `missing_iss_validation` — authorization code `iss` kontrol edilmeden kullanılıyor (RFC 9207) | medium | MCP07 |
-| auth-url | `auth_url_scheme_not_validated` — sunucunun verdiği URL scheme kontrolü olmadan açılıyor (`javascript:`, `data:`, `file:`) | high | MCP07 |
-| auth-url | `auth_url_opened_via_shell` — URL kabuk üzerinden `open` / `xdg-open` / `start` komutuna ekleniyor | critical | MCP05 |
-| local-exposure | `local_http_server_unauthenticated` — kimlik doğrulaması olmayan HTTP MCP transport'u | high | MCP07 |
-| local-exposure | `missing_host_origin_check` — Host / Origin kontrolü yok (DNS rebinding) | medium | MCP07 |
-| local-exposure | `listen_all_interfaces` — MCP sunucusu `0.0.0.0` adresinde dinliyor | medium | MCP07 |
+```ts
+app.get("/files", async (req, res) => {
+  const r = await fetch("https://api.example.com/files", { headers: { Authorization: req.headers.authorization } });
+});
+```
 
-### Python ve Go
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
 
-Dil dosya uzantısından anlaşılır; Python'a ve Go'ya özgü kurallar yalnızca kendi dosyalarında çalışır.
+```
+🔴 [CRITICAL] Incoming Authorization header forwarded unchanged to a downstream request (token-passthrough)
+   File           : oauth.ts:2:19
+   Match          : fetch("https://api.example.com/files", { headers: { Authorization: req.headers.authorization
+   Recommendation : […] Exchange it for a token scoped to the downstream service instead of relaying the original.
+```
 
-- **Python** (FastAPI / Starlette / Flask, PyJWT, python-jose, authlib): `python_missing_audience_validation` (`audience=` ve authlib `claims_options` `aud` olmadan `jwt.decode`), `python_audience_verification_disabled` (`"verify_aud": False`), `python_token_passthrough_to_downstream` (`Authorization` başlığı ya da tüm `request.headers` bir `requests` / `httpx` / client çağrısında), `code_challenge` olmadan authlib `create_authorization_url` / `authorize_redirect` için `missing_pkce_on_auth_request`, ayrıca discovery SSRF, redirect, state ve `0.0.0.0` kuralları.
-- **Go** (golang-jwt / jwx, go-oidc, golang.org/x/oauth2, go-sdk ve mcp-go HTTP transport'ları): `go_missing_audience_validation` (`jwt.WithAudience` olmadan `jwt.Parse`), `go_oidc_client_id_check_skipped`, `go_token_passthrough_to_downstream` (`out.Header.Set("Authorization", r.Header.Get("Authorization"))`), `go_hardcoded_oauth_client_secret`, `go_loose_redirect_uri_validation` (`strings.HasPrefix`), `go_predictable_state_handle` (math/rand, time), `go_oauth_discovery_ssrf`, `go_auth_url_opened_via_shell`, `S256ChallengeOption` olmadan `AuthCodeURL` için `missing_pkce_on_auth_request` ve `listen_all_interfaces` olarak `ListenAndServe(":8080")`.
-- **İkisi de**: `token_passthrough_via_variable` — gelen `Authorization` başlığı bir değişkene okunup giden bir isteğe konuyor.
+## Erişim ve gizlilik
 
-Her bulgu [MCP spesifikasyonu Security Best Practices](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices) belgesindeki bölümüne bağlanır (SARIF `helpUri`) ve OWASP MCP Top 10 kimliğini SARIF etiketi olarak taşır. Yeni kurallar dosya bazında çalışan sezgisel kontrollerdir: başka bir modülde yapılan kontrol (auth middleware'i, yardımcı fonksiyondaki `iss` karşılaştırması) görülmez.
+| | |
+|---|---|
+| **Bağlandığı yerler** | Kod tararken hiçbir yer. `probe` komutu yalnızca yazdığınız adrese bağlanır ve bir asistan onu başlatamaz. |
+| **Okudukları** | Gösterdiğiniz metin, dosya ve klasörler; CLI kullanırken bir de `guardbee.yml`. `node_modules`, `.git`, derleme çıktıları, ikili dosyalar ve 1 MB üstü dosyalar atlanır. |
+| **Değiştirdikleri** | Hiçbir şey. Sorunları bildirir, dosyalarınıza dokunmaz. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
-### Canlı yoklama
+Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yani bu alıntılar, diğer araç sonuçları gibi kullandığınız modele gider.
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `scan_text` | Yapıştırdığınız bir kod parçasını kontrol etmek |
+| `scan_file` | Tek bir dosyayı kontrol etmek |
+| `scan_directory` | Bir klasörü içindekilerle birlikte kontrol etmek |
+| `list_patterns` | Bildiği bütün kontrolleri görmek |
+
+## Neleri bulur
+
+**Token'lar**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `token_passthrough_to_downstream`, `python_token_passthrough_to_downstream`, `go_token_passthrough_to_downstream`, `token_passthrough_via_variable` | Kritik | Kullanıcının token'ı değiştirilmeden başka bir servise gönderiliyor |
+| `missing_audience_validation`, `python_missing_audience_validation`, `go_missing_audience_validation` | Yüksek | Token, bu sunucu için verilip verilmediği kontrol edilmeden kabul ediliyor |
+| `python_audience_verification_disabled`, `go_oidc_client_id_check_skipped` | Yüksek | Bu kontrol açıkça kapatılmış |
+| `hardcoded_oauth_client_secret`, `go_hardcoded_oauth_client_secret` | Yüksek | OAuth istemci sırrı kodun içinde yazılı |
+
+**Giriş akışı**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `oauth_discovery_ssrf`, `python_oauth_discovery_ssrf`, `go_oauth_discovery_ssrf` | Kritik | Giriş sağlayıcısının ayarları, çağıranın belirlediği bir adresten çekiliyor |
+| `auth_url_opened_via_shell`, `go_auth_url_opened_via_shell` | Kritik | Giriş adresi bir kabuk komutuyla açılıyor; başka komutlar da çalıştırılabilir |
+| `auth_url_scheme_not_validated` | Yüksek | Giriş adresi şeması kontrol edilmeden açılıyor; `javascript:` veya `file:` de çalışır |
+| `loose_redirect_uri_validation`, `python_loose_redirect_uri_validation`, `go_loose_redirect_uri_validation` | Yüksek | Dönüş adresinin tamamı yerine başı ya da bir parçası karşılaştırılıyor |
+| `missing_pkce_on_auth_request` | Yüksek | Giriş isteği, OAuth 2.1'in zorunlu tuttuğu PKCE'yi kullanmıyor |
+| `predictable_state_handle`, `python_predictable_state_handle`, `go_predictable_state_handle` | Yüksek | `state` veya oturum değeri tahmin edilebilir (güvenli olmayan rastgele sayı, saat veya sayaç) |
+| `state_handle_not_bound_to_user` | Orta | Oturum değeri, çağırana ait olup olmadığı kontrol edilmeden kullanılıyor |
+| `missing_iss_validation` | Orta | Giriş kodu, hangi sağlayıcıdan geldiği kontrol edilmeden kullanılıyor (RFC 9207) |
+
+**Yerel ve HTTP sunucuları**
+
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `local_http_server_unauthenticated` | Yüksek | HTTP MCP sunucusu giriş istemeden istek kabul ediyor |
+| `missing_host_origin_check` | Orta | `Host` ve `Origin` başlıkları kontrol edilmiyor; bir web sitesi yerel sunucuya ulaşabilir (DNS rebinding) |
+| `listen_all_interfaces` | Orta | Sunucu `0.0.0.0` üzerinde dinliyor; ağdaki diğer makineler ulaşabilir |
+
+## Çalışan bir sunucuyu test edin
 
 ```bash
 npx @guardbee/mcp-oauth-auditor probe http://127.0.0.1:3000/mcp
 ```
 
-Çalışan bir HTTP MCP uç noktasını salt okunur kontrol eder: kimlik bilgisi olmadan `initialize`'a cevap veriyor mu (`probe_unauthenticated_access`), yabancı bir `Host` (`probe_dns_rebinding_host_accepted`) ya da `Origin` (`probe_foreign_origin_accepted`) kabul ediliyor mu? Kimlik bilgisi göndermez, `initialize` dışında hiçbir şey çağırmaz, açtığı oturumu kapatır ve `--allow-public` verilmedikçe genel bir adrese çözülen host'u reddeder. Yalnızca CLI'dan çalışır; bir ajan MCP tool'ları üzerinden başlatamaz.
+HTTP MCP sunucusunun giriş istemeden yanıt verip vermediğini (`probe_unauthenticated_access`), yabancı bir `Host` (`probe_dns_rebinding_host_accepted`) veya `Origin` (`probe_foreign_origin_accepted`) kabul edip etmediğini kontrol eder. Yalnızca `initialize` isteği gönderir, kimlik bilgisi göndermez ve açtığı oturumu kapatır. `--allow-public` eklemezseniz herkese açık adresleri reddeder; bunu yalnızca test etme izniniz olan sunucularda kullanın.
 
+## CI'da kullanım
 
----
+```yaml
+name: oauth-auditor
+on: [pull_request]
 
-## Yapılandırma (`guardbee.yml`)
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-oauth-auditor scan ./src --fail-on=high
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
+| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
 oauth-auditor:
-  fail-on: high       # any | critical | high | medium | none
+  fail-on: high
   max-files: 5000
   exclude:
     - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Sınırlar
 
-## Kısıtlamalar (bilinçli tasarım)
+- Her dosya tek başına kontrol edilir. Giriş middleware'i gibi başka bir dosyada yapılan kontrolü görmez.
+- Yaygın kütüphaneleri tanır: jsonwebtoken tarzı çağrılar, PyJWT, python-jose, authlib, golang-jwt, go-oidc ve x/oauth2. Diğerlerini ancak kodları benziyorsa yakalar.
+- Kaynak koddaki kalıplara bakar, kodunuzu çalıştırmaz. Her bulguyu düzeltmeden önce inceleyin; temiz bir raporu da kodun güvenli olduğunun kanıtı saymayın.
 
-- **TypeScript/JavaScript, Python ve Go.** Her birinin yaygın kütüphaneleri için kuralları var (yukarıda). Diğer diller (Rust, Java, C#, …) ve diğer kütüphaneler yalnızca bunlarla aynı şekli paylaştıkları yerde eşleşir; örneğin literal bir `client_secret` ya da `response_type=code`.
-- **Heuristic, tam bir OAuth conformance testi değil.** Bu, kaynakta belirli anti-pattern'leri bulur, çalışan bir authorization server'a karşı canlı bir protokol conformance kontrolü değil. Bir OAuth akışının yanlış implemente edilebileceği her yolu yakalamaz — sadece MCP spec'inin en yüksek riskli olarak adlandırdığı bir avuç tanesini.
-- **Yokluk-tabanlı kontroller (audience, PKCE) sınırlı bir metin penceresi kullanır**, gerçek bir parser değil — options objesi çağrı konumundan uzakta kurulan bir `jwt.verify()` çağrısı (inline bir obje yerine geçirilen bir değişken) `audience` için doğru kontrol edilmez.
+## Yardım ve lisans
 
----
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-## Geliştirme
-
-```bash
-npm run build
-npm test
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/oauth-auditor/LICENSE) © GuardBee

@@ -109,5 +109,5 @@ The OWASP MCP Top 10 column is the mapping [`mcp-owasp-scan`](../packages/owasp-
 
 - Any server or agent that connects without the proxy. Agents reach the proxy over stdio or Streamable HTTP, not SSE.
 - Content safety and harm categories ([#232](https://github.com/GuardBee/guardbee-mcp/issues/232)) and grounding / hallucination checks ([#233](https://github.com/GuardBee/guardbee-mcp/issues/233)).
-- An immutable audit store: the hash chain makes tampering visible; storage that cannot be rewritten is yours to provide (see the proxy README, [Default security profile](../packages/security-proxy/README.md#default-security-profile)).
+- An immutable audit store: the hash chain makes tampering visible; storage that cannot be rewritten is yours to provide (see the proxy README, [Default security profile](proxy/security.md#default-security-profile)).
 - The LLM gateway does not cover the Realtime WebSocket API; images, PDFs and audio are inspected only with `llm.documents` turned on.

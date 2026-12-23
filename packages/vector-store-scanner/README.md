@@ -6,48 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-vector-store-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-vector-store-scanner)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/vector-store-scanner/LICENSE)
 
-An MCP (Model Context Protocol) server that probes a vector-database (or vector-index-capable) endpoint for **unauthenticated exposure** — the same class of misconfiguration behind repeated real-world incidents of open Elasticsearch/MongoDB/Redis instances leaking data, now aimed at the RAG-era stack: Weaviate, Qdrant, Chroma, Elasticsearch/OpenSearch, Redis, and Postgres/pgvector.
+AI apps often keep company documents in a vector database, and those databases are easy to leave open. This tool connects to yours without a password and reports what a stranger could read. Works with Weaviate, Qdrant, Chroma, Elasticsearch, OpenSearch, Redis and PostgreSQL (pgvector). Runs on your machine, needs no account or API key.
 
-Every RAG pipeline's embeddings live somewhere. If that vector store is reachable on the network without authentication, anyone who finds it can read (and often write) every document your retrieval pipeline was ever given — including anything sensitive that made it into a chunk.
+## Install
 
-```
-Claude ──► vector-store-scanner ──► Your vector-store endpoint
-              │
-              ├─ weaviate / qdrant / chroma / elasticsearch  (HTTP fingerprint)
-              │     info ──► schema/collections ──► actual stored data
-              ├─ redis        (raw RESP: PING, no AUTH sent)
-              └─ postgres     (raw wire protocol: SSLRequest + StartupMessage, no password sent)
+**Claude Code**
+
+```bash
+claude mcp add guardbee-vector-store-scanner -- npx -y @guardbee/mcp-vector-store-scanner
 ```
 
----
-
-## How it escalates
-
-Each HTTP-based probe doesn't stop at "is this thing up" — it walks the same path an attacker would, in increasing order of impact, and only reports what actually succeeded:
-
-1. **Instance info** (medium) — version/build details readable without auth. Low impact alone, but confirms the service is exposed and helps fingerprint known CVEs.
-2. **Schema / collection listing** (high) — class or collection names readable without auth. Reveals your data model even before any real data is read.
-3. **Actual stored data** (critical) — a real object/point/document comes back without auth. This is the finding that matters: your embeddings (and whatever they were built from) are readable by anyone who can reach this port.
-
-Redis and Postgres get the same treatment via their native wire protocols instead of HTTP — a `PING` (Redis) or a `StartupMessage` (Postgres) is enough to learn whether authentication is enforced, without ever sending a real password. **No credential is ever guessed, brute-forced, or sent** — every check here is read-only fingerprinting, the same category of probing `dns-intelligence` and `ssl-inspector` already do elsewhere in this monorepo.
-
----
-
-## Features
-
-- **6 target types**: Weaviate, Qdrant, Chroma, Elasticsearch/OpenSearch (HTTP), Redis (raw RESP), Postgres/pgvector (raw wire protocol)
-- **Auto-detection** — fingerprints the endpoint by trying each known type in turn when `type` isn't specified
-- **From-scratch protocol implementations** for Redis and Postgres — no client library dependency, no real credentials ever sent, includes a TLS-upgrade path for Postgres's `SSLRequest` handshake
-- Escalating checks (info → schema → data) so a "critical" finding always means real data was actually read, not just that a port responded
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- Config file support via `guardbee.yml`
-- 22 unit tests against local mock HTTP/TCP servers, covering every probe's matched/unmatched fingerprint and each escalation level
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -60,75 +29,93 @@ Redis and Postgres get the same treatment via their native wire protocols instea
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-vector-store-scanner scan my-qdrant.internal --type=qdrant --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-vector-store-scanner scan qdrant.internal --type=qdrant
 ```
 
----
+Needs Node.js 18 or later.
 
-## MCP Tools
+## Try it
 
-| Tool | Description |
-|------|----------|
-| `scan_endpoint` | Probes a single host/port for unauthenticated exposure |
-| `list_patterns` | Lists the supported store types and what each check looks for |
+Ask your assistant:
 
----
+> Can anyone read our Qdrant database at qdrant.internal without a password?
 
-## What it catches
+The answer names the database it found, whether it could be reached, and each thing it could read without a password.
 
-| Store | Check | Severity |
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Only the host you name. It can be on your private network, because that is where these databases usually are. |
+| **Reads** | From the database: status, collection names and, if it is open, one stored record to prove it. From your computer: `guardbee.yml` when you use the CLI. |
+| **Changes** | Nothing. It sends read requests only, and never sends or guesses a password. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+**Only check systems you own or are allowed to test.**
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_endpoint` | Check one database |
+| `list_patterns` | See the supported databases and checks |
+
+## What it finds
+
+| Finding | Severity | Meaning |
 |---|---|---|
-| Weaviate | `/v1/meta` readable without auth | medium |
-| Weaviate | `/v1/schema` readable without auth — reveals class names | high |
-| Weaviate | `/v1/objects` returns real data without auth | critical |
-| Qdrant | `/` instance info readable without auth | medium |
-| Qdrant | `/collections` readable without auth | high |
-| Qdrant | `/collections/<name>/points/scroll` returns real data without auth | critical |
-| Chroma | heartbeat reachable without auth | medium |
-| Chroma | `/collections` readable without auth | high |
-| Elasticsearch/OpenSearch | cluster info readable without auth | medium |
-| Elasticsearch/OpenSearch | `/_cat/indices` readable without auth | high |
-| Elasticsearch/OpenSearch | `/<index>/_search` returns real documents without auth | critical |
-| Redis | `PING` accepted without `AUTH` | critical |
-| Postgres/pgvector | no TLS offered | medium |
-| Postgres/pgvector | `AuthenticationOk` with no password challenge | critical |
+| `weaviate_unauthenticated_data`, `qdrant_unauthenticated_data`, `es_unauthenticated_data` | Critical | Stored documents can be read without a password |
+| `redis_unauthenticated`, `postgres_unauthenticated` | Critical | The database accepts a connection without a password |
+| `weaviate_unauthenticated_schema`, `qdrant_unauthenticated_collections`, `chroma_unauthenticated_collections`, `es_unauthenticated_indices` | High | The names of collections or indexes can be read |
+| `weaviate_unauthenticated_meta`, `qdrant_unauthenticated_info`, `chroma_unauthenticated_heartbeat`, `es_unauthenticated_info` | Medium | The server answers strangers with its version or status |
+| `postgres_no_tls` | Medium | The database does not offer an encrypted connection |
+| `postgres_probe_inconclusive` | Low | The database answered in an unexpected way, so check it by hand |
 
----
+## Use it in CI
 
-## Configuration (`guardbee.yml`)
+```yaml
+name: vector-store-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-vector-store-scanner scan staging-qdrant.example.com --type=qdrant --tls --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--type=<name>` | `auto` | `weaviate`, `qdrant`, `chroma`, `elasticsearch` (also for OpenSearch), `redis` or `postgres` |
+| `--port=<n>` | usual port | Port to connect to |
+| `--tls` | off | Use HTTPS |
+| `--timeout-ms=<n>` | `4000` | How long to wait for each answer |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 vector-store-scanner:
-  fail-on: high       # any | critical | high | medium | low | none
+  fail-on: high
   timeout-ms: 4000
 ```
 
----
+## Limits
 
-## Limitations (by design)
+- For Chroma it checks collection names, not the documents themselves.
+- Milvus is not supported.
+- It checks access without a password. It does not test whether a valid key can do too much.
 
-- Chroma's actual-document read isn't checked — its data-read API varies significantly across versions, so this scanner stops at the collection-listing level for it (still enough to detect the primary "no auth at all" misconfiguration).
-- Milvus isn't supported — its primary API is gRPC, which doesn't fingerprint via a lightweight probe the way the others do.
-- This checks for **unauthenticated read access**, not authorization bugs behind a working auth layer (e.g. a valid-but-overprivileged API key) — that's out of scope for an external, credential-less probe.
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm run build
-npm test             # 22 unit tests
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/vector-store-scanner/LICENSE) © GuardBee

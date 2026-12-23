@@ -6,46 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-oauth-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-oauth-auditor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/oauth-auditor/LICENSE)
 
-An MCP (Model Context Protocol) server that scans an MCP server's own authorization code for **OAuth 2.1 anti-patterns named in the MCP specification's own Security Considerations section**.
+Checks the login and token code of an MCP server for the OAuth mistakes that the MCP specification warns about, such as accepting a token meant for another service or passing the user's token on to one. Works for TypeScript, JavaScript, Python and Go. It can also test a running server. Runs on your machine, needs no account or API key.
 
-The MCP spec doesn't leave this to guesswork — it explicitly calls out **token passthrough** (forwarding a client's token to a downstream API unchanged, instead of exchanging/re-scoping it) and **missing audience validation** (accepting a token whose `aud` claim was never issued for this server) as the central authorization failure modes for a server acting as an OAuth resource server. This package checks for exactly those two, plus three related anti-patterns in the same family.
+## Install
 
-```
-Claude ──► oauth-auditor ──► Your MCP server's auth code
-              │
-              ├─ token-passthrough    (client's token forwarded unchanged downstream)
-              ├─ token-validation     (jwt.verify() with no audience check)
-              ├─ discovery-ssrf       (OAuth/OIDC discovery URL built from client input)
-              ├─ pkce                 (authorization request missing code_challenge)
-              ├─ redirect-validation  (redirect_uri checked with startsWith/includes, not exact match)
-              └─ secrets-exposure     (hardcoded client_secret)
+**Claude Code**
+
+```bash
+claude mcp add guardbee-oauth-auditor -- npx -y @guardbee/mcp-oauth-auditor
 ```
 
----
-
-## Why these two specifically
-
-**Token passthrough** matters because a token a client presented to *this* server was scoped and audienced for this server — not whatever downstream API the server's own tool handlers call next. Forwarding it unchanged means the downstream service is trusting a credential it never issued, on the basis of a server-side decision the original token issuer never approved.
-
-**Missing audience validation** is the same failure from the other direction: `jwt.verify(token, key)` confirms a token's *signature* is valid, but says nothing about who it was issued *for*. Without an explicit `audience` check, a token minted for a completely unrelated resource server — one that happens to share the same issuer/signing key — will verify successfully here too. This is the textbook confused-deputy substitution the MCP spec is warning about.
-
-The other three patterns are adjacent, concrete instances of the same "an MCP server's auth code trusts something it shouldn't" theme: an OAuth/OIDC discovery URL built from client-supplied input (the shape behind a real disclosed CVE), a redirect_uri validated with a prefix/substring check instead of an exact match (open-redirect bypass), and PKCE silently missing from an authorization request (required by OAuth 2.1 unconditionally, not just for public clients).
-
----
-
-## Features
-
-- **6 categories**: token-passthrough, token-validation, discovery-ssrf, pkce, redirect-validation, secrets-exposure
-- Two of the checks (missing audience validation, missing PKCE) look for an **absence** near a call site rather than a fixed regex — they extract the full `jwt.verify(...)` call (or the authorization-request URL construction) and confirm `audience:` / `code_challenge` is genuinely nowhere nearby, not just matched by a lucky string position
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- Config file support via `guardbee.yml`
-- 18 unit tests — a positive and a negative (false-positive) scenario for every pattern, plus one fully-correct OAuth flow that produces zero findings. Found and fixed a real regex bug during development (a trailing `\b` after a `]` character that can never match, since `]` isn't a word character — silently missed the bracket-notation form of header access). End-to-end verified against a fixture with all 6 anti-patterns deliberately planted (caught all 6), and against the entire guardbee-mcp monorepo (401 files — zero findings in any real third-party code; the only non-test matches were the scanner's own pattern-definition source textually containing the string `jwt.verify(` inside a regex literal and a doc comment, not actual vulnerable usage)
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -58,98 +29,139 @@ The other three patterns are adjacent, concrete instances of the same "an MCP se
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-oauth-auditor scan ./src --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-oauth-auditor scan ./src
 ```
 
----
+Needs Node.js 18 or later.
 
-## MCP Tools
+## Try it
 
-| Tool | Description |
-|------|----------|
-| `scan_text` | Scans a code snippet |
-| `scan_file` | Scans a single file |
-| `scan_directory` | Recursively scans a directory |
-| `list_patterns` | Lists all supported patterns by category |
+Ask your assistant:
 
----
+> Review the OAuth code in ./src against the MCP security guidance.
 
-## Detected Patterns
+For this file:
 
-| Category | Pattern | Severity | OWASP |
-|---|---|---|---|
-| token-passthrough | `token_passthrough_to_downstream` | critical | MCP07 |
-| token-validation | `missing_audience_validation` | high | MCP07 |
-| discovery-ssrf | `oauth_discovery_ssrf` | critical | MCP07 |
-| pkce | `missing_pkce_on_auth_request` | high | MCP07 |
-| redirect-validation | `loose_redirect_uri_validation` | high | MCP07 |
-| secrets-exposure | `hardcoded_oauth_client_secret` | high | MCP07 |
-| state-handle | `predictable_state_handle` (+ Python) — state / session handle from `Math.random`, `Date.now`, a counter | high | MCP07 |
-| state-handle | `state_handle_not_bound_to_user` — a handle from a tool argument looked up with no check that it is the caller's | medium | MCP07 |
-| mix-up | `missing_iss_validation` — authorization code redeemed without checking `iss` (RFC 9207) | medium | MCP07 |
-| auth-url | `auth_url_scheme_not_validated` — a server-provided URL opened with no scheme check (`javascript:`, `data:`, `file:`) | high | MCP07 |
-| auth-url | `auth_url_opened_via_shell` — URL interpolated into `open` / `xdg-open` / `start` through a shell | critical | MCP05 |
-| local-exposure | `local_http_server_unauthenticated` — HTTP MCP transport with no authentication | high | MCP07 |
-| local-exposure | `missing_host_origin_check` — no Host / Origin validation (DNS rebinding) | medium | MCP07 |
-| local-exposure | `listen_all_interfaces` — MCP server bound to `0.0.0.0` | medium | MCP07 |
+```ts
+app.get("/files", async (req, res) => {
+  const r = await fetch("https://api.example.com/files", { headers: { Authorization: req.headers.authorization } });
+});
+```
 
-### Python and Go
+You get a report like this one:
 
-The language comes from the file extension, and Python- and Go-specific rules run only on their own files.
+```
+🔴 [CRITICAL] Incoming Authorization header forwarded unchanged to a downstream request (token-passthrough)
+   File           : oauth.ts:2:19
+   Match          : fetch("https://api.example.com/files", { headers: { Authorization: req.headers.authorization
+   Recommendation : […] Exchange it for a token scoped to the downstream service instead of relaying the original.
+```
 
-- **Python** (FastAPI / Starlette / Flask, PyJWT, python-jose, authlib): `python_missing_audience_validation` (`jwt.decode` with no `audience=` and no authlib `claims_options` `aud`), `python_audience_verification_disabled` (`"verify_aud": False`), `python_token_passthrough_to_downstream` (the `Authorization` header or all of `request.headers` on a `requests` / `httpx` / client call), `missing_pkce_on_auth_request` on authlib `create_authorization_url` / `authorize_redirect` with no `code_challenge`, and the discovery SSRF, redirect, state and `0.0.0.0` rules.
-- **Go** (golang-jwt / jwx, go-oidc, golang.org/x/oauth2, go-sdk and mcp-go HTTP transports): `go_missing_audience_validation` (`jwt.Parse` with no `jwt.WithAudience`), `go_oidc_client_id_check_skipped`, `go_token_passthrough_to_downstream` (`out.Header.Set("Authorization", r.Header.Get("Authorization"))`), `go_hardcoded_oauth_client_secret`, `go_loose_redirect_uri_validation` (`strings.HasPrefix`), `go_predictable_state_handle` (math/rand, time), `go_oauth_discovery_ssrf`, `go_auth_url_opened_via_shell`, `missing_pkce_on_auth_request` on `AuthCodeURL` with no `S256ChallengeOption`, and `ListenAndServe(":8080")` as `listen_all_interfaces`.
-- **Both**: `token_passthrough_via_variable` — the incoming `Authorization` header read into a variable that is then put on an outgoing request.
+## Access and privacy
 
-Every finding links its section of the [MCP spec Security Best Practices](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices) (SARIF `helpUri`) and carries its OWASP MCP Top 10 id as a SARIF tag. The newer rules are heuristics over one file at a time: a check done in another module (an auth middleware, an `iss` comparison in a helper) is not seen.
+| | |
+|---|---|
+| **Connects to** | Nothing while scanning code. The `probe` command connects only to the address you type, and an assistant cannot start it. |
+| **Reads** | The text, files and folders you point it at, plus `guardbee.yml` when you use the CLI. It skips `node_modules`, `.git`, build output, binary files and files over 1 MB. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
 
-### Live probe
+Your assistant sees the report, including the short code excerpts in it, so those reach the model you use, like any other tool result.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_text` | Check a piece of code you paste |
+| `scan_file` | Check one file |
+| `scan_directory` | Check a folder and everything in it |
+| `list_patterns` | See every check it knows |
+
+## What it finds
+
+**Tokens**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `token_passthrough_to_downstream`, `python_token_passthrough_to_downstream`, `go_token_passthrough_to_downstream`, `token_passthrough_via_variable` | Critical | The user's token is sent on, unchanged, to another service |
+| `missing_audience_validation`, `python_missing_audience_validation`, `go_missing_audience_validation` | High | A token is accepted without checking that it was issued for this server |
+| `python_audience_verification_disabled`, `go_oidc_client_id_check_skipped` | High | That check is explicitly switched off |
+| `hardcoded_oauth_client_secret`, `go_hardcoded_oauth_client_secret` | High | The OAuth client secret is written in the code |
+
+**Login flow**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `oauth_discovery_ssrf`, `python_oauth_discovery_ssrf`, `go_oauth_discovery_ssrf` | Critical | The login provider's settings are fetched from an address the caller controls |
+| `auth_url_opened_via_shell`, `go_auth_url_opened_via_shell` | Critical | A login address is opened through a shell command, which can run other commands |
+| `auth_url_scheme_not_validated` | High | A login address is opened without checking its scheme, so `javascript:` or `file:` would work |
+| `loose_redirect_uri_validation`, `python_loose_redirect_uri_validation`, `go_loose_redirect_uri_validation` | High | The return address is compared by its beginning or a part of it instead of in full |
+| `missing_pkce_on_auth_request` | High | The login request does not use PKCE, which OAuth 2.1 requires |
+| `predictable_state_handle`, `python_predictable_state_handle`, `go_predictable_state_handle` | High | The `state` or session value can be guessed (random number without security, time or counter) |
+| `state_handle_not_bound_to_user` | Medium | A session value is looked up without checking that it belongs to the caller |
+| `missing_iss_validation` | Medium | A login code is exchanged without checking which provider sent it (RFC 9207) |
+
+**Local and HTTP servers**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `local_http_server_unauthenticated` | High | An HTTP MCP server accepts requests without a login |
+| `missing_host_origin_check` | Medium | The `Host` and `Origin` headers are not checked, so a website can reach a local server (DNS rebinding) |
+| `listen_all_interfaces` | Medium | The server listens on `0.0.0.0`, so other machines on the network can reach it |
+
+## Test a running server
 
 ```bash
 npx @guardbee/mcp-oauth-auditor probe http://127.0.0.1:3000/mcp
 ```
 
-Read-only checks of a running HTTP MCP endpoint: does it answer an `initialize` without credentials (`probe_unauthenticated_access`), and does it accept a foreign `Host` (`probe_dns_rebinding_host_accepted`) or `Origin` (`probe_foreign_origin_accepted`)? It sends no credentials, calls nothing beyond `initialize`, closes any session it opened, and refuses a host that resolves to a public address unless `--allow-public`. CLI only: an agent cannot start it through the MCP tools.
+This checks whether an HTTP MCP server answers without a login (`probe_unauthenticated_access`) and whether it accepts a foreign `Host` (`probe_dns_rebinding_host_accepted`) or `Origin` (`probe_foreign_origin_accepted`). It sends only `initialize` requests and no credentials, and closes any session it opens. Public addresses are refused unless you add `--allow-public`; only do that for servers you are allowed to test.
 
+## Use it in CI
 
----
+```yaml
+name: oauth-auditor
+on: [pull_request]
 
-## Configuration (`guardbee.yml`)
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-oauth-auditor scan ./src --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `5000` | Stop after this many files |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 oauth-auditor:
-  fail-on: high       # any | critical | high | medium | none
+  fail-on: high
   max-files: 5000
   exclude:
     - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Limits
 
-## Limitations (by design)
+- Each file is checked on its own. A check made in another file, such as login middleware, is not seen.
+- It knows the common libraries: jsonwebtoken-style calls, PyJWT, python-jose, authlib, golang-jwt, go-oidc and x/oauth2. Others are matched only when their code looks alike.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
 
-- **TypeScript/JavaScript, Python and Go.** Each has rules for its common libraries (above). Other languages (Rust, Java, C#, …) and other libraries are only matched where they happen to share a shape with these, e.g. a literal `client_secret` or `response_type=code`.
-- **Heuristic, not a full OAuth conformance test.** This finds specific anti-patterns in source, not a live protocol conformance check against a running authorization server. It won't catch every way an OAuth flow can be misimplemented — only the handful the MCP spec calls out as the highest-stakes ones.
-- **The absence-based checks (audience, PKCE) use a bounded text window**, not a real parser — a `jwt.verify()` call whose options object happens to be built far away from the call site (a variable passed in, rather than an inline object) won't be checked for `audience` correctly.
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm run build
-npm test
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/oauth-auditor/LICENSE) © GuardBee

@@ -6,30 +6,19 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-compliance-checker.svg)](https://www.npmjs.com/package/@guardbee/mcp-compliance-checker)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/compliance-checker/LICENSE)
 
-An MCP server that runs KVKK (Turkish data protection law), GDPR, and CCPA compliance checks via the GuardBee API, analyzes privacy policies, and compares legal requirements. Three of its tools work without an API key.
+Helps you check a website against the privacy laws KVKK (Turkey), GDPR (EU) and CCPA (California). Three of its five tools are free to use without an account: they review a privacy policy, list what each law requires and compare the laws. The other two scan a website and need a GuardBee API key.
 
-> **A GuardBee API key is required** for the `check_compliance` and `get_compliance_findings` tools. Get one at [app.guardbee.ai/developers](https://app.guardbee.ai/developers).
+## Install
 
----
+To use only the free tools, leave the key out. For the scanning tools, create one at [app.guardbee.ai/developers](https://app.guardbee.ai/developers).
 
-## Features
-
-- **KVKK / GDPR / CCPA Scanning** — triggers a compliance-focused scan via the GuardBee API and fetches findings
-- **Privacy Policy Analysis** — fetches policy text from a URL; 10 compliance signals, a score (0-100), and a letter grade
-- **Cookie Banner Detection** — detects OneTrust, Cookiebot, Axeptio, and 10+ CMP platforms
-- **Requirements Catalog** — 21 requirements with legal-article references across KVKK (9), GDPR (8), CCPA (4)
-- **Framework Comparison** — common and differing articles across KVKK / GDPR / CCPA
-- **Key-Free Tools** — `analyze_privacy_policy`, `list_requirements`, `compare_frameworks` work offline
-
----
-
-## Quick Start
+**Claude Code**
 
 ```bash
-npm install -g @guardbee/mcp-compliance-checker
+claude mcp add guardbee-compliance-checker --env GUARDBEE_API_KEY=gb_... -- npx -y @guardbee/mcp-compliance-checker
 ```
 
-Add to `claude_desktop_config.json`:
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -37,115 +26,75 @@ Add to `claude_desktop_config.json`:
     "guardbee-compliance-checker": {
       "command": "npx",
       "args": ["-y", "@guardbee/mcp-compliance-checker"],
-      "env": {
-        "GUARDBEE_API_KEY": "gb_..."
-      }
+      "env": { "GUARDBEE_API_KEY": "gb_..." }
     }
   }
 }
 ```
 
-Get your API key at [app.guardbee.ai/developers](https://app.guardbee.ai/developers).
+Needs Node.js 18 or later.
 
----
+## Try it
 
-## MCP Tools
+Ask your assistant:
 
-| Tool | API Key | Description |
-|------|:------------:|----------|
-| `check_compliance` | Required | Starts a compliance scan (KVKK/GDPR/CCPA) for a URL |
-| `get_compliance_findings` | Required | Fetches scan findings, filterable by framework and severity |
-| `analyze_privacy_policy` | No | Analyzes a privacy policy URL — score, grade, missing clauses |
-| `list_requirements` | No | Lists legal requirements for supported frameworks |
-| `compare_frameworks` | No | Compares similarities and differences across KVKK, GDPR, and CCPA |
+> What is missing from the privacy policy at https://example.com/privacy?
+>
+> What does the KVKK require from my website?
+>
+> How do the KVKK and the GDPR differ?
 
-### Example Usage
-
-You can ask Claude:
-
-> "Check example.com's KVKK compliance"
-
-> "List GDPR requirements"
-
-> "Compare the differences between KVKK and GDPR"
-
-> "Analyze the privacy policy at https://example.com/privacy"
-
-### Example Output
+A privacy policy review looks like this (shortened):
 
 ```
-Privacy Policy Analysis: https://example.com/privacy
-──────────────────────────────────────────────────────
 Score : 72/100  Grade: C
-
 ✅ Data controller identity disclosed
-✅ Purpose of processing stated
 ✅ Retention periods mentioned
-✅ Cookie policy present
 ❌ Legal basis for processing not stated
 ❌ Data subject rights not listed (access, erasure, portability)
-❌ International transfer safeguards missing
-❌ Contact information for DPO missing
-
-Recommendation: Add legal basis statements and data subject rights section.
 ```
 
----
+## Access and privacy
 
-## Supported Frameworks
+| | |
+|---|---|
+| **Connects to** | The website you name, to read its privacy policy; and `app.guardbee.ai`, only for the two scanning tools. Set `GUARDBEE_BASE_URL` to use another address. |
+| **Reads** | The `GUARDBEE_API_KEY` and `GUARDBEE_BASE_URL` variables. No files. |
+| **Changes** | Nothing on your computer. `check_compliance` creates a scan in your GuardBee workspace. |
+| **Sends to GuardBee** | Only when you use a scanning tool: the address to scan and your filters. No usage telemetry. |
+| **On install** | Runs no install scripts. |
 
-| Framework | Requirement Count | Scan Scenario |
-|---------|:-----------------:|-----------------|
-| KVKK | 9 | `kvkkFocus` |
-| GDPR | 8 | `gdprFocus` |
-| CCPA | 4 | `ccpaFocus` |
+Privacy policies are read directly from your computer and are not sent to GuardBee.
 
----
+## Tools
 
-## Privacy Policy Scoring
+| Tool | Use it to |
+|---|---|
+| `analyze_privacy_policy` | Score a privacy policy and see what it lacks. No key needed |
+| `list_requirements` | See what a law requires, with article numbers. No key needed |
+| `compare_frameworks` | Compare the three laws. No key needed |
+| `check_compliance` | Scan a website for one of the laws. Needs a key |
+| `get_compliance_findings` | Read the results of that scan. Needs a key |
 
-The `analyze_privacy_policy` tool looks for 10 signals in the policy text:
+## How a privacy policy is scored
 
-| Signal | Description |
-|--------|----------|
-| Data controller identity | Company/organization name is stated |
-| Purpose of processing | Why the personal data is being collected |
-| Legal basis | Reference to GDPR Art. 6 / KVKK Art. 5 |
-| Retention periods | How long the data will be kept |
-| Data subject rights | Access, erasure, portability, objection |
-| Contact / DPO | How to reach the data controller |
-| Cookie policy | Cookies and tracking technologies |
-| Third-party sharing | Parties the data is shared with |
-| Security measures | Technical/administrative safeguards |
-| International transfer | Cross-border transfer safeguards |
+It looks for ten things in the text: who is responsible for the data, why it is collected, the legal basis, how long it is kept, people's rights, a contact or data protection officer, cookies, sharing with others, security measures, and transfers abroad.
 
-**Grades:** A (90-100) · B (75-89) · C (60-74) · D (45-59) · F (0-44)
+| Grade | Score |
+|---|---|
+| A | 90 to 100 |
+| B | 75 to 89 |
+| C | 60 to 74 |
+| D | 45 to 59 |
+| F | Below 45 |
 
----
+## Limits
 
-## Environment Variables
+- **This is not legal advice.** The score shows whether topics are mentioned, not whether the text is correct or sufficient. Ask a lawyer before you rely on it.
+- A policy that is loaded by JavaScript or sits in a PDF may not be read.
 
-| Variable | Description |
-|----------|----------|
-| `GUARDBEE_API_KEY` | GuardBee API key (required for check_compliance and get_compliance_findings) |
-| `GUARDBEE_BASE_URL` | Custom endpoint (default: `https://app.guardbee.ai`) |
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## Development
-
-```bash
-npm install
-npm test          # unit tests
-npm run build     # TypeScript compile
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/compliance-checker/LICENSE) © GuardBee

@@ -1,61 +1,50 @@
 # @guardbee/mcp-toxic-flow-auditor
 
-[![Redthread scan](https://trust.redthreadsec.com/badge/mcp/io.github.GuardBee/toxic-flow-auditor.svg)](https://trust.redthreadsec.com/v/mcp/io.github.GuardBee/toxic-flow-auditor)
-
 **🇬🇧 English** | [🇹🇷 Türkçe](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/TR.md) | [🇨🇳 中文](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/ZH.md) | [🇯🇵 日本語](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/JA.md) | [🇰🇷 한국어](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/KO.md) | [🇧🇷 Português](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/PT-BR.md) | [🇪🇸 Español](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/ES.md) | [🇩🇪 Deutsch](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/DE.md)
 
+[![Redthread scan](https://trust.redthreadsec.com/badge/mcp/io.github.GuardBee/toxic-flow-auditor.svg)](https://trust.redthreadsec.com/v/mcp/io.github.GuardBee/toxic-flow-auditor)
 [![npm version](https://img.shields.io/npm/v/@guardbee/mcp-toxic-flow-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-toxic-flow-auditor)
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-toxic-flow-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-toxic-flow-auditor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/LICENSE)
 
-An MCP server that audits an MCP **tool catalog** for **toxic flows** — Simon Willison's *lethal trifecta*:
+Tools that are safe alone can be dangerous together. If an agent can read web pages, read your secrets and send messages, one malicious page can tell it to send your secrets out. This tool looks at a list of MCP tools, finds such combinations and gives a grade from A to F. Runs on your machine, needs no account or API key.
 
-1. **Untrusted content** (fetch, scrape, browse, issues, feeds)
-2. **Sensitive / private data** (vault, DB, secrets, KVKK-regulated PII)
-3. **Exfiltration or destruction** (send, webhook, export, delete, drop)
+## Install
 
-When one MCP server exposes all three, a single prompt injection can chain them. Mapped primarily to **OWASP MCP10:2025**.
+**Claude Code**
 
-```
-Claude ──► toxic-flow-auditor ──► tools/list JSON or MCP server source
-              │
-              ├─ lethal_trifecta      (untrusted + sensitive + outbound)
-              ├─ single_tool_trifecta (one tool alone spans all three)
-              ├─ sensitive_plus_exfil
-              ├─ untrusted_plus_exfil
-              └─ sensitive_plus_destruct
+```bash
+claude mcp add guardbee-toxic-flow-auditor -- npx -y @guardbee/mcp-toxic-flow-auditor
 ```
 
-## What it flags
+**Claude Desktop, Cursor and other MCP clients**
 
-- **Lethal trifecta across the catalog.** Tools that fetch untrusted content, reach vault/DB/PII, and can send data out or destroy it — on the same server.
-- **Single-tool trifecta.** One registration whose name/description itself spans all three capabilities.
-- **Dangerous pairs.** Sensitive+exfil, untrusted+exfil, or sensitive+destructive even when the full trifecta is not present.
-- **KVKK-aware heuristics.** Turkish PII signals (`tc_kimlik`, `müşteri`, `KVKK`) count as sensitive data.
-- **snake_case names read word by word.** `read_vault_secret` and `drop_table` are classified by each word; opening a pull request counts as exfiltration.
-
-Grades **A–F**. No API key. Static / catalog analysis only — does not call live tools.
-
-The classification rules come from [`@guardbee/guard-core`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/guard-core/README.md); `@guardbee/mcp-security-proxy` uses the same rules to block toxic flows at runtime.
-
-## Tools
-
-| Tool | Purpose |
-|---|---|
-| `audit_catalog` | Audit a `tools/list`-shaped JSON dump |
-| `scan_source` | Extract `.tool(...)` registrations from source text |
-| `scan_file` | Scan one source file |
-| `scan_directory` | Recursive scan; merges tools across files |
-| `explain_trifecta` | Explain the model |
-
-## CLI
-
-```
-npx @guardbee/mcp-toxic-flow-auditor audit <tools.json> [--fail-on=any] [--format=text|json|sarif]
-npx @guardbee/mcp-toxic-flow-auditor scan <path>        [--fail-on=any] [--format=text|json|sarif]
+```json
+{
+  "mcpServers": {
+    "guardbee-toxic-flow-auditor": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-toxic-flow-auditor"]
+    }
+  }
+}
 ```
 
-Example catalog:
+**Without an MCP client**
+
+```bash
+npx @guardbee/mcp-toxic-flow-auditor audit tools.json
+```
+
+Needs Node.js 18 or later.
+
+## Try it
+
+Ask your assistant:
+
+> Can the tools in tools.json be combined to steal data?
+
+For this file:
 
 ```json
 {
@@ -67,6 +56,85 @@ Example catalog:
 }
 ```
 
-## Feedback
+You get a report like this one:
 
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+```
+Grade F (0/100) — 3 tools, 1ms
+  untrusted : fetch_page
+  sensitive : read_vault_secret
+  exfil     : send_slack_message
+  destruct  : —
+
+[CRITICAL] Lethal trifecta (toxic flow) across this MCP server's tools (MCP10:2025)
+  tools: fetch_page, read_vault_secret, send_slack_message
+  fix  : […] Split the server: keep research/fetch tools off any vault, DB, or mail connector, or put a human approval gate on exfil/destructive tools.
+```
+
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Nothing. It works offline. |
+| **Reads** | The tool list, files and folders you point it at. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+It never connects to the MCP server or calls its tools. Your assistant sees the report, like any other tool result.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `audit_catalog` | Check a tool list in the format of `tools/list` |
+| `scan_source` | Check the tools defined in code you paste |
+| `scan_file` | Check the tools defined in one file |
+| `scan_directory` | Check all the tools defined in a folder together |
+| `explain_trifecta` | Get an explanation of the three risks |
+
+## What it finds
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `lethal_trifecta` | Critical | The tools together can read untrusted content, reach private data, and send it out or destroy it |
+| `single_tool_trifecta` | Critical | One tool can do all three |
+| `sensitive_plus_exfil` | High | Private data can be read and sent out |
+| `untrusted_plus_exfil` | High | Untrusted content is read and data can be sent out |
+| `sensitive_plus_destruct` | High | Private data can be read and deleted |
+
+Tools are sorted by the words in their names and descriptions. Turkish terms for personal data, such as `tc_kimlik` and `müşteri`, are recognised too. These cover **OWASP MCP10:2025**.
+
+## Use it in CI
+
+```yaml
+name: toxic-flow-auditor
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-toxic-flow-auditor audit tools.json --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+To check source code instead of a tool list, use `scan <path>`.
+
+## Limits
+
+- It judges tools by name and description. A tool that hides what it does is missed.
+- It shows that a harmful combination exists, not that someone can trigger it. To block such flows while an agent runs, use [security-proxy](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-proxy).
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
+
+## Help and license
+
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor/LICENSE) © GuardBee

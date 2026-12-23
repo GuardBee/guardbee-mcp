@@ -1,8 +1,8 @@
 # Turkish PII detection benchmark
 
-A reproducible benchmark for Turkish personal-data detection: how much of it `@guardbee/guard-core` finds, how often it flags something that is not personal data, and how long it takes. It is also how the NER backend for names (`@guardbee/ner`, #126) was chosen: every candidate ran on the same documents with the same metrics (see [Choosing the NER model](#choosing-the-ner-model)).
+Measures how well [`@guardbee/guard-core`](../guard-core) finds personal data in Turkish text, how often it flags something that is not personal data, and how long it takes. It was also used to [choose the model](#choosing-the-ner-model) that finds names in [`@guardbee/ner`](../ner). All people and numbers in the data are made up.
 
-Not published to npm; it lives in the monorepo next to the detectors it measures.
+This package is not on npm. Run it from the repository:
 
 ```bash
 pnpm bench                                   # from the repo root: builds guard-core, runs the default system
@@ -282,7 +282,7 @@ False-alarm rate (clean documents with any detection): 0.0 (0.0–0.0)%. Latency
 
 ## Bypass suite
 
-The datasets measure text as people write it. The bypass suite (`src/bypass.ts`) measures text written to slip past a regex, or that a tool returns encoded: each of five identifiers (TC Kimlik, IBAN, e-mail, phone, card) in 16 forms — base64 (a value, a sentence, nested twice), base64url JSON, hex, URL escapes, HTML entities, JSON `\u` escapes, fullwidth, Arabic-Indic and Devanagari digits, zero-width characters, separators and spelled-out e-mail. A case leaks when its encoded form is still in the masked output. 16 clean strings that look encoded (hashes, a PNG, ids, encoded prose, percentages, escapes of ordinary text) must come out unchanged.
+The datasets measure text as people write it. The bypass suite (`src/bypass.ts`) measures text written to slip past a regex, or that a tool returns encoded: each of five identifiers (TC Kimlik, IBAN, e-mail, phone, card) in 16 forms: base64 (a value, a sentence, nested twice), base64url JSON, hex, URL escapes, HTML entities, JSON `\u` escapes, fullwidth, Arabic-Indic and Devanagari digits, zero-width characters, separators and spelled-out e-mail. A case leaks when its encoded form is still in the masked output. 16 clean strings that look encoded (hashes, a PNG, ids, encoded prose, percentages, escapes of ordinary text) must come out unchanged.
 
 ```bash
 pnpm --filter @guardbee/pii-bench bypass   # writes results/bypass.md and the block below
@@ -321,7 +321,7 @@ How it works: character escapes and other scripts' digits are decoded in the nor
 
 ## KVKK Art. 6 term lists
 
-guard-core finds the nine special categories with a term list per category and a context rule (`packages/guard-core/src/special.ts`): a term is masked only when the text is about a person — a name the NER model found, a personal identifier, or a word that points at someone. They are opt-in (preset `KVKK_SENSITIVE`). F1 per category, with 95% intervals in the reports above and in `results/`:
+guard-core finds the nine special categories with a term list per category and a context rule (`packages/guard-core/src/special.ts`): a term is masked only when the text is about a person: a name the NER model found, a personal identifier, or a word that points at someone. They are opt-in (preset `KVKK_SENSITIVE`). F1 per category, with 95% intervals in the reports above and in `results/`:
 
 | Category | tr-pii-v1, with NER | tr-special-challenge, with NER | tr-special-challenge, no NER |
 |---|---|---|---|

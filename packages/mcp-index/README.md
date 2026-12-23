@@ -1,6 +1,6 @@
 # GuardBee MCP Index
 
-An A–F trust grade for every server in the [official MCP Registry](https://registry.modelcontextprotocol.io), rebuilt every week from the server's published package and published at **https://guardbee.github.io/guardbee-mcp/**.
+Gives every server in the [official MCP Registry](https://registry.modelcontextprotocol.io) a security grade from A to F. The grades are calculated again every week from the server's published package, and you can search them at **https://guardbee.github.io/guardbee-mcp/**.
 
 - **Search page:** `https://guardbee.github.io/guardbee-mcp/`
 - **Data:** `https://guardbee.github.io/guardbee-mcp/index/v1.json` (the whole index, one file)

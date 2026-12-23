@@ -2,62 +2,21 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-MCP (Model Context Protocol) sunucusu — ve bağımsız bir reverse proxy — **outbound** LLM prompt'larındaki sızmış credential ve PII'yi, uygulamanızdan çıkmadan önce yakalar.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-prompt-leak-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-prompt-leak-scanner)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-prompt-leak-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-prompt-leak-scanner)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/prompt-leak-scanner/LICENSE)
 
-`secret-scanner` kod tabanınızda duran sırları bulur. Bu paket ise bir *runtime prompt*'a giren sır ve PII'yi bulur — bir müşteri destek agent'ının bir ticket'ı (email, kart no) doğrudan system prompt'a yapıştırması, birinin debug sırasında bir chat'e API key yapıştırması, ham kullanıcı girdisini hiç kontrol etmeden LLM'e ileten bir internal tool. Bu, pipeline'da farklı bir an ve sızmış bir `.env` dosyasından farklı bir hata modu.
+Parolaların, API anahtarlarının ve kişisel verilerin yanlışlıkla bir yapay zekâ sağlayıcısına gitmesini önler. Kayıtlı prompt'ları kontrol etmek için kullanın ya da uygulamanızla yapay zekâ servisi arasında küçük bir proxy olarak çalıştırın; bu tür verileri gönderilirken kaydeder, maskeler veya engeller. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
-```
-Uygulamanız ──► prompt-leak-scanner (proxy) ──► Gerçek LLM API (OpenAI/Anthropic/...)
-                    │
-                    ├─ monitor: değiştirmeden ilet, bulguları logla
-                    ├─ redact:  eşleşmeleri [REDACTED:<id>] ile değiştirip ilet
-                    └─ block:   isteği modele hiç ulaşmadan reddet
-```
+## Kurulum
 
----
-
-## İki kullanım şekli
-
-**1. Talep üzerine tarama (MCP tool'ları)** — `scan_text`/`scan_messages`/`scan_file`/`scan_directory`. Kullanıcı girdisinden prompt oluşturan bir şeyi shipping'lemeden önce Claude'a bir prompt'u, bir chat-request-body fixture'ını ya da bir prompt log dizinini kontrol ettirin.
-
-**2. Canlı bir reverse proxy (`proxy` CLI komutu)** — uygulamanızla gerçek LLM API arasına oturur. Sadece **outbound request body**'yi (message/system metni) buffer'layıp inceler, sonra upstream response'u değiştirmeden doğrudan geri stream eder — yani SSE/streaming completion'lar dokunulmadan geçer; sadece dışarı giden prompt hiç parse edilir. Uygulamanızın `baseURL`'ini gerçek API yerine proxy'ye yönlendirin, entegrasyonunuzda başka hiçbir şeyin değişmesi gerekmiyor.
+**Claude Code**
 
 ```bash
-guardbee-prompt-leak-scanner proxy --upstream=https://api.openai.com --port=8788 --mode=redact
-# uygulamanız: baseURL = http://localhost:8788 (https://api.openai.com yerine)
+claude mcp add guardbee-prompt-leak-scanner -- npx -y @guardbee/mcp-prompt-leak-scanner
 ```
 
----
-
-## Tespit kalitesi: sadece regex değil, checksum
-
-"11 hane" ya da "16 hane" için çıplak bir regex sipariş numaralarını, telefon dahili hatlarını, timestamp'leri sürekli işaretlerdi. Gerçek bir checksum algoritması olan her PII kalıbı onu kullanıyor:
-
-- **TC Kimlik No** — gerçek 11 haneli Türkiye kimlik checksum algoritması (sadece hane-sayısı regex'i değil)
-- **Kredi kartı numaraları** — Luhn checksum
-- **IBAN** — ISO 7064 MOD97-10 checksum
-
-Rastgele 11 haneli bir sayının TC Kimlik checksum'ını tesadüfen geçme ihtimali kabaca 10'da 1 — tek başına regex çok daha gürültülü olurdu. Credential kalıpları (API key, JWT, private key) gerçek sağlayıcıya-özgü prefix/yapılara karşı eşleştiriliyor (`sk-`, `AKIA`, `ghp_`, `-----BEGIN...PRIVATE KEY-----`, JWT'nin üç-segmentli base64url şekli) — `secret-scanner`'ın kullandığı aynı düşük-yanlış-pozitif yaklaşım. Checksum doğrulayıcıları [`@guardbee/guard-core`](../guard-core/TR.md)'dan gelir ve `@guardbee/mcp-security-proxy` ile paylaşılır.
-
-**Bulgular gerçek değeri asla tam göstermez.** Bir bulgunun `maskedMatch`'i sadece ilk 3 ve son 2 karakteri gösterir (`sk-…wx`) — az önce yakaladığınız şeyi loglamak ya da göstermek amacı boşa çıkarırdı. Proxy'nin audit event'leri daha da ileri gider: hangi kalıbın tetiklendiğini ve nerede olduğunu kaydeder, eşleşen metni asla değil.
-
----
-
-## Özellikler
-
-- **13 kalıp, 4 kategori**: credential (9), financial-pii (2, checksum-validated), national-id (1, checksum-validated), contact-pii (2)
-- **Chat-body farkında** — OpenAI/Anthropic tarzı `messages[].content`'i (string ya da content-block array) ve `system` alanlarını anlıyor, sadece düz metni değil
-- monitor/redact/block politikalarıyla **canlı reverse-proxy modu** — sadece request inceleniyor, response dokunulmadan stream ediliyor
-- Maskelenmiş bulgular ve credential-içermeyen audit event'leri — araç sızıntının ikinci bir kopyası haline gelmiyor
-- SARIF 2.1.0 çıktısı — CI/CD entegrasyonu (GitHub Code Scanning vb.)
-- `guardbee.yml` ile config dosyası desteği
-- 29 unit test — checksum doğrulayıcıları bilinen-geçerli/bilinen-geçersiz test vektörlerine karşı doğrulandı, proxy her üç modda gerçek bir lokal HTTP client/server round trip'ine karşı (sadece in-process mock değil) test edildi
-
----
-
-## Hızlı Başlangıç
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -70,79 +29,141 @@ Rastgele 11 haneli bir sayının TC Kimlik checksum'ını tesadüfen geçme ihti
 }
 ```
 
-### CLI (CI/CD)
+**MCP istemcisi olmadan**
 
 ```bash
-npx @guardbee/mcp-prompt-leak-scanner scan ./prompt-fixtures --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-prompt-leak-scanner scan ./prompts
 ```
 
-### CLI (canlı proxy)
+Node.js 18 veya üstü gerekir.
 
-```bash
-npx @guardbee/mcp-prompt-leak-scanner proxy --upstream=https://api.openai.com --mode=block --fail-on-severity=critical
+## Deneyin
+
+Asistanınıza sorun:
+
+> ./prompts içindeki örnek isteklerde kişisel veri veya anahtar var mı?
+
+Şu dosya için:
+
+```json
+{"messages":[{"role":"user","content":"Customer jane@example.com paid with card 4111 1111 1111 1111"}]}
 ```
 
----
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
 
-## MCP Tools
+```
+🟠 [HIGH] Credit card number (financial-pii)
+   Location       : request.json:messages[0].content:1:42
+   Value          : 411…11 (masked)
 
-| Tool | Açıklama |
-|------|----------|
-| `scan_text` | Ham bir metin string'ini tarar |
-| `scan_messages` | OpenAI/Anthropic tarzı bir chat request body objesini tarar |
-| `scan_file` | Tek bir dosyayı tarar (düz metin, ya da bir JSON request-body fixture'ı — otomatik tespit edilir) |
-| `scan_directory` | Bir prompt log/fixture dizinini recursive tarar |
-| `list_patterns` | Desteklenen tüm kalıpları kategoriye göre listeler |
+🟡 [MEDIUM] Email address (contact-pii)
+   Location       : request.json:messages[0].content:1:10
+   Value          : jan…om (masked)
+```
 
----
+## Erişim ve gizlilik
 
-## Tespit Edilen Kalıplar
+| | |
+|---|---|
+| **Bağlandığı yerler** | Tarama sırasında hiçbir yer. Proxy yalnızca `--upstream` ile verdiğiniz adrese bağlanır. |
+| **Okudukları** | Gösterdiğiniz metin, dosya ve klasörler; CLI kullanırken bir de `guardbee.yml`. `node_modules`, `.git`, derleme çıktıları, ikili dosyalar ve 1 MB üstü dosyalar atlanır. |
+| **Değiştirdikleri** | Hiçbir şey. Sorunları bildirir, dosyalarınıza dokunmaz. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
-| Kategori | Kalıp | Önem |
+Bulgularda değerin ilk üç ve son iki karakteri görünür. Proxy'nin kaydında hangi kuralın nerede eşleştiği yazar, değer hiçbir zaman yazmaz.
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `scan_text` | Yapıştırdığınız metni kontrol etmek |
+| `scan_messages` | OpenAI veya Anthropic biçimindeki bir sohbet isteğini kontrol etmek |
+| `scan_file` | Metin ya da JSON, tek bir dosyayı kontrol etmek |
+| `scan_directory` | Prompt veya kayıt dosyalarından oluşan bir klasörü kontrol etmek |
+| `list_patterns` | Tanıdığı bütün veri türlerini görmek |
+
+## Neleri bulur
+
+**Kimlik bilgileri**
+
+| Bulgu | Önem | Anlamı |
 |---|---|---|
-| credential | OpenAI / Anthropic / Google / Stripe API key, AWS access key ID, GitHub PAT, Slack token, PEM private key block | critical |
-| credential | JWT | high |
-| financial-pii | Kredi kartı numarası (Luhn-validated) | high |
-| financial-pii | IBAN (mod-97 validated) | high |
-| national-id | TC Kimlik No (checksum-validated) | high |
-| contact-pii | Email adresi | medium |
-| contact-pii | Türkiye telefon numarası | medium |
+| `openai_api_key`, `anthropic_api_key`, `google_api_key` | Kritik | Yapay zekâ sağlayıcısının API anahtarı |
+| `aws_access_key_id`, `github_pat`, `slack_token`, `stripe_secret_key` | Kritik | AWS, GitHub, Slack veya Stripe anahtarı ya da token'ı |
+| `private_key_block` | Kritik | Özel anahtar |
+| `jwt_token` | Yüksek | Oturum token'ı (JWT) |
 
----
+**Kişisel ve finansal veriler**
 
-## Yapılandırma (`guardbee.yml`)
+| Bulgu | Önem | Anlamı |
+|---|---|---|
+| `tc_kimlik_no` | Yüksek | T.C. kimlik numarası |
+| `credit_card_number` | Yüksek | Kart numarası |
+| `iban` | Yüksek | Banka hesap numarası (IBAN) |
+| `email_address` | Orta | E-posta adresi |
+| `turkish_phone_number` | Orta | Türkiye telefon numarası |
+
+Kimlik, kart ve IBAN numaraları yalnızca kontrol haneleri geçerliyse bildirilir; bu yüzden sipariş numarası gibi değerler nadiren bulgu olur.
+
+## Çalışan bir uygulamayı koruyun
+
+Proxy'yi başlatın, sonra uygulamanızın temel adresini yapay zekâ sağlayıcısı yerine ona yönlendirin:
+
+```bash
+npx @guardbee/mcp-prompt-leak-scanner proxy --upstream=https://api.openai.com --mode=redact
+# Uygulamanızda: baseURL = http://localhost:8788
+```
+
+| Mod | Bulgu içeren prompt'a ne olur |
+|---|---|
+| `monitor` (varsayılan) | Değiştirilmeden gönderilir, bulgu kaydedilir |
+| `redact` | Değer `[REDACTED:<id>]` ile değiştirilip gönderilir |
+| `block` | Gönderilmez. Engellenecek en düşük seviyeyi `--fail-on-severity` belirler (varsayılan `high`) |
+
+`--port` portu değiştirir (varsayılan 8788). Sağlayıcının yanıtı, akış (streaming) dahil, değiştirilmeden iletilir.
+
+## CI'da kullanım
+
+```yaml
+name: prompt-leak-scanner
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-prompt-leak-scanner scan ./prompts --fail-on=high
+```
+
+| Seçenek | Varsayılan | Etkisi |
+|---|---|---|
+| `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`, `low`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
+| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
+
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+
+Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçenekler dosyadakilerin önüne geçer:
 
 ```yaml
 prompt-leak-scanner:
-  fail-on: high       # any | critical | high | medium | low | none
+  fail-on: high
   max-files: 5000
   exclude:
-    - "fixtures/known-safe/"
+    - ".test.ts"
+    - "fixtures/"
 ```
 
----
+## Sınırlar
 
-## Kısıtlamalar (bilinçli tasarım)
+- Proxy `messages[].content` ve `system` alanlarını okur. Araç tanımları gibi diğer alanlardaki veriler kontrol edilmez.
+- Ad, açık adres ve serbest metindeki diğer kişisel veriler tanınmaz.
+- Kaynak koddaki kalıplara bakar, kodunuzu çalıştırmaz. Her bulguyu düzeltmeden önce inceleyin; temiz bir raporu da kodun güvenli olduğunun kanıtı saymayın.
 
-- Proxy sadece **request** body'sini inceler; streaming SSE response'ları parse etmez ya da değiştirmez — bunlar dokunulmadan geçer.
-- Bir chat body'sinden sadece `messages[].content` (string ya da `{type:"text"}` content block'ları) ve üst-seviye `system` çıkarılır; bu şeklin dışındaki sağlayıcıya-özgü alanlar taranmaz.
-- Bu kalıp/checksum tabanlı bir tespit, genel amaçlı bir NER/PII modeli değil — bilinen yapısal bir kalıpla eşleşmeyen PII'yi (örn. serbest metindeki bir isim ya da adres) yakalamaz.
+## Yardım ve lisans
 
----
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-## Geliştirme
-
-```bash
-npm run build
-npm test             # 29 unit test
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/prompt-leak-scanner/LICENSE) © GuardBee

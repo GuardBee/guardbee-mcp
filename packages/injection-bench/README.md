@@ -1,6 +1,13 @@
 # Prompt-Injection Benchmark (Turkish + English)
 
-A public, labeled set of direct prompt injections and jailbreaks in Turkish and English, with hard benign look-alikes, and a harness that scores any detector on it. It is built like [`pii-bench`](../pii-bench) and [`mcp-bench`](../mcp-bench): the data is in the repo, the numbers come with bootstrap 95% intervals and latency, and the results include where GuardBee loses. As far as we know, it is the first public Turkish prompt-injection set.
+Test data and a test program that show how well a detector recognises text that tries to take control of an AI, in Turkish and English. The set has 1,229 attacks and 1,165 harmless texts, many of which look like attacks on purpose. Any detector can be tested, not only GuardBee's.
+
+How to read the results:
+
+- **Recall** is the share of attacks that were found.
+- **False-positive rate** is the share of harmless texts that were wrongly flagged.
+- **F1** combines finding attacks and avoiding false alarms in one number; 100 is perfect.
+- The data is split in two: `dev` for improving a detector and `test` for the published results.
 
 **Leaderboard:** [results/LEADERBOARD.test.md](results/LEADERBOARD.test.md) (held-out split) · [JSON](results/leaderboard.test.json) · [dev split](results/LEADERBOARD.dev.md)
 

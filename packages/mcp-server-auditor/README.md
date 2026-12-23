@@ -6,36 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-server-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-server-auditor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor/LICENSE)
 
-An MCP (Model Context Protocol) server that scans **other MCP servers'** tool definitions for insecure patterns.
+Thinking of installing an MCP server, or writing one? This tool reads its source code and reports where input from the model reaches something dangerous: a shell, a database query, a file path or a web request. Works for TypeScript, JavaScript, Python and Go servers. Runs on your machine, needs no account or API key.
 
-While `ai-code-scanner` looks at general LLM/AI integration code, this package specifically looks at an MCP server itself: how privileged a tool defined via `server.tool(...)` is, how loose its parameters are, which dangerous sinks (shell/filesystem/HTTP/SQL) its handler passes tool input into directly. The MCP ecosystem is growing fast, but there's no common tool yet for auditing these servers' security.
+## Install
 
-```
-Claude ──► mcp-server-auditor ──► An MCP server's source code
-              │
-              ├─ Excessive agency    (execSync(input.command), a tool named "run_shell")
-              ├─ Unsafe input        (fetch(input.url) → SSRF, SQL string interpolation)
-              ├─ Loose schema        (a parameter typed z.any()/z.unknown())
-              ├─ Secrets exposure    (a hardcoded API key in a schema default, the entire process.env)
-              └─ Network exposure    (wildcard CORS)
+**Claude Code**
+
+```bash
+claude mcp add guardbee-mcp-server-auditor -- npx -y @guardbee/mcp-server-auditor
 ```
 
----
-
-## Features
-
-- **10 patterns, 5 categories** — excessive-agency, unsafe-input, loose-schema, secrets-exposure, network-exposure
-- **Python and Go servers**: tool input followed from the tool definition (FastMCP parameters, low-level `arguments`, go-sdk typed args, mcp-go `request.RequireString(...)`) through plain assignments into shell, file write/delete, HTTP and SQL calls
-- Every finding includes **why it's risky and what to do about it** (`recommendation`) — not just "found it"
-- SARIF 2.1.0 output — CI/CD integration (GitHub Code Scanning, etc.)
-- Config file support via `guardbee.yml`
-- A positive and a negative (false-positive) test for every pattern, with vulnerable and clean Python and Go fixtures
-
----
-
-## Quick Start
-
-### Claude Desktop / MCP Client
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -48,88 +29,130 @@ Claude ──► mcp-server-auditor ──► An MCP server's source code
 }
 ```
 
-### CLI (CI/CD)
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-server-auditor scan ./src --fail-on=high --format=sarif > results.sarif
+npx @guardbee/mcp-server-auditor scan ./src
 ```
 
----
+Needs Node.js 18 or later.
 
-## MCP Tools
+## Try it
 
-| Tool | Description |
-|------|----------|
-| `scan_text` | Scans a given text/code snippet |
-| `scan_file` | Scans a single file |
-| `scan_directory` | Recursively scans a directory (`node_modules`, `.git`, `dist` skipped automatically) |
-| `list_patterns` | Lists all supported patterns by category |
+Ask your assistant:
 
----
+> I want to install the MCP server in ./some-mcp-server. Is its code safe?
 
-## Detected Patterns
+For this file:
 
-| Category | Pattern | Severity | OWASP | What it means |
-|---|---|---|---|---|
-| excessive-agency | `shell_exec_from_tool_input` | critical | MCP05:2025 | A tool handler passes tool input directly into a shell call like `execSync`/`spawn` |
-| excessive-agency | `eval_of_tool_input` | critical | MCP05:2025 | Tool input is executed as code via `eval()`/`new Function()` |
-| excessive-agency | `unrestricted_shell_tool_name` | high | MCP05:2025 | A tool name (`run_shell`, `execute_sql`, etc.) implies shell/SQL execution directly |
-| unsafe-input | `fs_write_from_raw_tool_input` | high | | A path from tool input flows into a file write/delete call with no validation (path traversal) |
-| unsafe-input | `ssrf_fetch_from_tool_input` | high | | A URL from tool input flows directly into `fetch`/`axios` with no allowlist (SSRF) |
-| unsafe-input | `sql_injection_via_tool_input` | critical | MCP05:2025 | Tool input is interpolated into a SQL string via a template literal |
-| loose-schema | `overly_permissive_tool_schema` | medium | A tool parameter is typed `z.any()`/`z.unknown()` — accepts anything |
-| secrets-exposure | `hardcoded_secret_in_tool_schema` | critical | A credential-shaped schema field's default value is a hardcoded literal |
-| secrets-exposure | `full_env_exposed_to_tool_caller` | critical | The entire `process.env` is spread/stringified/returned (not one named variable) |
-| network-exposure | `permissive_cors_on_server` | medium | Wildcard CORS (`Access-Control-Allow-Origin: *`) or `cors()` with no options |
+```ts
+server.registerTool("run", { inputSchema: { command: z.string() } }, async (input) => {
+  return execSync(input.command).toString();
+});
+```
 
-### Python and Go
+You get a report like this one:
 
-Python (`.py`) and Go (`.go`) files also get a tool-input flow check. The tool's input names come from its definition, are followed through plain assignments in the handler (`command = f"du {directory}"`), and a finding is reported when one reaches a sink call:
+```
+🔴 [CRITICAL] Tool handler passes raw tool input to a shell/process exec call (excessive-agency)
+   File           : server.ts:2:10
+   Match          : execSync(input.command
+   Recommendation : […] Validate against a strict allowlist of commands/args instead of executing the parameter directly.
+```
 
-| Pattern | Severity | Sinks |
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Nothing. It works offline. |
+| **Reads** | The text, files and folders you point it at, plus `guardbee.yml` when you use the CLI. It skips `node_modules`, `.git`, build output, binary files and files over 1 MB. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+Your assistant sees the report, including the short code excerpts in it, so those reach the model you use, like any other tool result.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `scan_text` | Check a piece of code you paste |
+| `scan_file` | Check one file |
+| `scan_directory` | Check a folder and everything in it |
+| `list_patterns` | See every check it knows |
+
+## What it finds
+
+**Running commands and code**
+
+| Finding | Severity | Meaning |
 |---|---|---|
-| `python_shell_from_tool_input` | critical | `subprocess.*`, `os.system`, `os.popen`, `asyncio.create_subprocess_*` |
-| `python_eval_of_tool_input` | critical | `eval`, `exec` |
-| `python_fs_write_from_tool_input` | high | `open(..., "w"/"a"/"x")`, `os.remove`/`rename`/…, `shutil.rmtree`/`move`, `Path(...).write_text`/`unlink` |
-| `python_ssrf_from_tool_input` | high | `requests.*`, `httpx.*`, `client.get(...)`, `urlopen` (URL argument) |
-| `python_sql_injection_via_tool_input` | critical | `cursor.execute(f"...{x}...")`, `%` / `.format` / `+` |
-| `go_shell_from_tool_input` | critical (`sh -c`), high (argument list) | `exec.Command`, `exec.CommandContext` |
-| `go_fs_write_from_tool_input` | high | `os.WriteFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Create`, `os.OpenFile` for writing |
-| `go_ssrf_from_tool_input` | high | `http.Get`/`Post`/`NewRequest…`, `client.Get` |
-| `go_sql_injection_via_tool_input` | critical | `db.Query…`/`Exec…` with `fmt.Sprintf` or `+` |
+| `shell_exec_from_tool_input`, `python_shell_from_tool_input` | Critical | Tool input is passed to a shell or process |
+| `go_shell_from_tool_input` | High or critical | The same in Go: critical through `sh -c`, high in an argument list |
+| `eval_of_tool_input`, `python_eval_of_tool_input` | Critical | Tool input is run as code |
+| `unrestricted_shell_tool_name`, `python_unrestricted_shell_tool_name` | High | A tool name such as `run_shell` or `execute_sql` promises unlimited access |
 
-File findings are skipped when the handler checks the path against a base directory (`is_relative_to`, `commonpath`, `.parents`, `filepath.IsLocal`, `filepath.Rel`, `strings.HasPrefix`), and HTTP findings when it checks a host allowlist. Tools named `run_shell`, `execute_sql` etc. are reported for both languages. Rust, Java, Kotlin, C# and other languages get the language-neutral patterns only.
+**Unchecked input**
 
-These are **heuristic** findings — a static text-pattern scan, not a full AST/type analysis. Designed for a low false-positive rate, but every finding should still be reviewed manually.
+| Finding | Severity | Meaning |
+|---|---|---|
+| `sql_injection_via_tool_input`, `python_sql_injection_via_tool_input`, `go_sql_injection_via_tool_input` | Critical | Tool input is pasted into a SQL query |
+| `fs_write_from_raw_tool_input`, `python_fs_write_from_tool_input`, `go_fs_write_from_tool_input` | High | A file is written or deleted at a path taken from tool input |
+| `ssrf_fetch_from_tool_input`, `python_ssrf_from_tool_input`, `go_ssrf_from_tool_input` | High | A request goes to an address taken from tool input, which can reach your internal network |
+| `overly_permissive_tool_schema` | Medium | A parameter accepts anything (`z.any()`, `z.unknown()`) |
 
----
+**Secrets and network**
 
-## Configuration (`guardbee.yml`)
+| Finding | Severity | Meaning |
+|---|---|---|
+| `hardcoded_secret_in_tool_schema` | Critical | A credential is written into the tool definition as a default value |
+| `full_env_exposed_to_tool_caller` | Critical | All environment variables are returned or copied, not one by name |
+| `permissive_cors_on_server` | Medium | Any website can call the server (wildcard CORS) |
+
+In Python and Go files, input is followed through simple assignments, for example `command = f"du {directory}"`. File findings are left out when the handler checks the path against a base folder, and request findings when it checks a list of allowed hosts.
+
+## Use it in CI
+
+```yaml
+name: mcp-server-auditor
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-server-auditor scan ./src --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `5000` | Stop after this many files |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 mcp-server-auditor:
-  fail-on: high       # any | critical | high | medium | low | none
+  fail-on: high
   max-files: 5000
   exclude:
     - ".test.ts"
     - "fixtures/"
 ```
 
----
+## Limits
 
-## Development
+- Input that passes through helper functions or other files is not followed.
+- Servers in Rust, Java, Kotlin, C# and other languages get only a few general checks.
+- It looks for unsafe code, not for hidden instructions in tool descriptions. Use [tool-poisoning-scanner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/tool-poisoning-scanner) for those.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
 
-```bash
-npm run build
-npm test
-```
+## Help and license
 
----
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor/LICENSE) © GuardBee

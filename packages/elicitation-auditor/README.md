@@ -6,47 +6,132 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-elicitation-auditor.svg)](https://www.npmjs.com/package/@guardbee/mcp-elicitation-auditor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/elicitation-auditor/LICENSE)
 
-An MCP server that scans MCP server source for **elicitation anti-patterns in the 2026-07-28 specification**.
+"Elicitation" is how an MCP server asks the user for something: either with a form that the MCP client can read, or by opening a web page that it cannot. This tool checks server source code for unsafe uses, such as asking for a password in a form. Runs on your machine, needs no account or API key.
 
-That revision deprecated sampling and roots. Elicitation is the remaining way a server asks the client for something. Form mode collects structured data through the client. URL mode sends the user to a page the client must not read. The spec draws a hard line between them.
+## Install
 
-```
-Claude ──► elicitation-auditor ──► MCP server source
-              │
-              ├─ form-secrets   (form mode asks for a password, API key, token, or card, or embeds a link)
-              ├─ url-binding    (URL mode opens a third-party /authorize endpoint directly)
-              ├─ url-exposure   (credential or email embedded in the elicitation URL)
-              ├─ transport      (cleartext http URL outside localhost)
-              ├─ identity       (a form answer is treated as who the user is)
-              └─ completion     (the result is used without checking decline or cancel)
+**Claude Code**
+
+```bash
+claude mcp add guardbee-elicitation-auditor -- npx -y @guardbee/mcp-elicitation-auditor
 ```
 
-## What it flags
+**Claude Desktop, Cursor and other MCP clients**
 
-- **Form-mode secrets.** `elicitInput` / `ctx.elicit` / `elicitation/create` with mode omitted or `form`, whose schema asks for `password`, `apiKey`, `access_token`, `cvv`, and the same family. A name and email form is allowed by the spec and is not flagged. `secretQuestion` is not treated as `secret`.
-- **Direct third-party authorize.** URL mode whose `url` path contains `authorize`, `oauth`, or `oauth2`, unless the path goes through your own `/connect` route. That is the forwarded-link phishing case in the spec: the user who opens the link must be checked against the MCP user before any redirect.
-- **Credential or personal data in the URL.** Query keys such as `access_token`, `code`, or `email`. The URL is shown to the MCP client.
-- **Cleartext HTTP**, except `localhost` and `127.0.0.1`.
-- **Clickable URL in a form.** A form message or field description that contains an `http` link. The spec says that link belongs in URL mode.
-- **Form answer used as identity.** The submitted email or username is passed to `findUser`, `loginAs`, or assigned to `req.user`, with no comparison to the token `sub` claim.
-- **Ignored decline/cancel.** Code reads `.content` and never looks at `.action`, `decline`, or `cancel`. Checking `action !== "accept"` is enough. Sending the email as a notification address is not treated as an identity check.
+```json
+{
+  "mcpServers": {
+    "guardbee-elicitation-auditor": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-elicitation-auditor"]
+    }
+  }
+}
+```
+
+**Without an MCP client**
+
+```bash
+npx @guardbee/mcp-elicitation-auditor scan ./src
+```
+
+Needs Node.js 18 or later.
+
+## Try it
+
+Ask your assistant:
+
+> Does the MCP server in ./src ask users for information safely?
+
+For this file:
+
+```ts
+const answer = await server.elicitInput({
+  message: "Sign in to continue",
+  requestedSchema: { type: "object", properties: { apiKey: { type: "string" } } },
+});
+```
+
+You get a report like this one:
+
+```
+🔴 [CRITICAL] Form-mode elicitation asks for a secret or payment credential (form-secrets)
+   File           : elicit.ts:3:51
+   Match          : apiKey:
+   Recommendation : The MCP spec forbids form-mode elicitation for passwords, API keys, access tokens, and payment credentials. […]
+```
+
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Nothing. It works offline. |
+| **Reads** | The text, files and folders you point it at, plus `guardbee.yml` when you use the CLI. It skips `node_modules`, `.git`, build output, binary files and files over 1 MB. |
+| **Changes** | Nothing. It reports problems and leaves your files as they are. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+Your assistant sees the report, including the short code excerpts in it, so those reach the model you use, like any other tool result.
 
 ## Tools
 
-| Tool | Purpose |
+| Tool | Use it to |
 |---|---|
-| `scan_text` | Scan a source string |
-| `scan_file` | Scan one file |
-| `scan_directory` | Recursive scan |
-| `list_patterns` | List the checks |
+| `scan_text` | Check a piece of code you paste |
+| `scan_file` | Check one file |
+| `scan_directory` | Check a folder and everything in it |
+| `list_patterns` | See every check it knows |
 
-## CLI
+## What it finds
 
+**Forms**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `form_mode_secret` | Critical | A form asks for a password, API key, token or card number. The client can read and log it |
+| `form_clickable_url` | Medium | A form contains a link. Links belong in URL mode |
+
+**Web pages (URL mode)**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `url_third_party_authorize` | Critical | The page is another service's login address, opened directly. An attacker can forward such a link to a victim. Send users through your own page first and check who they are |
+| `url_embeds_credential` | Critical | The address contains a token or code, and the client can see it |
+| `url_embeds_pii` | High | The address contains personal data such as an email |
+| `elicitation_url_not_https` | Medium | The address uses plain HTTP (localhost is allowed) |
+
+**Handling the answer**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `client_asserted_identity` | High | The email or name typed into a form is treated as proof of who the user is |
+| `ignored_decline` | High | The code uses the answer without checking whether the user declined or cancelled |
+
+The checks follow the MCP specification of 28 July 2026. Asking for a name or email in a form is allowed and is not reported.
+
+## Use it in CI
+
+```yaml
+name: elicitation-auditor
+on: [pull_request]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-elicitation-auditor scan ./src --fail-on=high
 ```
-npx @guardbee/mcp-elicitation-auditor scan <path> [--fail-on=any] [--format=text|json|sarif]
-```
 
-`guardbee.yml`:
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `5000` | Stop after this many files |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 elicitation-auditor:
@@ -54,10 +139,16 @@ elicitation-auditor:
   max-files: 5000
   exclude:
     - ".test.ts"
+    - "fixtures/"
 ```
 
-No API key. Static analysis only.
+## Limits
 
-## Feedback
+- Identity or cancellation checks made in another file are not seen.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
 
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+## Help and license
+
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/elicitation-auditor/LICENSE) © GuardBee

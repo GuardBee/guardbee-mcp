@@ -4,32 +4,21 @@
 
 [![npm version](https://img.shields.io/npm/v/@guardbee/mcp-compliance-checker.svg)](https://www.npmjs.com/package/@guardbee/mcp-compliance-checker)
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-compliance-checker.svg)](https://www.npmjs.com/package/@guardbee/mcp-compliance-checker)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/compliance-checker/LICENSE)
 
-KVKK, GDPR ve CCPA uyum kontrollerini GuardBee API ile çalıştıran, gizlilik politikalarını analiz eden ve yasal gereksinimleri karşılaştıran MCP sunucusu. Üç araç API anahtarı gerektirmeden çalışır.
+Bir web sitesini KVKK, GDPR (AB) ve CCPA (Kaliforniya) açısından kontrol etmenize yardım eder. Beş aracından üçü hesap olmadan ücretsizdir: gizlilik politikasını inceler, her yasanın ne istediğini listeler ve yasaları karşılaştırır. Diğer ikisi web sitesini tarar ve GuardBee API anahtarı ister.
 
-> **GuardBee API anahtarı** `check_compliance` ve `get_compliance_findings` araçları için gereklidir. [app.guardbee.ai/developers](https://app.guardbee.ai/developers) adresinden alın.
+## Kurulum
 
----
+Yalnızca ücretsiz araçları kullanacaksanız anahtarı yazmayın. Tarama araçları için [app.guardbee.ai/developers](https://app.guardbee.ai/developers) adresinde bir anahtar oluşturun.
 
-## Özellikler
-
-- **KVKK / GDPR / CCPA Taraması** — GuardBee API ile uyum odaklı tarama başlatır ve bulguları getirir
-- **Gizlilik Politikası Analizi** — URL'den politika metnini çeker; 10 uyum sinyali, puan (0-100) ve harf notu
-- **Çerez Banner Tespiti** — OneTrust, Cookiebot, Axeptio ve 10+ CMP platform tespiti
-- **Gereksinim Kataloğu** — KVKK (9), GDPR (8), CCPA (4) yasal madde referanslarıyla 21 gereksinim
-- **Çerçeve Karşılaştırması** — KVKK / GDPR / CCPA arasındaki ortak ve farklı maddeler
-- **API Anahtarsız Araçlar** — `analyze_privacy_policy`, `list_requirements`, `compare_frameworks` çevrimdışı çalışır
-
----
-
-## Hızlı Başlangıç
+**Claude Code**
 
 ```bash
-npm install -g @guardbee/mcp-compliance-checker
+claude mcp add guardbee-compliance-checker --env GUARDBEE_API_KEY=gb_... -- npx -y @guardbee/mcp-compliance-checker
 ```
 
-`claude_desktop_config.json` dosyasına ekleyin:
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -37,115 +26,75 @@ npm install -g @guardbee/mcp-compliance-checker
     "guardbee-compliance-checker": {
       "command": "npx",
       "args": ["-y", "@guardbee/mcp-compliance-checker"],
-      "env": {
-        "GUARDBEE_API_KEY": "gb_..."
-      }
+      "env": { "GUARDBEE_API_KEY": "gb_..." }
     }
   }
 }
 ```
 
-API anahtarınızı [app.guardbee.ai/developers](https://app.guardbee.ai/developers) adresinden alın.
+Node.js 18 veya üstü gerekir.
 
----
+## Deneyin
 
-## MCP Tools
+Asistanınıza sorun:
 
-| Tool | API Anahtarı | Açıklama |
-|------|:------------:|----------|
-| `check_compliance` | Gerekli | Bir URL için uyum taraması başlatır (KVKK/GDPR/CCPA) |
-| `get_compliance_findings` | Gerekli | Tarama bulgularını çerçeve ve severity filtresiyle getirir |
-| `analyze_privacy_policy` | Hayır | Gizlilik politikası URL'sini analiz eder; puan, not ve eksik maddeler |
-| `list_requirements` | Hayır | Desteklenen çerçeveler için yasal gereksinimleri listeler |
-| `compare_frameworks` | Hayır | KVKK, GDPR ve CCPA arasındaki benzerlikleri ve farklılıkları karşılaştırır |
+> https://example.com/privacy adresindeki gizlilik politikasında ne eksik?
+>
+> KVKK web sitemden ne istiyor?
+>
+> KVKK ile GDPR arasındaki farklar neler?
 
-### Örnek Kullanım
-
-Claude'a şunu sorabilirsiniz:
-
-> "example.com'un KVKK uyumunu kontrol et"
-
-> "GDPR gereksinimlerini listele"
-
-> "KVKK ile GDPR arasındaki farkları karşılaştır"
-
-> "https://example.com/privacy adresindeki gizlilik politikasını analiz et"
-
-### Örnek Çıktı
+Gizlilik politikası incelemesi şöyle görünür (kısaltılmış; araç çıktısı İngilizcedir):
 
 ```
-Privacy Policy Analysis: https://example.com/privacy
-──────────────────────────────────────────────────────
 Score : 72/100  Grade: C
-
 ✅ Data controller identity disclosed
-✅ Purpose of processing stated
 ✅ Retention periods mentioned
-✅ Cookie policy present
 ❌ Legal basis for processing not stated
 ❌ Data subject rights not listed (access, erasure, portability)
-❌ International transfer safeguards missing
-❌ Contact information for DPO missing
-
-Recommendation: Add legal basis statements and data subject rights section.
 ```
 
----
+## Erişim ve gizlilik
 
-## Desteklenen Çerçeveler
+| | |
+|---|---|
+| **Bağlandığı yerler** | Gizlilik politikasını okumak için adını verdiğiniz site. Yalnızca iki tarama aracı için `app.guardbee.ai`; başka bir adres kullanmak için `GUARDBEE_BASE_URL` ayarlayın. |
+| **Okudukları** | `GUARDBEE_API_KEY` ve `GUARDBEE_BASE_URL` değişkenleri. Dosya okumaz. |
+| **Değiştirdikleri** | Bilgisayarınızda hiçbir şey. `check_compliance`, GuardBee çalışma alanınızda bir tarama oluşturur. |
+| **GuardBee'ye gönderdikleri** | Yalnızca tarama araçlarını kullandığınızda: taranacak adres ve filtreleriniz. Kullanım telemetrisi yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
-| Çerçeve | Gereksinim Sayısı | Tarama Senaryosu |
-|---------|:-----------------:|-----------------|
-| KVKK | 9 | `kvkkFocus` |
-| GDPR | 8 | `gdprFocus` |
-| CCPA | 4 | `ccpaFocus` |
+Gizlilik politikaları doğrudan bilgisayarınızdan okunur, GuardBee'ye gönderilmez.
 
----
+## Araçlar
 
-## Gizlilik Politikası Puanlaması
+| Araç | Ne için kullanılır |
+|---|---|
+| `analyze_privacy_policy` | Gizlilik politikasını puanlamak ve eksiklerini görmek. Anahtar gerekmez |
+| `list_requirements` | Bir yasanın ne istediğini madde numaralarıyla görmek. Anahtar gerekmez |
+| `compare_frameworks` | Üç yasayı karşılaştırmak. Anahtar gerekmez |
+| `check_compliance` | Bir siteyi yasalardan birine göre taramak. Anahtar gerekir |
+| `get_compliance_findings` | O taramanın sonuçlarını okumak. Anahtar gerekir |
 
-`analyze_privacy_policy` aracı politika metninde 10 sinyal arar:
+## Gizlilik politikası nasıl puanlanır
 
-| Sinyal | Açıklama |
-|--------|----------|
-| Veri sorumlusu kimliği | Şirket/kuruluş adı belirtilmiş |
-| İşleme amacı | Kişisel verinin neden toplandığı |
-| Hukuki dayanak | GDPR Art. 6 / KVKK Md. 5 referansı |
-| Saklama süreleri | Verinin ne kadar tutulacağı |
-| İlgili kişi hakları | Erişim, silme, taşınabilirlik, itiraz |
-| İletişim / DPO | Veri sorumlusuna ulaşma bilgisi |
-| Çerez politikası | Çerezler ve izleme teknolojileri |
-| Üçüncü taraf paylaşımı | Veri paylaşılan taraflar |
-| Güvenlik önlemleri | Teknik/idari tedbirler |
-| Uluslararası transfer | Yurt dışı aktarım güvenceleri |
+Metinde on konu aranır: veriden kimin sorumlu olduğu, neden toplandığı, hukuki dayanağı, ne kadar saklandığı, kişilerin hakları, iletişim bilgisi veya veri koruma görevlisi, çerezler, başkalarıyla paylaşım, güvenlik önlemleri ve yurt dışına aktarım.
 
-**Notlar:** A (90-100) · B (75-89) · C (60-74) · D (45-59) · F (0-44)
+| Not | Puan |
+|---|---|
+| A | 90-100 |
+| B | 75-89 |
+| C | 60-74 |
+| D | 45-59 |
+| F | 45'in altı |
 
----
+## Sınırlar
 
-## Ortam Değişkenleri
+- **Bu, hukuki tavsiye değildir.** Puan, konulardan söz edilip edilmediğini gösterir; metnin doğru veya yeterli olduğunu göstermez. Güvenmeden önce bir avukata danışın.
+- JavaScript ile yüklenen ya da PDF olan bir politika okunamayabilir.
 
-| Değişken | Açıklama |
-|----------|----------|
-| `GUARDBEE_API_KEY` | GuardBee API anahtarı (check_compliance ve get_compliance_findings için zorunlu) |
-| `GUARDBEE_BASE_URL` | Özel endpoint (varsayılan: `https://app.guardbee.ai`) |
+## Yardım ve lisans
 
----
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
 
-## Geliştirme
-
-```bash
-npm install
-npm test          # unit testler
-npm run build     # TypeScript derleme
-```
-
----
-
-## Lisans
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Geri bildirim
-
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/compliance-checker/LICENSE) © GuardBee

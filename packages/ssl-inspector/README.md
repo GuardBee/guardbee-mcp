@@ -6,29 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-ssl-inspector.svg)](https://www.npmjs.com/package/@guardbee/mcp-ssl-inspector)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/ssl-inspector/LICENSE)
 
-An MCP server that inspects TLS certificates, cipher suites, and protocol configuration for any domain. Uses Node.js's built-in `tls` module — no external dependencies.
+Check a site's TLS setup from your AI assistant or your CI: is the certificate valid, when does it expire, and does the server still accept old protocols or weak ciphers? Runs on your machine, needs no account or API key.
 
----
+## Install
 
-## Features
-
-- **Certificate Inspection** — validity, days until expiry, SHA-256 fingerprint, SANs, issuer chain
-- **Protocol Check** — TLS 1.0/1.1 deprecation warning, SSLv2/v3 critical warning
-- **Cipher Analysis** — detects NULL, EXPORT, RC4, DES, 3DES, anonymous ciphers
-- **HSTS Check** — `Strict-Transport-Security` header, max-age, includeSubdomains
-- **Bulk Scanning** — scans N domains in parallel
-- **Certificate Expiry Monitoring** — 🚨 / ⚠️ / ✅ icons for upcoming expirations
-- **12 Unit Tests** — pure logic tests, no network connection required
-
----
-
-## Quick Start
+**Claude Code**
 
 ```bash
-npm install -g @guardbee/mcp-ssl-inspector
+claude mcp add guardbee-ssl-inspector -- npx -y @guardbee/mcp-ssl-inspector
 ```
 
-Add to `claude_desktop_config.json`:
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -41,192 +29,140 @@ Add to `claude_desktop_config.json`:
 }
 ```
 
----
-
-## MCP Tools
-
-| Tool | Description |
-|------|----------|
-| `inspect_ssl` | Full TLS inspection for a single domain (cert + cipher + protocol + HSTS) |
-| `inspect_ssl_bulk` | Inspects multiple domains in parallel |
-| `check_cert_expiry` | Checks certificate expiry dates for N domains |
-| `get_cert_info` | Detailed certificate info for a domain (fingerprint, SAN, chain, serial number) |
-
-### Internal hosts
-
-The MCP server connects only to public addresses. Loopback and private addresses (`localhost`, `10.0.0.0/8`, `192.168.0.0/16` and the like) are refused, whether named directly or reached through a name that resolves to one. This stops a client from making the server connect into the network it runs in. To inspect internal services, set `GUARDBEE_SSL_ALLOW_PRIVATE=1` in the server's `env`. Link-local addresses, where cloud metadata answers, and unspecified and reserved addresses are always refused. The CLI runs for the person who started it, so it reaches private addresses without the setting.
-
-### Example Usage
-
-You can ask Claude:
-
-> "Is example.com's SSL certificate valid?"
-
-> "When do these domains' certificates expire: example.com, api.example.com, shop.example.com"
-
-> "Is example.com using a weak cipher suite?"
-
-### Example Output
-
-```
-┌─ example.com:443
-│  Protocol  : TLSv1.3
-│  Cipher    : TLS_AES_256_GCM_SHA384 (256 bit)
-│  Chain     : depth=2 valid=yes
-│  Cert CN   : example.com
-│  Validity  : Mar 15 2024 → Jun 13 2024 (expires in 45 days)
-│  SANs      : example.com, www.example.com
-│  Issuer    : Let's Encrypt
-│  SHA-256   : AA:BB:CC:DD:...
-│  HSTS      : enabled (max-age=31536000, includeSubdomains)
-│  ✅ No security issues found
-```
-
----
-
-## Security Findings
-
-| Finding | Severity | Description |
-|-------|----------|----------|
-| `CERT_EXPIRED` | 🔴 Critical | Certificate has expired |
-| `CERT_EXPIRY_CRITICAL` | 🔴 Critical | < 7 days remaining |
-| `CERT_EXPIRY_SOON` | 🟠 High | < 21 days remaining (ACME clients renew at 30: renewal is failing) |
-| `CERT_EXPIRY_WARN` | 🟡 Medium | < 30 days remaining |
-| `HOSTNAME_MISMATCH` | 🔴 Critical | The certificate is not valid for the host |
-| `CERT_REVOKED` | 🔴 Critical | The certificate has been revoked |
-| `CERT_SELF_SIGNED` | 🟠 High | Self-signed certificate |
-| `CERT_CHAIN_INCOMPLETE` | 🟠 High | The server does not send its intermediate certificate |
-| `CERT_CHAIN_INVALID` | 🟠 High | Other chain validation error |
-| `WEAK_KEY` | 🟠 High / 🔴 Critical | RSA key under 2048 bits (critical under 1024), EC key under 256 bits |
-| `WEAK_SIGNATURE` | 🟠 High | Leaf or intermediate signed with SHA-1 or MD5 |
-| `CERT_NO_SAN` | 🟡 Medium | No Subject Alternative Name |
-| `DEPRECATED_PROTOCOL` | 🟠 High | The server still accepts TLS 1.0 or 1.1 (probe) |
-| `OBSOLETE_PROTOCOL` | 🔴 Critical | SSLv2 or SSLv3 |
-| `WEAK_CIPHER` | 🔴 Critical / 🟠 High | Accepts NULL/EXPORT/RC4 (critical) or 3DES (high) suites (probe) |
-| `WEAK_DH` | 🟠 High / 🔴 Critical | Diffie-Hellman group under 2048 bits (critical under 1024) (probe) |
-| `NO_FORWARD_SECRECY` | 🟡 Medium | Accepts RSA key exchange ciphers (probe) |
-| `NO_HSTS` | 🟡 Medium | No HSTS header found |
-| `HSTS_SHORT_MAX_AGE` | 🔵 Low | max-age < 15552000s |
-| `NO_TLS13` | 🔵 Low | TLS 1.3 not supported (probe) |
-| `NO_OCSP_STAPLING` | 🔵 Low | No stapled OCSP response |
-| `NO_CAA` | 🔵 Low | No CAA DNS record for the domain or a parent |
-
-**Probes.** One default handshake lands on the best protocol and cipher both sides share, so a server that *also* accepts TLS 1.0 or RSA key exchange looks fine. `inspect_ssl` and the CLI therefore make a few extra handshakes, each offering only the thing under test (TLS 1.0, TLS 1.1, TLS 1.3, RSA key exchange, DHE, weak cipher families). Weak families the runtime's own OpenSSL cannot offer (Node 22 builds have no 3DES/RC4/EXPORT) are listed as *not tested* rather than passed. `--no-probes` / `probes: false` skips them; `inspect_ssl_bulk` leaves them off unless asked.
-
----
-
-## CLI — CI/CD Integration
-
-In addition to MCP server mode, this can also be used directly as a CLI:
+**Without an MCP client**
 
 ```bash
-# Full TLS inspection for a single domain
 npx @guardbee/mcp-ssl-inspector inspect example.com
-
-# Multiple domains
-npx @guardbee/mcp-ssl-inspector inspect example.com api.example.com shop.example.com
-
-# Custom port
-npx @guardbee/mcp-ssl-inspector inspect example.com:8443
-
-# Certificate expiry check
-npx @guardbee/mcp-ssl-inspector expiry example.com api.example.com
-
-# Fail only on critical
-npx @guardbee/mcp-ssl-inspector inspect example.com --fail-on=critical
-
-# JSON output
-npx @guardbee/mcp-ssl-inspector inspect example.com --format=json
 ```
 
-**Exit codes:** `0` = no issues · `1` = findings above threshold / expired cert · `2` = error
+Needs Node.js 18 or later.
 
-### Configuration via guardbee.yml
+## Try it
 
-Create a `guardbee.yml` at your project root to persist CLI flags. CLI flags always override file settings.
+Ask your assistant:
+
+> Is guardbee.ai's certificate valid, and does the server accept anything outdated?
+
+You get a report like this one (shortened):
+
+```
+┌─ guardbee.ai:443
+│  Protocol  : TLSv1.3
+│  Chain     : depth=3 valid=yes
+│  Accepts   : TLS 1.2, TLS 1.3
+│  Validity  : Dec  4 12:55:54 2026 GMT → Mar  4 12:55:53 2027 GMT (expires in 71 days)
+│  HSTS      : enabled (max-age=63072000, includeSubdomains)
+│  ⚠️  2 issue(s) found:
+│    [LOW] The server does not staple an OCSP response (clients must ask the CA themselves)
+│    [LOW] No CAA DNS record: any certificate authority may issue certificates for this domain
+```
+
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Only the hosts you name, plus your DNS resolver. It makes TLS handshakes and one HTTPS `HEAD` request to read the HSTS header. |
+| **Reads** | `guardbee.yml` in the current folder or up to four folders above it, when you use the CLI. |
+| **Changes** | Nothing, on your machine or on the server it checks. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+The MCP server refuses private addresses such as `localhost`, `10.0.0.0/8` and `192.168.0.0/16`, even when a public name resolves to one, so nobody can use it to reach into your network. To check internal services, set `GUARDBEE_SSL_ALLOW_PRIVATE=1` in the server's `env`. Cloud metadata addresses are always refused. The CLI can reach private addresses without the setting, because you run it yourself.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `inspect_ssl` | Check one host in full: certificate, protocols, ciphers and HSTS |
+| `inspect_ssl_bulk` | Check several hosts at once |
+| `check_cert_expiry` | See when the certificates of several hosts expire |
+| `get_cert_info` | Read one certificate's details: names, issuer, serial number, fingerprint |
+
+A normal connection only shows the best protocol both sides support, so a server that *also* accepts TLS 1.0 looks fine. `inspect_ssl` therefore makes about eight extra handshakes, each offering one outdated option. `inspect_ssl_bulk` skips them unless you ask for them with `probes: true`.
+
+## What it finds
+
+**Certificate**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `CERT_EXPIRED` | Critical | The certificate has expired |
+| `CERT_EXPIRY_CRITICAL` | Critical | Less than 7 days left |
+| `CERT_EXPIRY_SOON` | High | Less than 21 days left. Automatic renewal usually happens at 30, so it is probably failing |
+| `CERT_EXPIRY_WARN` | Medium | Less than 30 days left |
+| `HOSTNAME_MISMATCH` | Critical | The certificate is for another name |
+| `CERT_REVOKED` | Critical | The issuer has revoked it |
+| `CERT_SELF_SIGNED` | High | Browsers will not trust it |
+| `CERT_CHAIN_INCOMPLETE` | High | The server does not send its intermediate certificate |
+| `CERT_CHAIN_INVALID` | High | The chain fails for another reason |
+| `WEAK_KEY` | High or critical | RSA under 2048 bits (critical under 1024) or EC under 256 |
+| `WEAK_SIGNATURE` | High | Signed with SHA-1 or MD5 |
+| `CERT_NO_SAN` | Medium | The certificate lists no host names |
+
+**Server configuration**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `OBSOLETE_PROTOCOL` | Critical | Uses SSLv2 or SSLv3 |
+| `DEPRECATED_PROTOCOL` | High | Accepts TLS 1.0 or 1.1 |
+| `WEAK_CIPHER` | High or critical | Accepts NULL, EXPORT or RC4 (critical) or 3DES (high) |
+| `WEAK_CIPHER_STRENGTH` | High | The negotiated cipher uses a key under 128 bits |
+| `WEAK_DH` | High or critical | Diffie-Hellman group under 2048 bits (critical under 1024) |
+| `NO_FORWARD_SECRECY` | Medium | Accepts RSA key exchange, so a stolen key can decrypt recorded traffic |
+| `NO_HSTS` | Medium | Browsers are not told to always use HTTPS |
+| `HSTS_SHORT_MAX_AGE` | Low | HSTS lasts less than 180 days |
+| `NO_TLS13` | Low | TLS 1.3 is not supported |
+| `NO_OCSP_STAPLING` | Low | Clients must ask the issuer about revocation themselves |
+| `NO_CAA` | Low | Any certificate authority may issue for the domain |
+
+**Connection**
+
+| Finding | Severity | Meaning |
+|---|---|---|
+| `CONNECTION_ERROR`, `TIMEOUT` | High | The host could not be checked |
+| `ADDRESS_REFUSED` | High | The address is private or reserved, so no connection was made |
+
+## Use it in CI
+
+```yaml
+name: Certificates
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays at 09:00
+
+jobs:
+  tls:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx -y @guardbee/mcp-ssl-inspector inspect example.com api.example.com --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `high` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low` |
+| `--port=<n>` | `443` | Port for hosts given without one. `example.com:8443` also works |
+| `--no-probes` | off | Skip the extra handshakes |
+| `--format=json` | `text` | Machine-readable output |
+
+`expiry` instead of `inspect` checks only the dates. Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+You can keep the settings in `guardbee.yml`; command-line options win over it:
 
 ```yaml
 ssl-inspector:
-  fail-on: high          # critical | high | medium | low
-  port: 443
-  hosts:                 # used when no domain is given on the CLI
+  fail-on: high
+  hosts:
     - example.com
     - api.example.com
-    - shop.example.com
 ```
 
-See [`guardbee.example.yml`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/ssl-inspector/guardbee.example.yml) for a sample file.
+## Limits
 
-### GitHub Actions — Post-Deployment Check
+- It checks TLS on the ports you name. It does not scan for open ports or test the application behind them.
+- Node.js 22 cannot offer 3DES, RC4 or EXPORT ciphers, so it cannot test for them. The report lists these under `Not tested` instead of calling them safe.
 
-```yaml
-name: SSL Check
-on:
-  workflow_run:
-    workflows: ["Deploy"]
-    types: [completed]
+## Help and license
 
-jobs:
-  ssl-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Inspect SSL certificate
-        run: npx @guardbee/mcp-ssl-inspector inspect ${{ vars.DOMAIN }} --fail-on=high
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
 
-      - name: Check cert expiry (warn if < 30 days)
-        run: npx @guardbee/mcp-ssl-inspector expiry ${{ vars.DOMAIN }}
-```
-
-### Scheduled Expiry Monitor
-
-```yaml
-name: Cert Expiry Monitor
-on:
-  schedule:
-    - cron: "0 9 * * 1"  # Every Monday at 09:00
-
-jobs:
-  expiry:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check certificate expiry dates
-        run: |
-          npx @guardbee/mcp-ssl-inspector expiry \
-            example.com \
-            api.example.com \
-            shop.example.com \
-            --format=json
-```
-
-### GitLab CI
-
-```yaml
-ssl-inspect:
-  image: node:20
-  script:
-    - npx @guardbee/mcp-ssl-inspector inspect $DOMAIN --fail-on=high
-  environment:
-    name: production
-  only:
-    - main
-```
-
----
-
-## Development
-
-```bash
-npm install
-npm test          # 12 unit tests
-npm run build     # TypeScript compile
-```
-
----
-
-## License
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## Feedback
-
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/ssl-inspector/LICENSE) © GuardBee

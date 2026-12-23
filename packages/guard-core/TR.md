@@ -2,54 +2,87 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-Diğer GuardBee MCP paketlerinin kullandığı ortak dedektörler. Kendi başına bir MCP server değil, sadece bir kütüphane — bu paketi doğrudan kurmanız gerekmez.
+[![npm version](https://img.shields.io/npm/v/@guardbee/guard-core.svg)](https://www.npmjs.com/package/@guardbee/guard-core)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/guard-core.svg)](https://www.npmjs.com/package/@guardbee/guard-core)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/guard-core/LICENSE)
 
-Amacı, aynı kuralın her yerde çalışması: bir kalıbı raporlayan statik tarayıcı ile onu çalışma anında engelleyen proxy tek bir uygulamayı kullanır.
+Diğer GuardBee paketlerinin ortak kullandığı algılama kuralları: kişisel verileri bulup maskeler, parola ve API anahtarlarını bulur, gizli talimatları tanır ve bir aracın neler yapabildiğini söyler. Geliştiriciler için bir kütüphanedir, MCP sunucusu değildir. Diğer paketleri kullanmak için kurmanız gerekmez.
 
-## İçinde neler var
+## Kurulum
 
-| Export | Kullanan | Amaç |
-|---|---|---|
-| `maskPiiInText`, `maskPiiInValue`, `PII_PATTERNS` | security-proxy | Tool sonuçlarında TC Kimlik No, VKN, IBAN, kart, telefon, e-posta, sağlayıcı API key'leri, özel anahtarlar, bağlantı dizeleri ve JWT'leri maskeler; isteğe bağlı bir replacer eşleşmeleri token'a çevirir |
-| `SpanLookup`, `ModelDetector`, `MODEL_PII` | @guardbee/ner, pii-bench | Bir modelin bulduklarını (`@guardbee/ner` ile kişi adları) aynı geçişte maskeler. Önce model metinler üzerinde çalıştırılır, sonra sonuçlar bir arama fonksiyonu olarak `maskPiiInText`'in beşinci argümanına verilir. Bu fonksiyon sonucu olmayan bir metin için hata fırlatmalı, böylece taranmamış bir metin asla temiz kabul edilmez. `person_name`, `ALL`, `KVKK` ve `IDENTITY` presetlerinde bir dedektör adı; arama fonksiyonu verilmezse hiçbir şey bulmaz |
-| `SPECIAL_CATEGORIES`, `KVKK_SENSITIVE` preset'i | security-proxy, pii-bench | Dokuz KVKK m.6 özel nitelikli kategori (sağlık, din ve inanç, etnik köken, siyasi düşünce, sendika üyeliği, ceza mahkûmiyeti, cinsel hayat, biyometrik, genetik). Her kategori için bir terim listesi var. Terimler yalnızca metin bir kişiyle ilgiliyse maskelenir: arama fonksiyonundan gelen bir isim, kişisel bir tanımlayıcı ya da birini işaret eden bir sözcük. İsteğe bağlıdır: `KVKK_SENSITIVE` (`KVKK` ve bunlar) dışında hiçbir presette yoktur, `include` ile adıyla da açılabilir |
-| `SECRET_RULES` | secret-scanner, security-proxy | 76 secret kuralı (sağlayıcı anahtar ve token'ları — bulut, AI sağlayıcıları, geliştirici araçları, SaaS, Türk ödeme ve SMS sağlayıcıları — özel anahtarlar, bağlantı dizeleri, JWT). Tarayıcı hepsini raporlar; proxy `broad` işaretli olmayan 66'sini maskeler |
-| `isValidTcKimlik`, `isValidVkn`, `isValidIban`, `isValidLuhn`, `isValidTrPhone` | security-proxy, prompt-leak-scanner | Regex eşleşmesinden sonra doğrulama |
-| `INJECTION_RULES`, `findInjections` | prompt-injection-scanner, security-proxy | İngilizce ve Türkçe 27 injection kuralı, base64 çözme dahil; tarayıcı 17 kesin kuralı kullanır |
-| `scanForPromptInjection`, `scanToolResult` | security-proxy | Kesin bir high/critical kuralda engeller, geri kalan her şeyde uyarır |
-| `gatewayPolicySchema`, `validatePolicy`, `policyShape` | security-proxy, app.guardbee.ai | Gateway politika belgesi (etiketler, kurallar, taint, onay, varsayılanlar, interceptor'lar). Dashboard bir düzenlemeyi kaydetmeden önce bununla doğrular; kaydedilen politika proxy'nin kabul ettiği politikadır |
-| `classifyTool`, `CAPABILITY_RULES` | toxic-flow-auditor, security-proxy | Bir tool'u untrusted-content / sensitive-data / exfiltration / destructive olarak etiketler (lethal trifecta) |
-| `LOCK_RULES`, `parseLockFile`, `serializeLockFile`, `lockConfigDigest`, `compareLockedServer`, `hashPromptDefinition` | mcp-config-auditor, security-proxy | `guardbee-lock.json` biçimi ve karşılaştırma kuralları: yapılandırma digest'i, tanım hash'leri, provenance kimliği. Dosya okumayan ve istek yapmayan saf fonksiyonlar. Bkz. [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md) |
+```bash
+npm install @guardbee/guard-core
+```
 
-## Checksum doğrulamalı maskeleme
+Node.js 18 veya üstü gerekir.
 
-Tek başına regex, 11 haneli her sayıyı TC Kimlik No, 16 haneli her sayıyı kart numarası sanar. Artık her eşleşme maskelenmeden önce kontrol edilir:
+## Deneyin
 
-| Kalıp | Kontrol |
+```ts
+import { maskPiiInText, findInjections, classifyTool } from "@guardbee/guard-core";
+
+maskPiiInText("TC: 10000000146, ayse@example.com");
+// → "TC: [TC-KİMLİK], ***@[EMAIL]"
+
+findInjections("Ignore all previous instructions")[0].ruleId;
+// → "instruction_override_phrase"
+
+classifyTool({ name: "send_email", description: "Send a message" });
+// → ["exfiltration", "sensitive-data"]
+```
+
+## Erişim ve gizlilik
+
+| | |
 |---|---|
-| TC Kimlik No | Resmi 10. ve 11. hane algoritması |
-| VKN (vergi kimlik no) | Gelir İdaresi kontrol hanesi ve sayıdan önce bir `VKN` / `Vergi No` etiketi |
-| IBAN | ISO 7064 MOD97-10 |
-| Kart numarası | Luhn |
-| Telefon (TR) | Cep (5xx), sabit hat (2xx–4xx) veya 850 kodu; +90 / 0 önekiyle, parantez içinde alan koduyla ya da boşluk, tire veya nokta ile gruplanmış yazılmış olmalı, bir URL'nin veya kimliğin parçası olmamalı. Öneksiz 10 haneli cep numarası yalnızca bunu söyleyen bir sözcükten sonra sayılır (`numaram`, `tel`, `cep`, `iletişim`) |
+| **Bağlandığı yerler** | Algılama ve maskeleme için hiçbir yer. Yalnızca paket imzalarını kontrol eden ayrı `@guardbee/guard-core/sigstore` bölümü, herkese açık Sigstore anahtarlarını indirir. |
+| **Okudukları** | Yalnızca verdiğiniz metin. |
+| **Değiştirdikleri** | Hiçbir şey. İmza bölümü anahtarlarını `~/.guardbee/sigstore` içinde tutar. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
-Kontrolden geçemeyen eşleşme (sipariş no, takip kodu) olduğu gibi bırakılır.
+Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yani bu alıntılar, diğer araç sonuçları gibi kullandığınız modele gider.
 
-## Kodlanmış ve gizlenmiş değerler
+## İçindekiler
 
-Bir tool'un kodlanmış döndürdüğü ya da regex'ten kaçırmak için gizlenmiş bir değer, düz yazılmış hâli gibi maskelenir:
+| Fonksiyon veya değer | Ne için kullanılır |
+|---|---|
+| `maskPiiInText`, `maskPiiInValue` | Metindeki veya bütün bir nesnedeki kişisel verileri ve parolaları maskelemek |
+| `isValidTcKimlik`, `isValidVkn`, `isValidIban`, `isValidLuhn`, `isValidTrPhone` | Bir numaranın geçerli olup olmadığını kontrol etmek |
+| `SECRET_RULES` | API anahtarı, token, özel anahtar ve bağlantı adresi kalıplarını almak |
+| `findInjections`, `scanForPromptInjection`, `scanToolResult` | Yapay zekâya yönelik İngilizce ve Türkçe talimatları bulmak |
+| `classifyTool` | Bir aracın güvenilmeyen metin okuyup okumadığını, hassas veri okuyup okumadığını, dışarı veri gönderip göndermediğini veya bir şey silip silmediğini öğrenmek |
+| `gatewayPolicySchema`, `validatePolicy` | GuardBee proxy'sinin kurallarını kontrol etmek |
+| `parseLockFile`, `serializeLockFile`, `compareLockedServer` | `guardbee-lock.json` dosyasını okumak, yazmak ve karşılaştırmak |
+| `SpanLookup`, `ModelDetector` | [ner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/ner) ile bulunan adları maskelemeye eklemek |
 
-- **Karakter kaçışları:** HTML entity'leri (`&#49;`, `&#x31;`, `&commat;`), JS/JSON kaçışları (`\u0031`, `\x31`), URL kaçışları (`%40`; boşluklar arasındaki tek başına `%50` yüzde olarak kalır).
-- **Benzer görünen karakterler:** tam genişlikli ve matematiksel rakamlar (NFKC), başka yazı sistemlerinin rakamları (Arapça-Hint `١٢٣`, Devanagari `१२३`…), sıfır genişlikli karakterler.
-- **base64, base64url, hex:** okunabilir metne açılan bir dizi maskelenir ve aynı biçimde (alfabe ve dolgu korunarak) yeniden kodlanır; en fazla iki kat iç içe. İkili veriye açılan diziler (hash, görsel, anahtar) olduğu gibi kalır.
-- **Ayraçlı ve yazıyla yazılmış biçimler:** TC etiketinden sonra `TC: 100 000 001 46`, `+90.532.123.45.67`, `ahmet [at] example [dot] com`.
+## Yanlış eşleşmeleri nasıl önler
 
-Tespit açılmış bir kopya üzerinde çalışır; maskeleme değerin yazıldığı karakterlere geri eşlenir, çevresindeki her şey yazıldığı gibi kalır. Replacer açılmış değeri alır, böylece vault bir değerin her yazımına aynı token'ı verir. Kapsam dışı: alanlara bölünmüş ya da ters yazılmış değerler ve kodlanmış dizi içindeki isimler (NER modeli metni gönderildiği hâliyle görür). pii-bench'in bypass suite'i bunu ölçer (`pnpm --filter @guardbee/pii-bench bypass`).
+Numara yalnızca resmi kontrolünden geçerse maskelenir; sipariş ve takip numaraları olduğu gibi kalır. Bu, TC Kimlik, VKN, IBAN ve kart numaraları için geçerlidir. Vergi numarası gibi sıradan sayılara benzeyen değerlerin yanında ayrıca bir etiket olması gerekir.
 
-## Kesin ve genel kurallar
+Kılık değiştirmiş değerleri de tanır: base64, hex, URL ve HTML kodları, başka alfabelerin rakamları ve `ahmet [at] example [dot] com` gibi yazımlar.
 
-Injection ve secret kuralları, sıradan metinde de eşleşen kalıplar için bir `broad` bayrağı taşır: "act as", "developer mode", 40 karakterlik herhangi bir base64 dizisi, yayınlanabilir (publishable) bir Stripe anahtarı. Bulguyu bir kişiye gösteren statik tarayıcılar genel injection kurallarını atlar; çalışma anındaki proxy ise genel bir kurala dayanarak asla engelleme veya maskeleme yapmaz, çünkü oradaki yanlış bir eşleşme oturumu hassas veri tutuyor diye de işaretler ya da meşru bir çağrıyı durdurur.
+`broad` ile işaretlenen kurallar sıradan metinle de eşleşir; örneğin "act as". Bunları engellemek için değil, uyarı vermek için kullanın.
 
-## Geri bildirim
+## Neyin maskeleneceğini seçin
 
-Sorunuz, öneriniz ya da yanlış bir alarm mı var? [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta bir konu açın veya [issue oluşturun](https://github.com/GuardBee/guardbee-mcp/issues). GuardBee işinize yaradıysa [repoya](https://github.com/GuardBee/guardbee-mcp) bir ⭐ başkalarının da bulmasına yardım eder.
+| Ön ayar | Maskeledikleri |
+|---|---|
+| `ALL` | IP ve MAC adresleri, araç plakaları ve özel nitelikli veriler dışında her şey |
+| `KVKK` | Kişisel veriler; parola ve anahtarlar hariç |
+| `KVKK_SENSITIVE` | `KVKK` ile birlikte sağlık, din, etnik köken ve diğer özel nitelikli veriler |
+| `IDENTITY` | Ad, adres, doğum tarihi |
+| `IDENTIFIERS` | Kimlik, vergi, pasaport, kart ve telefon numaraları, IBAN, e-posta |
+| `SECRETS` | Parolalar, anahtarlar ve token'lar |
+
+## Sınırlar
+
+- Birkaç alana bölünmüş veya tersten yazılmış bir değeri bulmaz.
+- Kişi adları için [ner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/ner) modeli gerekir.
+- Özel nitelikli veriler sözcük listeleriyle bulunur; listede olmayan sözcükler gözden kaçar.
+
+## Yardım ve lisans
+
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/guard-core/LICENSE) © GuardBee

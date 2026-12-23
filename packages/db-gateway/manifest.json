@@ -31,19 +31,11 @@
       "command": "node",
       "args": ["${__dirname}/dist/cli.js"],
       "env": {
-        "DATABASE_URL": "${user_config.databaseUrl}",
         "GATEWAY_ROLE": "${user_config.gatewayRole}"
       }
     }
   },
   "user_config": {
-    "databaseUrl": {
-      "type": "string",
-      "title": "Database URL",
-      "description": "Database connection string (e.g. postgresql://user:pass@host:5432/db). Leave empty to run in demo mode.",
-      "required": false,
-      "sensitive": true
-    },
     "gatewayRole": {
       "type": "string",
       "title": "Active Role",

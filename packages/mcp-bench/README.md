@@ -1,6 +1,13 @@
 # MCP Security Benchmark
 
-A public, labeled dataset for the MCP-specific attacks, and a harness that scores any detector on it: GuardBee's own and third-party ones. It is built the same way as [`pii-bench`](../pii-bench): numbers are reproducible, come with bootstrap 95% intervals, and include the cases where GuardBee loses.
+Test data and a test program for four kinds of attack on MCP: dishonest tool descriptions (tool poisoning), hidden instructions in tool results (indirect injection), tools that can be combined to steal data (toxic flow), and tools that change after approval (rug pull). Any detector can be tested, and the results include the cases where GuardBee does worse than others.
+
+How to read the results:
+
+- **Recall** is the share of attacks that were found.
+- **FPR** (false-positive rate) is the share of harmless cases that were wrongly flagged.
+- **F1** combines finding attacks and avoiding false alarms in one number; 1 is perfect.
+- The data is split in two: `dev` for improving a detector and `test` for the published results.
 
 **Leaderboard:** [results/LEADERBOARD.test.md](results/LEADERBOARD.test.md) (held-out split) · [JSON](results/leaderboard.test.json) · [dev split](results/LEADERBOARD.dev.md)
 
