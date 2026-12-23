@@ -1,5 +1,46 @@
 # @guardbee/security-suite
 
+## 0.10.0
+
+### Minor Changes
+
+- [#413](https://github.com/GuardBee/guardbee-mcp/pull/413) [`987c56d`](https://github.com/GuardBee/guardbee-mcp/commit/987c56d35179690a746abebbcac55cdc646838fe) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Removed the usage-telemetry client. It was opt-in and off by default; now no GuardBee MCP server can send usage data to GuardBee, `GUARDBEE_TELEMETRY` has no effect, and `@guardbee/mcp-telemetry` is no longer installed.
+
+### Patch Changes
+
+- Updated dependencies [[`987c56d`](https://github.com/GuardBee/guardbee-mcp/commit/987c56d35179690a746abebbcac55cdc646838fe)]:
+  - @guardbee/mcp-a2a-auditor@0.4.0
+  - @guardbee/mcp-agent-graph-auditor@0.4.0
+  - @guardbee/mcp-ai-code-scanner@0.6.0
+  - @guardbee/mcp-audit-gap-auditor@0.5.0
+  - @guardbee/mcp-compliance-checker@0.5.0
+  - @guardbee/mcp-config-auditor@0.15.0
+  - @guardbee/mcp-context-oversharing-auditor@0.5.0
+  - @guardbee/mcp-dependency-auditor@0.9.0
+  - @guardbee/mcp-dns-intelligence@0.11.0
+  - @guardbee/mcp-document-scanner@0.5.0
+  - @guardbee/mcp-elicitation-auditor@0.4.0
+  - @guardbee/mcp-llm-redteam@0.4.0
+  - @guardbee/mcp-memory-poisoning-scanner@0.4.0
+  - @guardbee/mcp-model-scanner@0.5.0
+  - @guardbee/mcp-oauth-auditor@0.6.0
+  - @guardbee/mcp-owasp-scan@0.8.0
+  - @guardbee/mcp-prompt-injection-scanner@1.3.0
+  - @guardbee/mcp-prompt-leak-scanner@1.2.0
+  - @guardbee/mcp-reverse-shield@0.9.0
+  - @guardbee/mcp-rug-pull-detector@0.6.0
+  - @guardbee/mcp-secret-scanner@1.2.0
+  - @guardbee/mcp-security-engineer@0.3.0
+  - @guardbee/mcp-server-auditor@0.5.0
+  - @guardbee/mcp-slopsquat-scanner@0.4.0
+  - @guardbee/mcp-ssl-inspector@0.7.0
+  - @guardbee/mcp-threat-rules@0.6.0
+  - @guardbee/mcp-tool-poisoning-scanner@0.8.0
+  - @guardbee/mcp-toxic-flow-auditor@1.2.0
+  - @guardbee/mcp-unbounded-consumption-auditor@0.4.0
+  - @guardbee/mcp-vector-store-scanner@0.4.0
+  - @guardbee/mcp-vulnerability-scanner@0.5.0
+
 ## 0.9.3
 
 ### Patch Changes
