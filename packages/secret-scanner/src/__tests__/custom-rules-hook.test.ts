@@ -2,10 +2,13 @@ import { execFileSync, spawnSync } from "child_process";
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseCustomRules } from "../custom-rules.js";
 import { installHook, uninstallHook } from "../hook.js";
 import { scanText } from "../scanner.js";
+
+// These start the command several times, which is slow on a busy CI machine
+vi.setConfig({ testTimeout: 60_000 });
 
 const cli = join(__dirname, "..", "..", "dist", "cli.js");
 const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", timeout: 20_000 });

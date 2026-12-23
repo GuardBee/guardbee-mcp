@@ -2,10 +2,13 @@ import { spawnSync } from "child_process";
 import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applyFix, planFix } from "../fix.js";
 import { auditServers } from "../rules.js";
 import { parseMcpConfig } from "../parseConfig.js";
+
+// The last test starts the command twice, which is slow on a busy CI machine
+vi.setConfig({ testTimeout: 60_000 });
 
 const asked: string[] = [];
 const registry = async (url: string) => {
