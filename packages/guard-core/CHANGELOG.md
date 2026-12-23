@@ -1,5 +1,11 @@
 # @guardbee/guard-core
 
+## 1.14.0
+
+### Minor Changes
+
+- [#421](https://github.com/GuardBee/guardbee-mcp/pull/421) [`bf970c1`](https://github.com/GuardBee/guardbee-mcp/commit/bf970c1234ad11c9610928414e368a2b333b299f) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `init --undo` moves the servers back into the app's config and keeps what changed since. `init` now also handles VS Code, Windsurf, Gemini CLI, Copilot CLI, Kiro, Amazon Q, LM Studio, Cline and Roo Code; tools turned off for a server stay off, and a server that only the editor can start stays where it is. New `interceptors.resultSize` cuts or withholds tool results over a length you set (off by default).
+
 ## 1.13.2
 
 ### Patch Changes

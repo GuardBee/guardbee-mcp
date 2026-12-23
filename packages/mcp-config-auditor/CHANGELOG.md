@@ -1,5 +1,16 @@
 # @guardbee/mcp-config-auditor
 
+## 0.16.0
+
+### Minor Changes
+
+- [#421](https://github.com/GuardBee/guardbee-mcp/pull/421) [`bf970c1`](https://github.com/GuardBee/guardbee-mcp/commit/bf970c1234ad11c9610928414e368a2b333b299f) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - New `fix` command: pins npm and PyPI packages to their current version and removes auto-approve wildcards. It only shows the changes until you add `--apply`, and keeps a backup. The scan now also reads the version in `--package=name@1.2.3` and `uvx --from name==1.2.3`, which it used to miss.
+
+### Patch Changes
+
+- Updated dependencies [[`bf970c1`](https://github.com/GuardBee/guardbee-mcp/commit/bf970c1234ad11c9610928414e368a2b333b299f)]:
+  - @guardbee/guard-core@1.14.0
+
 ## 0.15.1
 
 ### Patch Changes
