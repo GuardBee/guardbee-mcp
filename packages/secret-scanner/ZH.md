@@ -4,36 +4,19 @@
 
 [![npm version](https://img.shields.io/npm/v/@guardbee/mcp-secret-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-secret-scanner)
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-secret-scanner.svg)](https://www.npmjs.com/package/@guardbee/mcp-secret-scanner)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/secret-scanner/LICENSE)
 
-一个 MCP 服务器，扫描你的源文件、目录和环境配置中暴露的 API 密钥、密码、令牌及其他机密信息。你可以直接问 Claude 你的项目是否在泄露密钥。
+找出遗留在你的文件、Git 历史，或编程代理保存在你电脑上的聊天记录中的 API 密钥、密码和私钥。所有报告中的值都会被遮盖。在你的机器上运行，不需要账户或 API 密钥。
 
----
+## 安装
 
-## 功能
-
-- **76 种密钥模式** —— AWS、Azure、GCP、GitHub、GitLab、Stripe、OpenAI、Anthropic、OpenRouter、Groq、Hugging Face、Slack、Twilio、SendGrid、DigitalOcean、Cloudflare、Supabase、Vault、PyPI、Shopify、Linear、Notion、Atlassian 等——以及土耳其服务商 iyzico、PayTR、Netgsm 和 İleti Merkezi（其密钥没有前缀，因此按变量名匹配）。规则位于 [`@guardbee/guard-core`](../guard-core/ZH.md)，因此 `@guardbee/mcp-security-proxy` 会在运行时对工具结果中的相同格式进行脱敏
-- **文件和目录扫描** —— 单个文件或整个项目目录树
-- **Git 历史与暂存区扫描** —— `--history` 扫描每次提交新增的每一行，因此能找到已从文件中删除但仍留在仓库中的密钥，并在引入它的提交处（附作者和日期）只报告一次；`--staged` 只扫描你即将提交的内容
-- **基线（Baseline）** —— `--write-baseline` 以哈希形式记录当前发现（从不保存密钥本身，可安全提交）；之后 `--baseline` 只报告新发现，让现有仓库无需先全部修复即可在 CI 中启用扫描。SARIF 结果带有稳定的 `partialFingerprints` 值
-- **高熵值** —— 赋给类似密钥名称的随机值（`.env` 中的 `WEBHOOK_SIGNING_SECRET=…`、YAML 中的 `client_secret:`、JSON 中的 `"internalApiKey"`）即使没有任何服务商规则认识其格式也会被报告。随机性以香农熵衡量（十六进制值需 32 个字符以上；不含数字的值需更高阈值，因此驼峰式口令不算）；`public`/`publishable`、`*_hash`、`*_id` 和 `*_url` 名称、占位符和 `${VAR}` 引用会被跳过，已被服务商规则报告的值不会重复报告。严重程度为 medium，测试文件中为 low；`--no-entropy`（或 MCP 工具中的 `entropy: false`）可关闭
-- **智能体对话记录** —— `scan --agent-history`（MCP：`scan_agent_history`）扫描编码智能体保存在本机的内容：Claude Code（`~/.claude/projects`、`~/.claude.json`）、Codex（`~/.codex`）、Gemini CLI（`~/.gemini/tmp`）和 Continue（`~/.continue/sessions`）。粘贴到对话中、或智能体运行的命令打印出的密钥会留在那里——并且已经发送给了模型提供商，请轮换它。每个密钥按智能体只报告一次，并附出现次数；由于对话记录充满智能体读取的代码，此处的熵检查默认关闭，除非使用 `--entropy`
-- **大型行文件** —— 超过 1 MB 的 `.jsonl`、`.ndjson`、`.ipynb` 和 `.log` 文件（对话记录、带输出的 notebook、日志）会逐行读取，而不是被跳过
-- **在线验证（仅 CLI）** —— `--verify` 通过只读的身份端点（GitHub `/user`、OpenAI `/models`、Slack `auth.test` 等）询问服务商找到的密钥是否仍然有效：支持 GitHub、GitLab、OpenAI、Anthropic、Slack、Stripe、Hugging Face、npm、SendGrid、Groq、OpenRouter 和 DigitalOcean。每个密钥只发送给其自身的服务商、只发送一次，且从不出现在输出中；发现会被标记为 `live` / `invalid` / `unknown`，有效的排在最前。`--fail-on=live` 只在密钥仍然有效时让 CI 失败。MCP 工具从不进行验证，因此智能体无法自行把你的密钥发送到任何地方
-- **智能跳过** —— 自动跳过 `node_modules`、`.git`、`dist`、`build`、`.next` 等目录
-- **安全的部分隐藏** —— 匹配结果只显示前 4 个和后 4 个字符，中间用星号代替
-- **允许列表支持** —— 可把已知的测试/假值加入允许列表
-- **71 个单元测试** —— 测试全部通过
-
----
-
-## 快速开始
+**Claude Code**
 
 ```bash
-npm install -g @guardbee/mcp-secret-scanner
+claude mcp add guardbee-secret-scanner -- npx -y @guardbee/mcp-secret-scanner
 ```
 
-添加到 `claude_desktop_config.json`：
+**Claude Desktop、Cursor 和其他 MCP 客户端**
 
 ```json
 {
@@ -46,140 +29,160 @@ npm install -g @guardbee/mcp-secret-scanner
 }
 ```
 
----
-
-## MCP 工具
-
-| 工具 | 说明 |
-|------|----------|
-| `scan_text` | 扫描给定文本中的密钥 |
-| `scan_file` | 扫描单个文件 |
-| `scan_directory` | 递归扫描目录及其子目录 |
-| `scan_git` | 扫描 git 仓库的暂存区改动或每次提交新增的行（历史） |
-| `scan_agent_history` | 扫描本机编码智能体的对话记录（Claude Code、Codex、Gemini CLI、Continue） |
-| `list_patterns` | 列出所有启用的密钥模式 |
-
-### 使用示例
-
-你可以这样问 Claude：
-
-> "扫描我的项目中的密钥：`/Users/me/my-app`"
-
-> "这个 `.env` 文件里有密钥吗？"
-
-> "这段文本安全吗：`export API_KEY=sk-abc123...`"
-
----
-
-## 检测的密钥类型
-
-| 类别 | 示例 |
-|----------|---------|
-| 云服务 | AWS Access Key、AWS Secret、GCP API Key |
-| 源代码管理 | GitHub PAT、GitLab Token |
-| 支付 | Stripe Secret/Publishable Key |
-| AI | OpenAI API Key、Anthropic API Key、HuggingFace Token |
-| 通信 | Slack Bot Token、Twilio Auth Token、SendGrid Key |
-| 数据库 | PostgreSQL URL、MySQL URL、MongoDB URI、Redis URL |
-| 密码学 | RSA 私钥、EC 私钥、OpenSSH 密钥、PGP 密钥 |
-| Web | JWT Token、Bearer Token |
-| 包/平台 | npm Token、Docker Hub Token、Vercel Token |
-| 通用 | `SECRET=`、`PASSWORD=`、`API_KEY=` 模式 |
-
----
-
-## 安全说明
-
-本工具在扫描结果中对匹配值进行**部分隐藏**（例如 `sk_live_abc1...xyz9`）。完整值绝不会被记录或导出。
-
----
-
-## CLI —— CI/CD 集成
-
-除了 MCP 服务器模式，也可以直接作为 CLI 使用：
+**不使用 MCP 客户端**
 
 ```bash
-# 扫描项目目录
-npx @guardbee/mcp-secret-scanner scan ./my-project
-
-# 扫描单个文件
-npx @guardbee/mcp-secret-scanner scan .env
-
-# 仅在 critical/high 时失败
-npx @guardbee/mcp-secret-scanner scan . --fail-on=high
-
-# JSON 输出（用于 CI 报告）
-npx @guardbee/mcp-secret-scanner scan . --format=json
-# 本机 Claude Code / Codex / Gemini CLI / Continue 会话中粘贴的密钥
-npx @guardbee/mcp-secret-scanner scan --agent-history
-# 找到的密钥中哪些仍然有效？（把每个密钥发送给其自身的服务商）
-npx @guardbee/mcp-secret-scanner scan . --history --verify --fail-on=live
-# Pre-commit：只扫描即将提交的行
-npx @guardbee/mcp-secret-scanner scan --staged
-
-# 所有分支的每次提交（能找到已从文件中删除的密钥）
-npx @guardbee/mcp-secret-scanner scan . --history
-npx @guardbee/mcp-secret-scanner scan . --history=main..HEAD   # 仅当前分支
-
-# 接入已有仓库：先记录已知发现，之后只对新发现报错
-npx @guardbee/mcp-secret-scanner scan . --history --write-baseline=.guardbee-secrets-baseline.json
-npx @guardbee/mcp-secret-scanner scan . --history --baseline=.guardbee-secrets-baseline.json
+npx @guardbee/mcp-secret-scanner scan .
 ```
 
-**退出码：** `0` = 未发现密钥 · `1` = 发现密钥 · `2` = 出错
+需要 Node.js 18 或更高版本。
 
-### GitHub Actions
+## 试一试
+
+问你的助手：
+
+> 这个项目里有机密信息吗，包括 Git 历史？
+
+你会得到类似这样的报告：
+
+```
+🔴 [CRITICAL] GitHub Personal Access Token
+   File    : config.ts:1:23
+   Match   : ghp_********************PZqZ
+   Context : export const token = "ghp_********************PZqZ";
+```
+
+## 访问与隐私
+
+| | |
+|---|---|
+| **连接到** | 不连接任何地方，除非你用 `--verify` 运行 CLI。该选项会把找到的每个密钥向其自己的提供商发送一次，询问它是否仍然有效。助手无法使用它。 |
+| **读取** | 你指定的文件、文件夹和 Git 仓库。`scan_agent_history` 还会读取你主目录中 Claude Code、Codex、Gemini CLI 和 Continue 的聊天记录，仅在你要求时才读取。 |
+| **更改** | 不更改任何内容，除了使用 `--write-baseline` 时的基线文件（其中是哈希，不是机密）和运行 `install-hook` 时的 Git 钩子。 |
+| **发送给 GuardBee** | 不发送任何内容。没有遥测，不需要账户。 |
+| **安装时** | 不运行任何安装脚本。 |
+
+你的助手看到的是遮盖后的报告：值的前四个和后四个字符，绝不会是完整的值。
+
+## 工具
+
+| 工具 | 用途 |
+|---|---|
+| `scan_text` | 检查你粘贴的文本 |
+| `scan_file` | 检查一个文件 |
+| `scan_directory` | 检查一个文件夹及其中的所有内容 |
+| `scan_git` | 检查已暂存的更改，或所有提交过的每一行 |
+| `scan_agent_history` | 检查这台电脑上编程代理的聊天记录 |
+| `list_patterns` | 查看它认识的所有机密类型 |
+
+## 它能发现什么
+
+78 种机密信息，包括：
+
+| 类型 | 示例 |
+|---|---|
+| 云与托管 | AWS, Google, Azure, DigitalOcean, Cloudflare, Vercel, Heroku, Fly.io |
+| AI | OpenAI, Anthropic, Hugging Face, Groq, OpenRouter, Perplexity, Replicate |
+| 代码与包 | GitHub, GitLab, npm, PyPI, Docker Hub |
+| 支付 | Stripe, Square, Shopify, iyzico, PayTR |
+| 消息 | Slack, Discord, Telegram, Twilio, SendGrid, Netgsm, İleti Merkezi |
+| 数据库 | 包含密码的 PostgreSQL、MySQL、MongoDB 和 Redis 地址 |
+| 密钥与令牌 | 私钥（RSA、EC、OpenSSH、PGP）、JWT、Vault、1Password |
+
+即使不认识提供商，它也会报告以 `client_secret` 之类名称保存的随机样式的值（`high_entropy_secret`）。占位符和 `${VAR}` 这样的引用会被忽略。
+
+## 常见任务
+
+```bash
+# 从现在起检查每次提交：为此仓库添加 Git pre-commit 钩子
+npx @guardbee/mcp-secret-scanner install-hook
+npx @guardbee/mcp-secret-scanner uninstall-hook
+
+# 只检查你即将提交的内容
+npx @guardbee/mcp-secret-scanner scan --staged
+
+# 检查每个提交：已删除的密钥仍在历史中
+npx @guardbee/mcp-secret-scanner scan . --history
+npx @guardbee/mcp-secret-scanner scan . --history=main..HEAD
+
+# 接受目前的发现，之后只报告新的
+npx @guardbee/mcp-secret-scanner scan . --write-baseline=.guardbee-secrets-baseline.json
+npx @guardbee/mcp-secret-scanner scan . --baseline=.guardbee-secrets-baseline.json
+
+# 检查编程代理的聊天记录
+npx @guardbee/mcp-secret-scanner scan --agent-history
+
+# 向每个提供商询问密钥是否仍然有效，仅在有效时失败
+npx @guardbee/mcp-secret-scanner scan . --verify --fail-on=live
+```
+
+`--verify` 支持 GitHub、GitLab、OpenAI、Anthropic、Slack、Stripe、Hugging Face、npm、SendGrid、Groq、OpenRouter 和 DigitalOcean。
+
+如果仓库已有 pre-commit 钩子（例如来自 Husky），`install-hook` 不会改动它，而是显示需要添加进去的那一行。
+
+**发现了真实的密钥？** 请先在提供商处将其吊销。如果它曾被提交、推送或粘贴到聊天中，仅从文件中删除是不够的。
+
+## 添加你自己的模式
+
+把只有你公司使用的格式写入 JSON 文件，用 `--rules=secret-rules.json` 传入，或在 `guardbee.yml` 中指定：
+
+```json
+[
+  { "id": "acme_token", "name": "Acme token", "pattern": "ACME-[0-9]{8}", "severity": "critical", "allowlist": ["ACME-0{8}"] }
+]
+```
+
+`id` 和 `pattern`（JavaScript 正则表达式）是必填项。不设置时 `severity` 为 `high`，`allowlist` 存放要忽略的模式，`flags` 可取 `i`、`m`、`s` 或 `u`。文件中的错误会让扫描报错并停止，因此损坏的规则绝不会看起来像没有问题。你自己的模式在命令行中有效，在 MCP 工具中无效。
+
+## 在 CI 中使用
 
 ```yaml
-name: Secret Scan
-on: [push, pull_request]
+name: secret-scanner
+on: [pull_request]
 
 jobs:
-  secret-scan:
+  scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # --history 需要完整历史
-      - name: Scan for exposed secrets
-        run: npx @guardbee/mcp-secret-scanner scan . --history --baseline=.guardbee-secrets-baseline.json --fail-on=high
+          fetch-depth: 0 # --history 需要
+      - run: npx -y @guardbee/mcp-secret-scanner scan . --history --fail-on=high
 ```
 
-### GitLab CI
+| 选项 | 默认值 | 效果 |
+|---|---|---|
+| `--fail-on=<level>` | `any` | 发现达到或高于此严重程度的问题时失败：`critical`、`high`、`medium`、`low`。`any` 表示任何发现都失败，`none` 表示从不失败 |
+| `--format=json`, `--format=sarif` | `text` | `json` 用于脚本，`sarif` 用于 GitHub code scanning 和其他读取 SARIF 的工具 |
+| `--max-files=<n>` | `5000` | 检查这么多文件后停止 |
+| `--no-entropy` | 关闭 | 跳过对随机样式值的检查 |
+| `--rules=<file.json>` | 无 | 同时查找你自己的模式 |
+| `--max-commits=<n>` | 全部 | 限制 `--history` 回溯的范围 |
+
+退出码：`0` 没有达到阈值的发现，`1` 有发现，`2` 参数错误或出错。
+
+你可以把设置放在 `guardbee.yml` 中；命令行选项优先：
 
 ```yaml
-secret-scan:
-  image: node:20
-  script:
-    - npx @guardbee/mcp-secret-scanner scan . --fail-on=high
-  only:
-    - merge_requests
-    - main
+secret-scanner:
+  fail-on: high
+  max-files: 5000
+  rules: ./secret-rules.json # 你自己的模式
+  allowlist: # 要忽略的值
+    - "EXAMPLE_KEY"
+  exclude:
+    - ".test.ts"
+    - "fixtures/"
 ```
 
-### Pre-commit 钩子
+## 局限
 
-```bash
-# .git/hooks/pre-commit
-npx @guardbee/mcp-secret-scanner scan --staged --fail-on=high || exit 1
-```
+- 格式未知且以普通名称保存的机密可能会被漏掉。
+- 超过 1 MB 的文件会被跳过，但 `.jsonl`、`.ndjson`、`.ipynb` 和 `.log` 除外，它们会逐行读取。
+- 它查找的是凭据，不是个人数据。文档和个人数据请使用 [document-scanner](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/document-scanner)。
 
----
+## 帮助与许可证
 
-## 开发
+发现结果有误或缺少检查？请[提交 issue](https://github.com/GuardBee/guardbee-mcp/issues) 或在 [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) 中提问。报告漏洞请见 [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md)。参与开发请见 [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md)。
 
-```bash
-npm install
-npm test          # 71 个单元测试
-npm run build     # TypeScript 编译
-```
-
----
-
-## 许可证
-
-MIT — [GuardBee](https://guardbee.ai)
-
-## 反馈
-
-有问题、想法或误报？请在 [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) 发帖或[提交 issue](https://github.com/GuardBee/guardbee-mcp/issues)。如果 GuardBee 对你有帮助，给[仓库](https://github.com/GuardBee/guardbee-mcp)点个 ⭐ 能让更多人发现它。
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/secret-scanner/LICENSE) © GuardBee
