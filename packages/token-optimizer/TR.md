@@ -2,111 +2,136 @@
 
 [🇬🇧 English](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/ZH.md) | [🇯🇵 日本語](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/JA.md) | [🇰🇷 한국어](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/KO.md) | [🇧🇷 Português](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/PT-BR.md) | [🇪🇸 Español](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/ES.md) | [🇩🇪 Deutsch](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/DE.md)
 
-Bu makinede Claude Code token'larını neyin yaktığını bulan ve durduran MCP sunucusu.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-token-optimizer.svg)](https://www.npmjs.com/package/@guardbee/mcp-token-optimizer)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/LICENSE)
 
-Asıl suçlu genelde uzun prompt değil, bağlam boyutudur: her mesaj tüm konuşmayı yeniden gönderir, bu yüzden 800k token'lık bir oturum mesaj başına 25k'lık bir oturumdan yaklaşık otuz kat pahalıdır. Büyük dosya okumaları ve geveze MCP araçları bağlamı oraya taşır; unutulan oturumlar ve kullanılmayan MCP sunucuları gerisini ekler.
-
-> Telemetri yok. Sunucu yerel dosyaları okur ve yalnızca söylediğin şeyi değiştirir.
-
-## Araçlar
-
-| Araç | Ne yapar | Bir şey değiştirir mi? |
-|---|---|---|
-| `optimize_report` | Öncelik sıralı öneriler: büyük canlı ve geçmiş bağlamlar, bağlamı dolduran dosya okumaları ve MCP sunucuları, kullanılmayan MCP sunucuları, boşta oturumlar, subagent ve model dağılımı. | Hayır |
-| `list_sessions` | Çalışan Claude Code süreçleri: çalışma süresi, CPU, meşgul/boşta, mevcut bağlam, son harcama. | Hayır |
-| `stop_sessions` | Oturumları pid'e veya `idleHours`'a göre durdurur. | **Varsayılan dry run** |
-| `audit_mcp_servers` | Claude Code'un yüklediği her MCP sunucusu (user, local, `.mcp.json`, plugin'ler, transcript'lerde görülen claude.ai bağlayıcıları ve yerleşikler), çağrı ve çıktı hacmiyle. | Hayır |
-| `disable_mcp_servers` | Sunucuları config'lerini kaybetmeden yeni oturumlar için kapatır. | **Varsayılan dry run** |
-| `restore_mcp_servers` | `disable_mcp_servers`'ı geri alır; argümansız çağrılırsa park edilenleri listeler. | **Varsayılan dry run** |
-| `measure_mcp_definitions` | Yapılandırılmış her MCP sunucusunu başlatır, araçlarını listeler ve isim/açıklama/şemalarının kaç token tuttuğunu ölçer. Sonuçlar `optimize_report`'a girer. | Sunucuları çalıştırır |
-| `install_hooks` / `uninstall_hooks` | Oturumun bağlamı eşiği geçince ve tek bir araç çıktısı bağlamı çok büyütünce **sana** uyarı gösteren hook'lar. | **Varsayılan dry run** |
-| `install_statusline` / `uninstall_statusline` | Claude Code status line'ında bağlam boyutu, plan sayaçları, sıfırlanmaya kalan süre, mesaj başına plan maliyeti ve yabancı kullanım alarmı. | **Varsayılan dry run** |
-
-### Güvenlik
-
-- **Durdurma** yalnızca Claude Code CLI süreçlerine (masaüstü uygulamasına değil) `SIGTERM` gönderir; optimizer'ı çalıştıran oturuma ve üst süreçlerine asla dokunmaz. Transcript'ler korunur, `claude --resume` ile yeniden açılır.
-- **Kapatma** Claude Code'un kendi anahtarlarını kullanır: `.mcp.json` sunucuları için `disabledMcpjsonServers`, plugin'ler için `enabledPlugins: false`. User ve local sunucuların anahtarı olmadığı için girdileri `~/.guardbee/token-optimizer/parked.json`'a taşınır, `restore` geri koyar. Her yazma öncesi orijinal dosya `~/.guardbee/token-optimizer/backups/`'a yedeklenir ve yazma atomiktir.
-- claude.ai bağlayıcıları ve yerleşik entegrasyonlar raporlanır ama değiştirilmez; eklendikleri yerden kapatılırlar.
-- Değişiklikler sonradan açılan oturumlarda geçerlidir. Açık bir oturum kapanırken `~/.claude.json`'ın kendi kopyasını geri yazabilir; kapattıktan sonra `audit_mcp_servers` ile kontrol et.
-
-## Bağlam bütçesi uyarısı
-
-Pahalı hata, büyümeye devam eden oturumdur. Hook her prompt'tan önce oturumun bağlamına bakar; eşiği (varsayılan 200k) geçince sana bir uyarı gösterir, sonra her prompt'ta değil her +100k'da bir. `/compact` sonrası yeniden kurulur.
-
-```
-⚠️ Bu oturumun bağlamı 314k token (eşik 200k). Her yeni mesaj bunun tamamını yeniden okuyor: mesaj başına 5 saatlik limitin ~%0.9'i. İş bittiyse /compact, konu değiştiyse /clear.
-```
-
-Plan payı, [`claude-usage-guard`](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard) kalibre olunca görünür. Hook transcript'in yalnızca sonunu okur (~0,25 sn), eşiğin altında hiçbir şey yazmaz ve prompt'u asla engellemez.
-
-```bash
-npx @guardbee/mcp-token-optimizer install-hooks --threshold 150000 --lang tr --apply
-```
-
-## Büyük araç çıktısı uyarısı
-
-Aynı `install-hooks`, çok veri döndürebilen araçlar (Read, Bash, Grep, Glob, WebFetch, WebSearch, alt ajanlar, MCP araçları) için bir `PostToolUse` hook'u ekler. Tek bir sonuç 10k token'dan fazla eklediğinde (`--tool-threshold`) neyin şiştiğini ve nasıl küçültüleceğini görürsün:
-
-```
-⚠️ Read (src/generated/schema.ts) bağlama ~38k token ekledi; oturum boyunca her yeni mesajda yeniden okunacak. Büyük dosyaları offset/limit ile parça parça oku ya da önce Grep ile yerini bul.
-```
-
-Görseller ~1.600 token sayılır; oturum başına üç dakikada en fazla bir uyarı. Mesaj sana gösterilir, modelin bağlamına bir şey eklenmez.
-
-## Status line
-
-```
-Opus 5.5 · ctx 314k/1M (~%1.6/mesaj) · 5h 42% ↻2h30m → %100 13:55 · 7d 18% · 🚨 dış kullanım: detect
-```
-
-- **ctx**: güncel bağlam ve pencere boyutu; eşiği geçince sarı, iki katında kırmızı. Kalibrasyondan sonra bir sonraki mesajın 5 saatlik limitten payı.
-- **5h / 7d**: son yanıttaki hesap geneli plan sayaçları (tüm cihazlar), 5 saatlik sıfırlanmaya kalan süre ve mevcut hız limite önce ulaşacaksa ulaşacağı saat.
-- **🚨**: [claude-usage-guard](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard/TR.md) alarmı son 12 saatte çaldı.
-
-`--detail`, oturumun toplamlarını alt ajanlar dahil ikinci satırda gösterir (30 MB üzeri transcript'te ~0,3 sn):
-
-```
-oturum 42 çağrı · girdi 310k · çıktı 67k · önbellek %96 · alt ajan %12 · 5h limite oranı ~%4.7
-```
-
-Ayrıntılı görünüm için [claude-usage-guard panelini](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard/TR.md) çalıştırın.
-
-Ayrıca her taze sayaç okumasını claude-usage-guard için kaydeder; tespit oturum başına değil mesaj başına okuma alır. ~0,1 sn sürer, token harcamaz. Claude Code'da tek status line vardır: mevcut olan `--force` verilmedikçe korunur.
-
-```bash
-npx @guardbee/mcp-token-optimizer install-statusline --lang tr --apply
-```
-
-Hook'lar ve status line bu CLI'ı her prompt, araç çağrısı veya mesajda başlatır. Global kurulumdan (`npm i -g @guardbee/mcp-token-optimizer`) komut düz bir `node` çağrısıdır; npx'ten ise sabit sürümle `npx -y` üzerinden gider, bu daha yavaştır.
-
-## Araç tanımı maliyeti
-
-`measure_mcp_definitions` etkin her sunucuyu Claude Code gibi başlatır (stdio ya da SSE yanıtları dahil HTTP; `${VAR}` ve `${VAR:-varsayılan}` açılır) ve araçlarını listeler. Rakam, araçlar baştan yüklendiğindeki maliyettir; çok sayıda MCP aracı olduğunda Claude Code bunları tool search arkasına erteler ve kullanılana kadar yalnızca isimleri bağlam tutar.
+Claude Code limitinizin neden bu kadar çabuk bittiğini bulur ve düzeltmenize yardım eder. Neden genelde uzun bir konuşmadır: Claude her mesajda konuşmanın tamamını yeniden okur. Bu araç fazla büyümüş oturumları, kullanılmayan MCP sunucularını ve unutulmuş oturumları gösterir; kullanımınızı durum satırına da koyabilir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
 ## Kurulum
 
+**Claude Code**
+
 ```bash
-claude mcp add token-optimizer -- npx -y @guardbee/mcp-token-optimizer
+claude mcp add guardbee-token-optimizer -- npx -y @guardbee/mcp-token-optimizer
 ```
 
-CLI (`--apply` verilmedikçe değişiklikler dry run'dır):
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
+
+```json
+{
+  "mcpServers": {
+    "guardbee-token-optimizer": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-token-optimizer"]
+    }
+  }
+}
+```
+
+**MCP istemcisi olmadan**
 
 ```bash
 npx @guardbee/mcp-token-optimizer report
-npx @guardbee/mcp-token-optimizer sessions
-npx @guardbee/mcp-token-optimizer stop --idle-hours 6 --apply
-npx @guardbee/mcp-token-optimizer mcp
-npx @guardbee/mcp-token-optimizer disable local my-server --project ~/code/app --apply
-npx @guardbee/mcp-token-optimizer install-hooks --lang tr --apply
-npx @guardbee/mcp-token-optimizer install-statusline --lang tr --apply
 ```
 
-## Sınırlamalar
+Node.js 18 veya üstü gerekir.
 
-- Araç çıktısı karakterle ölçülür (token başına ~4); her görsel ~1.600 token sayılır.
-- `measure_mcp_definitions` yapılandırılmış sunucu komutlarını çalıştırır; OAuth gerektiren sunucular ölçülmez, raporlanır.
-- Süreç listesi `ps` kullanır; Windows'ta `list_sessions` ve `stop_sessions` bir şey yapmaz.
+## Deneyin
 
-## İlgili
+Asistanınıza sorun:
 
-[`@guardbee/mcp-claude-usage-guard`](https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard) plan kullanımının bu makine dışından gelip gelmediğini kontrol eder; bu paket onun transcript okuyucusunu kullanır.
+> Claude Code neden bu kadar çok token kullanıyor?
+
+Şuna benzer bir rapor alırsınız (araç çıktısı İngilizcedir):
+
+```
+🔴 [HIGH] This session's context is 334k tokens
+   Each further message here re-reads it.
+   → Run /compact here once this task is done
+
+🟠 [MEDIUM] 1 MCP server(s) unused in the last 7 days
+   old-gateway (local, ~/code/legacy-app)
+   → disable_mcp_servers (dry run first); restore_mcp_servers brings them back
+```
+
+## Erişim ve gizlilik
+
+| | |
+|---|---|
+| **Bağlandığı yerler** | Raporlar için hiçbir yer. `measure_mcp_definitions`, araçlarını ölçmek için Claude Code ayarlarınızdaki MCP sunucularını başlatır veya onlara bağlanır. |
+| **Okudukları** | `~/.claude` ve `~/.claude.json` içindeki Claude Code ayarları ve oturum kayıtları, projenizdeki `.mcp.json` ve çalışan programların listesi (`ps`). |
+| **Değiştirdikleri** | Yalnızca istedikleriniz: Claude Code ayarları ve oturumları durdurmak. **Her değişiklik önce gösterilir, yalnızca onaylarsanız yapılır** (`--apply`). Ayar dosyalarının yedeği önce `~/.guardbee/token-optimizer/backups` içine alınır. |
+| **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
+
+Raporu asistanınız görür; içinde proje adları ve token sayıları vardır, sohbetlerinizin metni yoktur.
+
+## Araçlar
+
+| Araç | Ne için kullanılır |
+|---|---|
+| `optimize_report` | En çok token harcayan şeyleri ve ne yapılacağını görmek |
+| `list_sessions` | Çalışan Claude Code oturumlarını görmek |
+| `stop_sessions` | Unutulmuş oturumları durdurmak |
+| `audit_mcp_servers` | Her MCP sunucusunun ne kadar kullanıldığını görmek |
+| `disable_mcp_servers` | Kullanmadığınız sunucuları kapatmak |
+| `restore_mcp_servers` | Onları yeniden açmak |
+| `measure_mcp_definitions` | Her sunucunun araç listesinin kaç token tuttuğunu ölçmek |
+| `install_statusline` | Kullanımı durum satırında göstermek |
+| `uninstall_statusline` | Durum satırını kaldırmak |
+| `install_hooks` | Oturum fazla büyüyünce uyarı almak |
+| `uninstall_hooks` | Uyarıları kaldırmak |
+
+Durdurulan oturum kaybolmaz: `claude --resume` onu yeniden açar. İçinde çalıştığınız oturum hiçbir zaman durdurulmaz.
+
+## Kullanımı durum satırında gösterin
+
+```
+Opus 5.5 · ctx 314k/1M (~1.6%/msg) · 5h 42% ↻2h30m → 100% at 13:55 · 7d 18%
+session 42 calls · in 310k · out 67k · cache 96% · subagents 12% · ~4.7% of a 5h limit
+```
+
+İlk satırda konuşmanın boyutu ve bir sonraki mesajın maliyeti, ardından 5 saatlik ve 7 günlük limitleriniz, 5 saatlik limitin ne zaman sıfırlanacağı ve bu hızla ona ne zaman ulaşacağınız yazar. `--detail`, oturumla ilgili ikinci satırı ekler.
+
+```bash
+npm i -g @guardbee/mcp-token-optimizer
+guardbee-token-optimizer install-statusline --detail --lang tr           # yalnızca değişikliği gösterir
+guardbee-token-optimizer install-statusline --detail --lang tr --apply
+```
+
+Token harcamaz. Var olan durum satırınız, `--force` eklemediğiniz sürece korunur. Paketi global kurmak `npx`'ten daha hızlı çalışmasını sağlar.
+
+## Zamanında uyarı alın
+
+```bash
+guardbee-token-optimizer install-hooks --lang tr --apply
+```
+
+Konuşma 200.000 token'ı geçince (`--threshold`) ya da tek bir araç sonucu 10.000'den fazla eklediğinde (`--tool-threshold`) mesaj görürsünüz. Mesajı yalnızca siz görürsünüz, token harcamaz.
+
+## Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `report` | Yukarıdaki rapor |
+| `sessions` | Çalışan oturumlar |
+| `stop <pid>` veya `stop --idle-hours 6` | Oturumları durdurur |
+| `mcp` | MCP sunucuları ve ne kadar kullanıldıkları |
+| `disable <scope> <ad>`, `restore <scope> <ad>` | Sunucuyu kapatır veya açar. `<scope>` şunlardan biridir: `user`, `local`, `project`, `plugin` |
+| `measure-mcp` | Araç listelerini ölçer |
+
+`stop`, `disable`, `restore` ve bütün `install`/`uninstall` komutları değişikliği yapmak için `--apply` ister. `--lang tr`, durum satırını ve uyarıları Türkçeye çevirir.
+
+## Sınırlar
+
+- Yalnızca Claude Code ile çalışır.
+- Değişiklikler yeni oturumlarda geçerli olur. Çalışanları kapatıp yeniden açın.
+- claude.ai üzerinden eklenen bağlayıcılar listelenir ama onları orada kapatmanız gerekir.
+- Windows'ta oturumlar listelenemez ve durdurulamaz.
+- Planınızı başka bir cihazın kullanıp kullanmadığını öğrenmek için [claude-usage-guard](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/claude-usage-guard) kullanın.
+
+## Yardım ve lisans
+
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/token-optimizer/LICENSE) © GuardBee
