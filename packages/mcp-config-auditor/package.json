@@ -2,7 +2,7 @@
   "name": "@guardbee/mcp-config-auditor",
   "version": "0.15.1",
   "mcpName": "io.github.GuardBee/mcp-config-auditor",
-  "description": "MCP config auditor for Cursor, Claude Desktop, Windsurf and VS Code: unpinned packages, secrets, auto-approve wildcards, typosquats, shadow MCP servers and agent skills",
+  "description": "MCP config auditor and MCP security scanner for Cursor, Claude, VS Code and Windsurf. An MCP audit in one command: MCP config scan, MCP inventory and shadow MCP discovery. Finds unpinned packages, secrets and typosquats, and fixes what it can",
   "type": "module",
   "bin": {
     "guardbee-mcp-config-auditor": "./dist/cli.js"
@@ -51,7 +51,14 @@
     "shadow-ai",
     "cursor",
     "claude-desktop",
-    "mcp-scanner"
+    "mcp-scanner",
+    "mcp-scan",
+    "mcp-audit",
+    "mcp-security-scanner",
+    "mcp-inventory",
+    "shadow-mcp",
+    "vscode",
+    "windsurf"
   ],
   "license": "MIT",
   "repository": {

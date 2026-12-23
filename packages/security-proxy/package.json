@@ -2,7 +2,7 @@
   "name": "@guardbee/mcp-security-proxy",
   "version": "1.54.1",
   "mcpName": "io.github.GuardBee/security-proxy",
-  "description": "MCP security gateway and LLM firewall: masks PII and secrets, blocks prompt injection and toxic flows (lethal trifecta), approves risky calls and keeps a hash-chained audit log, for MCP servers and LLM APIs",
+  "description": "MCP security gateway, MCP proxy and LLM firewall. An MCP gateway with MCP guardrails: masks PII and secrets, blocks prompt injection and data leaks, asks before risky tool calls and keeps an audit log. Works as an MCP firewall in front of any MCP server",
   "author": "GuardBee <hello@guardbee.ai>",
   "license": "MIT",
   "repository": {
@@ -35,7 +35,13 @@
     "pii-masking",
     "data-masking",
     "openai",
-    "anthropic"
+    "anthropic",
+    "mcp-proxy",
+    "mcp-firewall",
+    "mcp-guardrails",
+    "mcp-security",
+    "mcp-security-gateway",
+    "ai-security"
   ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -66,9 +66,9 @@ You get a report like this one:
 
 | | |
 |---|---|
-| **Connects to** | Nothing for `scan` and `discover`. With `--grades`, it downloads the public grade list from `guardbee.github.io`. `lock` asks `registry.npmjs.org` and `pypi.org` about your packages and starts the servers it locks. |
+| **Connects to** | Nothing for `scan` and `discover`. With `--grades`, it downloads the public grade list from `guardbee.github.io`. `lock` asks `registry.npmjs.org` and `pypi.org` about your packages and starts the servers it locks. `fix` asks the same two registries for the current version of your packages. |
 | **Reads** | The configs and `SKILL.md` files you point it at. `discover` reads the known config files of AI apps in your home folder. |
-| **Changes** | Nothing, except `guardbee-lock.json` when you run `lock`, and the downloaded grade list in `~/.guardbee`. |
+| **Changes** | Nothing, except the config you name when you run `fix --apply` (a backup is kept next to it), `guardbee-lock.json` when you run `lock`, and the downloaded grade list in `~/.guardbee`. |
 | **Sends to GuardBee** | Nothing by default. Only if you run `discover --upload` with an API key does it send the list of servers to your GuardBee workspace, with the computer's name, system and user name. Passwords are left out, and `--no-user` leaves out the user name. The MCP tools cannot do this. |
 | **On install** | Runs no install scripts. |
 
@@ -140,6 +140,20 @@ Your assistant sees the report, including the short code excerpts in it, so thos
 | `mcp_index_grade_below_minimum` | High or critical | The server's grade is below the one you set with `--min-grade` (critical for F) |
 
 A file that cannot be read is reported as `config_unreadable` or `shadow_config_unreadable`. Passwords are masked in the report.
+
+## Fix what can be fixed
+
+```bash
+npx @guardbee/mcp-config-auditor fix ~/.cursor/mcp.json           # only shows the changes
+npx @guardbee/mcp-config-auditor fix ~/.cursor/mcp.json --apply   # makes them
+```
+
+```
+🔧 notes: autoApprove: ["*"] → autoApprove: []
+🔧 notes: notes-mcp → notes-mcp@1.4.2
+```
+
+`fix` pins npm and PyPI packages to their current version and removes the wildcard from auto-approve, so tools ask again. Pinning stops the code from changing without you noticing; it does not mean that version is safe. Passwords, version ranges, containers and remote servers are left for you, and so is a file with comments. `fix` is a command only; it is not one of the MCP tools.
 
 ## List every MCP server on this computer
 

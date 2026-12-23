@@ -58,7 +58,7 @@ You get a report like this one:
 |---|---|
 | **Connects to** | Nothing, unless you run the CLI with `--verify`. That option sends each key it found to its own provider, once, to ask whether it still works. An assistant cannot use it. |
 | **Reads** | The files, folders and Git repositories you point it at. `scan_agent_history` also reads the chat logs of Claude Code, Codex, Gemini CLI and Continue in your home folder, only when you ask for it. |
-| **Changes** | Nothing, except the baseline file when you use `--write-baseline`. It holds hashes, not secrets. |
+| **Changes** | Nothing, except the baseline file when you use `--write-baseline` (it holds hashes, not secrets) and the Git hook when you run `install-hook`. |
 | **Sends to GuardBee** | Nothing. No telemetry, no account. |
 | **On install** | Runs no install scripts. |
 
@@ -94,7 +94,11 @@ It also reports random-looking values stored under a name such as `client_secret
 ## Common tasks
 
 ```bash
-# Check only what you are about to commit (good for a pre-commit hook)
+# Check every commit from now on: adds a Git pre-commit hook to this repository
+npx @guardbee/mcp-secret-scanner install-hook
+npx @guardbee/mcp-secret-scanner uninstall-hook
+
+# Check only what you are about to commit
 npx @guardbee/mcp-secret-scanner scan --staged
 
 # Check every commit: a deleted key is still in the history
@@ -114,7 +118,21 @@ npx @guardbee/mcp-secret-scanner scan . --verify --fail-on=live
 
 `--verify` works for GitHub, GitLab, OpenAI, Anthropic, Slack, Stripe, Hugging Face, npm, SendGrid, Groq, OpenRouter and DigitalOcean.
 
+If the repository already has a pre-commit hook, for example from Husky, `install-hook` leaves it alone and prints the line to add to it.
+
 **Found a real key?** Revoke it at the provider first. Deleting it from the file is not enough if it was ever committed, pushed or pasted into a chat.
+
+## Add your own patterns
+
+Write the formats only your company uses in a JSON file and pass it with `--rules=secret-rules.json`, or name it in `guardbee.yml`:
+
+```json
+[
+  { "id": "acme_token", "name": "Acme token", "pattern": "ACME-[0-9]{8}", "severity": "critical", "allowlist": ["ACME-0{8}"] }
+]
+```
+
+`id` and `pattern` (a JavaScript regular expression) are required. `severity` is `high` unless you set it, `allowlist` holds patterns to ignore, and `flags` takes `i`, `m`, `s` or `u`. A mistake in the file stops the scan with an error, so a broken rule never looks like a clean result. Your own patterns work in the command line, not in the MCP tools.
 
 ## Use it in CI
 
@@ -138,6 +156,7 @@ jobs:
 | `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
 | `--max-files=<n>` | `5000` | Stop after this many files |
 | `--no-entropy` | off | Skip the check for random-looking values |
+| `--rules=<file.json>` | none | Also look for your own patterns |
 | `--max-commits=<n>` | all | Limit how far `--history` goes back |
 
 Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
@@ -148,6 +167,7 @@ You can keep the settings in `guardbee.yml`; command-line options win over it:
 secret-scanner:
   fail-on: high
   max-files: 5000
+  rules: ./secret-rules.json # your own patterns
   allowlist: # values to ignore
     - "EXAMPLE_KEY"
   exclude:

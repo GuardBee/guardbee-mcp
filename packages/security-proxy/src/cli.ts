@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { verifyAuditFiles } from "./audit/logger.js";
 import { loadGatewayConfig } from "./gateway/config.js";
-import { clientConfigPath, defaultSandboxRuntime, runInit, type ClientName, type InitGrades } from "./init.js";
+import { CLIENTS, clientConfigPath, defaultSandboxRuntime, runInit, runUndo, type ClientName, type InitGrades } from "./init.js";
 import { provenanceChecker, startGateway } from "./proxy.js";
 import { ProvenanceCache, checkUpstreamProvenance, defaultProvenanceCache, provenanceSarif } from "./gateway/provenance.js";
 import { buildAibom } from "./report/aibom.js";
@@ -16,8 +16,6 @@ import { connectUpstream } from "./gateway/upstream.js";
 import { buildReport, signReport, verifyReport } from "./report/report.js";
 import { COMPLIANCE_FRAMEWORK_IDS, isMcpGrade, loadMcpIndex, type ComplianceFrameworkId, type McpGrade } from "@guardbee/guard-core";
 import { extractSigned, renderHtml, renderMarkdown, type Lang } from "./report/render.js";
-
-const CLIENTS: ClientName[] = ["claude-desktop", "cursor", "claude-code"];
 
 function flag(args: string[], name: string): string | undefined {
   const at = args.indexOf(name);
@@ -43,9 +41,10 @@ async function init(args: string[]): Promise<void> {
   const file = flag(args, "--file");
   if ((!client && !file) || (client && !CLIENTS.includes(client))) {
     throw new Error(
-      `Usage: guardbee-proxy init (--client ${CLIENTS.join("|")} | --file <mcp.json>) [--out <guardbee-proxy.yaml>] [--sandbox [runtime]] [--grades] [--min-grade <A-F>] [--dry-run] [--force]`
+      `Usage: guardbee-proxy init (--client ${CLIENTS.join("|")} | --file <mcp.json>) [--out <guardbee-proxy.yaml>] [--sandbox [runtime]] [--grades] [--min-grade <A-F>] [--dry-run] [--force]\n       guardbee-proxy init --undo (--client <app> | --file <mcp.json>) [--dry-run]`
     );
   }
+  if (args.includes("--undo")) return undo(client, file, args.includes("--dry-run"));
   const minGradeArg = flag(args, "--min-grade")?.toUpperCase();
   if (minGradeArg !== undefined && !isMcpGrade(minGradeArg)) throw new Error(`--min-grade takes A, B, C, D or F (got ${minGradeArg})`);
   let grades: InitGrades | undefined;
@@ -67,6 +66,7 @@ async function init(args: string[]): Promise<void> {
     ...(sandbox ? { sandbox } : {}),
     ...(grades ? { grades } : {}),
     clientConfigPath: file ?? clientConfigPath(client!),
+    ...(client ? { client } : {}),
     yamlPath: flag(args, "--out") ?? path.join(os.homedir(), ".guardbee", "guardbee-proxy.yaml"),
     dryRun,
     force: args.includes("--force"),
@@ -89,7 +89,20 @@ async function init(args: string[]): Promise<void> {
   if (client === "claude-code" && !file) {
     out.write("Claude Code rewrites ~/.claude.json while it runs: quit it before init, or check the file afterwards.\n");
   }
-  out.write("Restart the client to load the proxy.\n");
+  out.write(`Restart the client to load the proxy. To go back: guardbee-proxy init --undo ${file ? `--file ${file}` : `--client ${client}`}\n`);
+}
+
+function undo(client: ClientName | undefined, file: string | undefined, dryRun: boolean): void {
+  const result = runUndo({ clientConfigPath: file ?? clientConfigPath(client!), dryRun });
+  const out = process.stdout;
+  for (const name of result.restored) out.write(`  restored ${name}\n`);
+  if (dryRun) {
+    // The config itself is not printed: the servers that come back carry their tokens
+    out.write(`\nNothing was changed. Without --dry-run, these servers come back from ${result.backupPath} and the proxy entry is removed.\n`);
+    return;
+  }
+  out.write(`\nThe client starts its servers directly again, without GuardBee. The backup is kept as ${result.backupPath}\n`);
+  out.write("The proxy config and its log were left in place; both may hold tokens or personal data, so delete them if you no longer need them.\nRestart the client.\n");
 }
 
 function parseDate(value: string, name: string): Date {
@@ -243,6 +256,7 @@ Usage:
   guardbee-proxy [--config <guardbee-proxy.yaml>]   Run the gateway (stdio, or HTTP when listen is set)
   guardbee-proxy -- <command> [args...]            Single-server mode: wrap one stdio MCP server
   guardbee-proxy init (--client ${CLIENTS.join("|")} | --file <mcp.json>) [--out <file>] [--sandbox [runtime]] [--grades] [--min-grade <A-F>] [--dry-run] [--force]
+  guardbee-proxy init --undo (--client <app> | --file <mcp.json>) [--dry-run]
                                                    Move a client's MCP servers behind the gateway (--sandbox: run stdio servers sandboxed;
                                                    --grades: show GuardBee MCP Index grades; --min-grade: leave out servers graded below it)
   guardbee-proxy validate [--config <file>]        Check a config without starting anything

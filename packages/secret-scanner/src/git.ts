@@ -14,6 +14,7 @@ export interface GitScanOptions {
   /** Also run the high-entropy check (default true). */
   entropy?: boolean;
   onSecret?: ScanOptions["onSecret"];
+  rules?: ScanOptions["rules"];
 }
 
 export interface GitScanResult {
@@ -88,7 +89,7 @@ export async function scanGit(options: GitScanOptions): Promise<GitScanResult> {
   const flush = () => {
     if (file && block.length > 0 && !skipped(file)) {
       scannedHunks++;
-      for (const finding of scanText(block.join("\n"), file, file, { entropy: options.entropy, onSecret: options.onSecret })) {
+      for (const finding of scanText(block.join("\n"), file, file, { entropy: options.entropy, onSecret: options.onSecret, rules: options.rules })) {
         const located: Finding = {
           ...finding,
           line: finding.line + blockStart - 1,

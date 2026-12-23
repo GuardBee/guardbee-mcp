@@ -105,7 +105,7 @@ audit:
   Give each tenant its own dashboard workspace (`audit.dashboard.apiKeyEnv`), its own `listen.stateKeyEnv` and `upstreamAuth` encryption key, and its own upstream credentials; in Kubernetes, one Helm release per tenant in its own namespace, with a NetworkPolicy. Without `claim`, tokens are bound to the tenant only by `issuer` and `audience`: enough with an issuer per tenant (an Entra ID tenant's own issuer, a Keycloak realm), not with a shared one.
 - `GET /healthz` returns `{"ok": true, "sessions": N, "contexts": M}` (2025-era sessions and 2026-07-28 contexts). Sessions and contexts above `maxSessions` get `503`.
 - **Dashboard:** `audit.dashboard` sends every audit event, batched, to the GuardBee dashboard with a workspace API key taken from `apiKeyEnv`. The key never sits in the file. If the dashboard is unreachable, events wait in memory (up to 10,000) and go out later. A rejected key is reported once on stderr. Tool calls never wait for the dashboard.
-- `init` now also moves Streamable HTTP servers (`url` + `headers`) behind the proxy. Legacy SSE servers stay in the client config and are reported.
+- `init` now also moves Streamable HTTP servers (`url` + `headers`) behind the proxy. Legacy SSE servers move too, with `transport: sse`.
 
 Docker (the published image is signed; [INSTALL.md](https://github.com/GuardBee/guardbee-mcp/blob/main/INSTALL.md) shows how to verify it and the Helm chart):
 

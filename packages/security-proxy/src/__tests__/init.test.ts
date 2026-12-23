@@ -4,7 +4,7 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { parseGatewayYaml } from "../gateway/config.js";
-import { clientConfigPath, defaultSandboxRuntime, planInit, runInit } from "../init.js";
+import { CLIENTS, clientConfigPath, defaultSandboxRuntime, planInit, planUndo, runInit, runUndo } from "../init.js";
 
 const desktop = {
   globalShortcut: "Ctrl+Space",
@@ -171,5 +171,116 @@ describe("init with MCP Index grades", () => {
     const plan = planInit(config, "/p.yaml", "/a.jsonl", { grades: { index } });
     expect(plan.blocked).toEqual([]);
     expect(Object.keys(plan.migrated)).toEqual(["good", "bad", "local"]);
+  });
+});
+
+describe("init for other clients", () => {
+  const init = (config: unknown, client?: (typeof CLIENTS)[number]) => {
+    const plan = planInit(JSON.stringify(config), "/p.yaml", "/a.jsonl", client ? { client } : {});
+    return { ...plan, client: JSON.parse(plan.clientConfig), cfg: parseGatewayYaml(plan.yaml) };
+  };
+
+  it("has a config path for each", () => {
+    for (const client of CLIENTS) expect(path.isAbsolute(clientConfigPath(client, "linux", "/home/a"))).toBe(true);
+    expect(clientConfigPath("vscode", "darwin", "/Users/a")).toBe("/Users/a/Library/Application Support/Code/User/mcp.json");
+  });
+
+  it("reads and writes VS Code's `servers`, and leaves what only VS Code can start", () => {
+    const { client, cfg, kept } = init({
+      inputs: [{ id: "t" }],
+      servers: {
+        git: { type: "stdio", command: "uvx", args: ["mcp-server-git"] },
+        gh: { type: "http", url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer ${input:t}" } },
+        here: { command: "node", args: ["${workspaceFolder}/s.js"] },
+        file: { command: "node", args: ["s.js"], envFile: ".env" },
+      },
+    });
+    expect(Object.keys(cfg.upstreams)).toEqual(["git"]);
+    expect(Object.keys(client.servers)).toEqual(["gh", "here", "file", "guardbee"]);
+    expect(client.servers.guardbee.type).toBe("stdio");
+    expect(client.inputs).toEqual([{ id: "t" }]);
+    expect(client).not.toHaveProperty("mcpServers");
+    expect(kept.map((k) => k.name)).toEqual(["gh", "here", "file"]);
+  });
+
+  it("keeps tools that were turned off turned off, and does not widen a list of allowed tools", () => {
+    const { cfg, kept } = init({
+      mcpServers: {
+        "my fs": { command: "node", args: ["fs.js"], disabledTools: ["write_file"] },
+        g: { httpUrl: "https://g.example/mcp", excludeTools: ["drop"] },
+        only: { command: "node", args: ["o.js"], includeTools: ["read"] },
+      },
+    });
+    expect(cfg.tools.hide).toEqual(["my-fs__write_file", "g__drop"]);
+    expect(cfg.upstreams["g"]).toEqual({ url: "https://g.example/mcp" });
+    expect(kept).toEqual([{ name: "only", reason: expect.stringContaining("only some of its tools") }]);
+  });
+
+  it("writes the fields Copilot CLI needs", () => {
+    const { client, cfg } = init({ mcpServers: { a: { type: "local", command: "node", args: ["a.js"], tools: ["*"] } } }, "copilot-cli");
+    expect(client.mcpServers.guardbee).toMatchObject({ type: "local", tools: ["*"], command: "npx" });
+    expect(Object.keys(cfg.upstreams)).toEqual(["a"]);
+  });
+
+  it("refuses a file with comments without quoting it", () => {
+    expect(() => planInit('{ // TOPSECRET\n"servers": {} }', "/p.yaml", "/a.jsonl")).toThrow(/comments/);
+    expect(() => planInit('{ // TOPSECRET\n"servers": {} }', "/p.yaml", "/a.jsonl")).not.toThrow(/TOPSECRET/);
+  });
+});
+
+describe("init --undo", () => {
+  const setup = (config: unknown = desktop) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gb-undo-"));
+    const client = path.join(dir, "mcp.json");
+    fs.writeFileSync(client, JSON.stringify(config, null, 2));
+    const read = () => JSON.parse(fs.readFileSync(client, "utf8"));
+    return { dir, client, read, init: (out: string, now: string) => runInit({ clientConfigPath: client, yamlPath: path.join(dir, out), now: new Date(now) }) };
+  };
+
+  it("puts the servers back in their order and keeps what changed since", () => {
+    const { client, read, init } = setup();
+    init("p.yaml", "2026-10-01T00:00:00Z");
+    const now = read();
+    now.globalShortcut = "Ctrl+J";
+    now.mcpServers.later = { command: "node", args: ["later.js"] };
+    fs.writeFileSync(client, JSON.stringify(now));
+    const result = runUndo({ clientConfigPath: client });
+    expect(read()).toEqual({ globalShortcut: "Ctrl+J", mcpServers: { ...desktop.mcpServers, later: { command: "node", args: ["later.js"] } } });
+    expect(Object.keys(read().mcpServers)).toEqual([...Object.keys(desktop.mcpServers), "later"]);
+    expect(result.restored).toEqual(["github", "my db!", "remote", "legacy"]);
+    expect(fs.existsSync(result.backupPath)).toBe(true);
+    expect(() => runUndo({ clientConfigPath: client })).toThrow();
+  });
+
+  it("undoes one init at a time", () => {
+    const { client, read, init } = setup({ mcpServers: { a: { command: "node", args: ["a.js"] } } });
+    init("one.yaml", "2026-10-01T00:00:00Z");
+    const now = read();
+    now.mcpServers.b = { command: "node", args: ["b.js"] };
+    fs.writeFileSync(client, JSON.stringify(now));
+    init("two.yaml", "2026-10-02T00:00:00Z");
+    runUndo({ clientConfigPath: client });
+    expect(Object.keys(read().mcpServers)).toEqual(["guardbee", "b"]);
+    runUndo({ clientConfigPath: client });
+    expect(Object.keys(read().mcpServers)).toEqual(["a", "b"]);
+  });
+
+  it("gives back a server whose name the proxy took", () => {
+    const before = JSON.stringify({ mcpServers: { guardbee: { command: "node", args: ["mine.js"] } } });
+    const undone = planUndo(planInit(before, "/p.yaml", "/a.jsonl").clientConfig, before);
+    expect(JSON.parse(undone.clientConfig)).toEqual(JSON.parse(before));
+  });
+
+  it("changes nothing on a dry run, without a backup, or without the proxy", () => {
+    const { dir, client, init } = setup();
+    expect(() => runUndo({ clientConfigPath: client })).toThrow("No backup");
+    init("p.yaml", "2026-10-01T00:00:00Z");
+    const before = fs.readFileSync(client, "utf8");
+    const files = fs.readdirSync(dir);
+    runUndo({ clientConfigPath: client, dryRun: true });
+    expect(fs.readFileSync(client, "utf8")).toBe(before);
+    expect(fs.readdirSync(dir)).toEqual(files);
+    fs.writeFileSync(client, JSON.stringify({ mcpServers: {} }));
+    expect(() => runUndo({ clientConfigPath: client })).toThrow("nothing to undo");
   });
 });

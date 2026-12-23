@@ -32,3 +32,5 @@ export type { VerifiedServer, VerifyLiveMode, VerifyLockOptions, VerifyLockResul
 export { formatLockSummary, formatVerifyText, guardForCi, sanitizeText, verifyExitCode, verifySarif } from "./lock/output.js";
 export type { FailOn } from "./lock/output.js";
 export type { RegistryOptions } from "./lock/resolve.js";
+export { applyFix, planFix } from "./fix.js";
+export type { FixChange, FixOptions, FixPlan } from "./fix.js";

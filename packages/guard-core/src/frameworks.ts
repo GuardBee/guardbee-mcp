@@ -82,7 +82,7 @@ export function classifyEvent(event: ClassifiableEvent): ThreatCategoryKey | nul
   if (/^(?:result:injection|sampling:injection)$/.test(rule) || /Tool result blocked|tool result|MCP06/i.test(reason)) return "indirectInjection";
   if (rule === "llm:injection" || /prompt injection/i.test(reason)) return "directInjection";
   if (/^(?:egress:credential|llm:credential|documents:pii|sampling:egress|anomaly:sensitive_sweep)$/.test(rule) || /Toxic flow/i.test(reason)) return "dataLeak";
-  if (/^(?:anomaly:(?:call_burst|destructive_burst)|quota:)/.test(rule) || /budget [^\n]*? reached/i.test(reason.slice(0, 500))) return "consumption";
+  if (/^(?:anomaly:(?:call_burst|destructive_burst)|quota:|result:size)/.test(rule) || /budget [^\n]*? reached/i.test(reason.slice(0, 500))) return "consumption";
   if (event.type === "blocked" || event.type === "approval") return "excessiveAgency";
   return null;
 }

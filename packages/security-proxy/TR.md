@@ -27,7 +27,13 @@ npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop --dry-run   
 npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop             # değişiklikleri yapar
 ```
 
-Diğer uygulamalar için `cursor` veya `claude-code`, başka bir ayar dosyası için `--file ./mcp.json` yazın. Komut ayarınızın yedeğini alır, GuardBee ayarlarını `~/.guardbee/guardbee-proxy.yaml` dosyasına yazar ve erişim anahtarlarını oraya taşır. Ardından uygulamayı yeniden başlatın.
+Diğer uygulamalar için `cursor`, `claude-code`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `kiro`, `amazon-q`, `lm-studio`, `cline` veya `roo-code`, başka bir ayar dosyası için `--file ./mcp.json` yazın. Komut ayarınızın yedeğini alır, GuardBee ayarlarını `~/.guardbee/guardbee-proxy.yaml` dosyasına yazar ve erişim anahtarlarını oraya taşır. Ardından uygulamayı yeniden başlatın.
+
+Geri dönmek için aynı komutu `--undo` ile çalıştırın. Sunucularınız uygulamanın ayarına geri döner, o zamandan beri orada yaptığınız değişiklikler kalır:
+
+```bash
+npx -y @guardbee/mcp-security-proxy@^1 init --undo --client claude-desktop
+```
 
 <details>
 <summary><b>Yalnızca bir sunucuyu koruyun</b></summary>
@@ -94,6 +100,7 @@ Kayıtta varsayılan olarak çağrı argümanlarının kendisi değil, özeti (h
 | Kendi kurallarınız | Araca, sunucuya, kullanıcıya veya içeriğe göre izin verme, reddetme, maskeleme ya da onay isteme | Kapalı |
 | Sandbox | Sunucular bilgisayarınızın geri kalanına erişmeden çalışır | Kapalı |
 | Sınırlar | Çağrı sayısı ve yapay zekâ modellerinin maliyeti için sınırlar | Kapalı |
+| Çok uzun yanıtlar | Belirlediğiniz uzunlukta kesilir; böylece tek bir araç yapay zekânın bağlamını dolduramaz | Kapalı |
 
 **Yerleşik kurallar dikkatlidir ama farklı sözcüklerle yazılmış birçok saldırıyı kaçırır.** Testimizde Türkçe saldırıların %17'sini, İngilizcelerin %11'ini yanlış alarm vermeden yakalar. Yapay zekânız web sayfası, e-posta veya belge okuyorsa ücretsiz yerel model [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model) paketini de kurun; bu oranlar %91 ve %86'ya çıkar.
 
@@ -154,6 +161,7 @@ Neyin nerede çalıştığı [kapsam tablosunda](https://github.com/GuardBee/gua
 | Komut | Ne yapar |
 |---|---|
 | `guardbee-proxy init` | MCP sunucularınızı GuardBee'nin arkasına alır |
+| `guardbee-proxy init --undo` | Onları geri taşır |
 | `guardbee-proxy --config <dosya>` | Gateway'i başlatır |
 | `guardbee-proxy validate` | Hiçbir şey başlatmadan ayarları kontrol eder |
 | `guardbee-proxy pins list`, `pins approve` | Değişen araçları gösterir ve onaylar |

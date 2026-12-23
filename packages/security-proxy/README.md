@@ -27,7 +27,13 @@ npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop --dry-run   
 npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop             # makes them
 ```
 
-Use `cursor` or `claude-code` for those apps, or `--file ./mcp.json` for another config file. The command backs up your config, writes the GuardBee settings to `~/.guardbee/guardbee-proxy.yaml`, and moves access tokens there. Restart the app afterwards.
+For another app, use `cursor`, `claude-code`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `kiro`, `amazon-q`, `lm-studio`, `cline` or `roo-code`, or `--file ./mcp.json` for another config file. The command backs up your config, writes the GuardBee settings to `~/.guardbee/guardbee-proxy.yaml`, and moves access tokens there. Restart the app afterwards.
+
+To go back, run the same command with `--undo`. Your servers return to the app's config, and anything you changed there since then stays:
+
+```bash
+npx -y @guardbee/mcp-security-proxy@^1 init --undo --client claude-desktop
+```
 
 <details>
 <summary><b>Protect only one server</b></summary>
@@ -94,6 +100,7 @@ By default the log holds a hash of each call's arguments, not the arguments them
 | Your own rules | Allow, refuse, mask or ask for approval, by tool, server, user or content | Off |
 | Sandbox | Servers run without access to the rest of your computer | Off |
 | Limits | Limits on calls and on the cost of AI models | Off |
+| Very long answers | Cut at a length you set, so one tool cannot fill the AI's context | Off |
 
 **The built-in rules are careful, but they miss many attacks that are worded differently.** On our test they catch 17% of the Turkish and 11% of the English ones, with no false alarms. If your AI reads web pages, email or documents, also install the free local model [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model), which raises this to 91% and 86%.
 
@@ -154,6 +161,7 @@ What works where is listed in the [capability matrix](https://github.com/GuardBe
 | Command | What it does |
 |---|---|
 | `guardbee-proxy init` | Moves your MCP servers behind GuardBee |
+| `guardbee-proxy init --undo` | Moves them back |
 | `guardbee-proxy --config <file>` | Starts the gateway |
 | `guardbee-proxy validate` | Checks the settings without starting anything |
 | `guardbee-proxy pins list`, `pins approve` | Shows and approves changed tools |
