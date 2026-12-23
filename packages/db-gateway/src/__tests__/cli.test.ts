@@ -11,7 +11,7 @@ describe("guardbee-gateway CLI", () => {
   it("--help prints usage and exits 0", () => {
     const result = run("--help");
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("DATABASE_URL");
+    expect(result.stdout).toContain("GATEWAY_ROLE");
   });
 
   it("an unknown argument is an error, not a server start", () => {

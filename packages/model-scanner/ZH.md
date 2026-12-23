@@ -56,7 +56,7 @@ joblib 也需要这台机器：`joblib.dump` 会在每个数组的 `NumpyArrayWr
 - 处处有界读取（10MB pickle 前缀、100MB safetensors 头上限、50MB zip 条目上限，GGUF 与 joblib 通过 4MB 窗口读取）— 抵御解压炸弹，不会在巨大模型文件上 OOM
 - SARIF 2.1.0 输出 — CI/CD 集成（GitHub Code Scanning 等）
 - 通过 `guardbee.yml` 支持配置文件
-- 82 个单元测试，每种格式都有恶意与良性 fixture，并在[热门公开模型上做了误报检查](README.md#checked-against-public-models)
+- 82 个单元测试，每种格式都有恶意与良性 fixture，并在[热门公开模型上做了误报检查](README.md)
 
 ---
 
@@ -122,7 +122,7 @@ npx @guardbee/mcp-model-scanner scan hf://openai-community/gpt2@607a30d783dfa663
 
 完整危险 global 目录：运行 `list_patterns` 工具，或见 [`src/dangerousGlobals.ts`](src/dangerousGlobals.ts)。
 
-0.4 新增的规则 ID 和做过误报检查的公开模型列表见 [README.md](README.md#rule-ids-added-in-04)。SARIF 输出结构不变。
+0.4 新增的规则 ID 和做过误报检查的公开模型列表见 [README.md](README.md)。SARIF 输出结构不变。
 
 这些是为低误报率调优的**启发式**发现——尤其 HDF5 与 ONNX 是复杂的二进制/protobuf 格式，通过有界文本模式搜索而非完整结构解析。每条发现仍应复核；干净扫描不是正式安全证明。
 

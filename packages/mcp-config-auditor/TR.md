@@ -174,6 +174,29 @@ npx @guardbee/mcp-config-auditor lock verify
 
 `lock`, araçlarını okumak için sunucularınızı başlatır; `--live=off` bunu önler. Bu özellik **deneyseldir** ve paket imzalarını kontrol etmek için Node.js 20.17 ya da 22.9 ve üstü gerekir. Bütün seçenekler ve kurallar [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md) dosyasındadır.
 
+Bir pull request'te ayarı değiştiren kişi kilit dosyasını da değiştirebilir. Bu yüzden orada `--live=off` kullanın ve `--base-ref=origin/main` ile incelenmiş kilitle karşılaştırın.
+
+<details>
+<summary><b><code>lock</code> ve <code>lock verify</code> seçenekleri</b></summary>
+
+| Seçenek | Ne yapar |
+|---|---|
+| `--root=<dir>` | Proje klasörü |
+| `--config=<file>`, `--lock=<file>` | Alışılmış olanlar dışındaki ayar ve kilit dosyaları |
+| `--server=<id>` | Yalnızca `lock`: sadece bu sunucuyu kilitler |
+| `--live=auto`, `on`, `require`, `off` | Araçlarını okumak için sunucuların başlatılıp başlatılmayacağı. `on` `lock` için, `require` `lock verify` içindir |
+| `--strict-live`, `--resources` | Yalnızca `lock`: listelenemeyen sunucuda hata verir; kaynaklarını da kaydeder |
+| `--require-provenance` | Yalnızca `lock`: derleme imzası olmayan paketleri reddeder |
+| `--registry=<url>`, `--pypi-index=<url>` | Kendi paket deponuzu kullanır |
+| `--timeout=<ms>` | Bir sunucu veya depo için bekleme süresi |
+| `--dry-run` | Yalnızca `lock`: dosyayı yazmadan sonucu gösterir |
+| `--offline` | Yalnızca `lock verify`: paket deposuna istek yapmaz |
+| `--base-ref=<ref>`, `--base-lock=<file>` | Yalnızca `lock verify`: `origin/main` üzerindeki gibi güvenilen bir kilitle karşılaştırır |
+| `--format=<text, json or sarif>`, `--sarif-out=<file>` | Yalnızca `lock verify`: çıktı biçimi ve yazılacak SARIF dosyası |
+| `--fail-on=<level>` | Yalnızca `lock verify`: hata verdirecek önem seviyesi. Varsayılan `high` |
+
+</details>
+
 ## CI'da kullanım
 
 ```yaml

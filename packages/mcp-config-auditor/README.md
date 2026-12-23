@@ -174,6 +174,29 @@ npx @guardbee/mcp-config-auditor lock verify
 
 `lock` starts your servers to read their tools; `--live=off` prevents that. This feature is **experimental**, and checking package signatures needs Node.js 20.17 or 22.9 and later. All options and rules are in [docs/lockfile.md](https://github.com/GuardBee/guardbee-mcp/blob/main/docs/lockfile.md).
 
+In a pull request, whoever changes the config can also change the lock file. So use `--live=off` there, and `--base-ref=origin/main` to compare with the reviewed lock.
+
+<details>
+<summary><b>Options of <code>lock</code> and <code>lock verify</code></b></summary>
+
+| Option | What it does |
+|---|---|
+| `--root=<dir>` | The project folder |
+| `--config=<file>`, `--lock=<file>` | Other config and lock files than the usual ones |
+| `--server=<id>` | `lock` only: lock just this server |
+| `--live=auto`, `on`, `require`, `off` | Whether servers are started to read their tools. `on` is for `lock`, `require` for `lock verify` |
+| `--strict-live`, `--resources` | `lock` only: fail when a server cannot be listed; also record its resources |
+| `--require-provenance` | `lock` only: refuse packages without a build signature |
+| `--registry=<url>`, `--pypi-index=<url>` | Use your own package registry |
+| `--timeout=<ms>` | How long to wait for a server or registry |
+| `--dry-run` | `lock` only: show the result without writing the file |
+| `--offline` | `lock verify` only: make no registry requests |
+| `--base-ref=<ref>`, `--base-lock=<file>` | `lock verify` only: compare with a trusted lock, such as the one on `origin/main` |
+| `--format=<text, json or sarif>`, `--sarif-out=<file>` | `lock verify` only: output format, and a SARIF file to write |
+| `--fail-on=<level>` | `lock verify` only: the severity that fails the run. The default is `high` |
+
+</details>
+
 ## Use it in CI
 
 ```yaml

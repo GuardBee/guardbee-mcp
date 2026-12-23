@@ -1,8 +1,10 @@
 # Gateway overhead benchmark
 
-What putting `@guardbee/mcp-security-proxy` in front of an MCP server costs: the latency it adds at p50, p95 and p99, the gateway's CPU time and memory, how many calls per second one gateway process serves, and the compute cost per call. It is the performance half of the evidence package (#308); detection quality is measured by [`mcp-bench`](../mcp-bench), [`injection-bench`](../injection-bench) and [`pii-bench`](../pii-bench).
+Measures how much time and computing power it costs to put [`@guardbee/mcp-security-proxy`](../security-proxy) in front of an MCP server. In short: a small call takes about 0.4 ms longer, and a 4 KB answer that must be masked about 2 ms longer, on an Apple M1 Max.
 
-Not published to npm; it lives in the monorepo next to the gateway it measures.
+p50, p95 and p99 are the times that 50%, 95% and 99% of the calls stay under. How well the gateway detects attacks is measured separately, in [`pii-bench`](../pii-bench), [`injection-bench`](../injection-bench) and [`mcp-bench`](../mcp-bench).
+
+This package is not on npm. Run it from the repository:
 
 ```bash
 pnpm turbo run build --filter @guardbee/mcp-security-proxy
@@ -37,7 +39,7 @@ A run writes `results/gateway-<platform>-<arch>.json` and `.md`, and stops with 
 
 On a GitHub-hosted runner (AMD EPYC 7763, 4 vCPUs, shared; Node 22; gateway 1.53.1; [full table](results/gateway-linux-x64.md)) the numbers are two to three times higher: `echo` +1.01 / +1.47 / +2.87 ms, `document` +3.24 / +4.97 / +5.38 ms and 283 calls/s, `injected` +0.92 / +1.23 / +2.29 ms. GitHub assigns different CPUs to different runs (an earlier run got an Intel Xeon Platinum 8573C), so compare runner tables only when the CPU line matches. Size a deployment from runs on your own hardware.
 
-**It already found a fix.** Profiling this workload showed the session's data fingerprints scanning every result for personal data a second time; 1.53.1 reuses the masker's findings (#400): CPU per masked 4 KB call went from 3.02 to 2.14 ms and calls per second from 343 to 489.
+**It already found a fix.** Profiling this workload showed the session's data fingerprints scanning every result for personal data a second time; 1.53.1 reuses the masker's findings: CPU per masked 4 KB call went from 3.02 to 2.14 ms and calls per second from 343 to 489.
 
 What this shows:
 - **Calls with small payloads cost well under a millisecond.** Refusing an injected result is no slower than passing a clean one.

@@ -69,14 +69,14 @@
   "devDependencies": {
     "@sigstore/bundle": "^4.0.0",
     "@sigstore/protobuf-specs": "^0.5.2",
-    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/tuf": "^5.0.2",
     "@sigstore/verify": "^3.1.1",
     "@guardbee/mcp-rug-pull-detector": "workspace:^"
   },
   "peerDependencies": {
     "@sigstore/bundle": "^4.0.0",
     "@sigstore/protobuf-specs": "^0.5.2",
-    "@sigstore/tuf": "^4.0.2",
+    "@sigstore/tuf": "^4.0.2 || ^5.0.0",
     "@sigstore/verify": "^3.1.1",
     "@guardbee/mcp-rug-pull-detector": "workspace:^"
   },
