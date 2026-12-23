@@ -2,33 +2,23 @@
 
 [🇬🇧 English](README.md) | **🇹🇷 Türkçe** | [🇨🇳 中文](ZH.md) | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-**GuardBee AI Güvenlik Mühendisi**'nin bulgularını kendi kodlama ajanınla (Claude Code, Cursor, VS Code) kendi deponda düzelt, ardından düzeltmeyi canlı sitede doğrula.
+[![npm version](https://img.shields.io/npm/v/@guardbee/mcp-security-engineer.svg)](https://www.npmjs.com/package/@guardbee/mcp-security-engineer)
+[![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-security-engineer.svg)](https://www.npmjs.com/package/@guardbee/mcp-security-engineer)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-engineer/LICENSE)
 
-GuardBee sorunu bulur, açıklar ve platformuna uygun bir düzeltme önerir. Değişikliği deponda kodlama ajanın yapar, sen onaylarsın. GuardBee kodunda veya sunucularında hiçbir değişiklik yapmaz.
-
-## Araçlar
-
-| Araç | Ne yapar |
-|---|---|
-| `list_assessments` | Çalışma alanının son AI Güvenlik Mühendisi değerlendirmeleri |
-| `get_assessment` | Aksiyon gerektiren bulgular (en yüksek öncelik önce) ve her birinin düzeltilebileceği platformlar |
-| `detect_stack` | Next.js, Express, Nginx, Apache veya Cloudflare'i **deponun kendi dosyalarından** tespit eder (`vercel.json`, `netlify.toml`, `public/_headers`, nginx içeren Dockerfile dahil); Fly/Firebase için not düşer ve diff alınabilecek yapılandırma dosyalarını bulur |
-| `get_fix` | Bulgu için incelenebilir bir düzeltme getirir. Nginx veya Apache yapılandırmanı verirsen birebir diff üretir. |
-| `report_applied` | Düzeltmenin uygulandığını commit SHA veya PR URL'siyle kaydeder |
-| `verify_fix` | Deploy sonrası bulguyu üreten kontrolü canlı sitede yeniden çalıştırır |
+Kodlama agent'ınızı GuardBee AI Security Engineer bulgularına bağlar. Agent bulguyu okur, deponuzdaki doğru ayar dosyasını bulur, düzeltmeyi onayınıza hazırlar ve siz yayına aldıktan sonra GuardBee'den canlı siteyi yeniden kontrol etmesini ister. GuardBee hesabı gerekir.
 
 ## Kurulum
 
-1. GuardBee'de **Geliştiriciler → API anahtarları** bölümünden `remediations.read` ve `remediations.write` kapsamlarına sahip bir anahtar oluştur.
-2. Sunucuyu ajanına ekle.
+GuardBee'de **Developers → API keys** sayfasını açın ve `remediations.read` ile `remediations.write` yetkilerine sahip bir anahtar oluşturun.
 
 **Claude Code**
 
 ```bash
-claude mcp add guardbee-security-engineer -e GUARDBEE_API_KEY=gb_... -- npx -y @guardbee/mcp-security-engineer
+claude mcp add guardbee-security-engineer --env GUARDBEE_API_KEY=gb_... -- npx -y @guardbee/mcp-security-engineer
 ```
 
-**Cursor / VS Code** (`mcp.json`)
+**Claude Desktop, Cursor ve diğer MCP istemcileri**
 
 ```json
 {
@@ -42,31 +32,52 @@ claude mcp add guardbee-security-engineer -e GUARDBEE_API_KEY=gb_... -- npx -y @
 }
 ```
 
-## Örnek
+Node.js 18 veya üstü gerekir.
 
-> "Son değerlendirmemdeki öncelikli GuardBee bulgularını bu depoda düzelt."
+## Deneyin
 
-Ajan:
+Asistanınıza sorun:
 
-1. Önce `list_assessments`, ardından `get_assessment` çağırır.
-2. `detect_stack` çağırır. Örneğin Next.js'i ve `deploy/nginx.conf` dosyasını bulur.
-3. Her bulgu için `get_fix` çağırır, `next.config.js`'i veya Nginx yapılandırmasını düzenler ve sana diff'i gösterir.
-4. Onaylayıp commit'ledikten sonra commit SHA'sıyla `report_applied` çağırır.
-5. Deploy ettikten sonra `verify_fix` çağırır; GuardBee sorunun çözüldüğünü doğrular.
+> Son değerlendirmemdeki en önemli GuardBee bulgularını bu depoda düzelt.
 
-## Yapılandırma
+Sonra şunlar olur:
 
-| Değişken | Varsayılan |
+1. Agent son değerlendirmenizi okur ve Next.js ile Nginx gibi hangi platformu kullandığınızı bulur.
+2. Her bulgu için bir düzeltme alır ve değişikliği gösterir. **Onay sizdedir.**
+3. Commit'ledikten sonra commit'i veya pull request'i GuardBee'ye kaydeder.
+4. Yayına aldıktan sonra GuardBee canlı siteyi yeniden kontrol eder ve düzelmişse bulguyu kapatır.
+
+## Erişim ve gizlilik
+
+| | |
 |---|---|
-| `GUARDBEE_API_KEY` | zorunlu |
-| `GUARDBEE_BASE_URL` | `https://app.guardbee.ai` |
+| **Bağlandığı yerler** | API anahtarınızla `app.guardbee.ai`. Başka bir adres kullanmak için `GUARDBEE_BASE_URL` ayarlayın. |
+| **Okudukları** | Platformu anlamak için deponuzdaki `package.json`, `Dockerfile` ve `vercel.json` gibi birkaç bilinen dosya ile adını verdiğiniz ayar dosyası. Proje klasörünün dışındaki yolları reddeder. |
+| **Değiştirdikleri** | Kendi başına hiçbir şey. Dosyaları, onayınızla kodlama agent'ınız düzenler. Uygulanan ve doğrulanan düzeltmeler GuardBee'ye kaydedilir. |
+| **GuardBee'ye gönderdikleri** | Hangi bulgunun hangi platform için düzeltileceği, eklemeyi seçtiğiniz Nginx veya Apache ayarının içeriği, commit ya da pull request bağlantısı ve yeniden kontrol istekleri. Kullanım telemetrisi yok. |
+| **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
-## Güvenlik
+Bir ayar dosyasını eklemeden önce içindeki gizli bilgileri çıkarın. Her işlem GuardBee etkinlik kaydınızda görünür.
 
-- Sunucu yalnızca proje kökü içindeki dosyaları ve yalnızca senin belirttiğin yapılandırma dosyasını okur; kök dışındaki yollar reddedilir.
-- Dosya düzenlemelerini kendi ajanın yapar; onayı da orada sen verirsin.
-- Tüm işlemler GuardBee etkinlik kaydında, MCP istemcisinden geldiği belirtilerek tutulur.
+## Araçlar
 
-## Lisans
+| Araç | Ne için kullanılır |
+|---|---|
+| `list_assessments` | Son değerlendirmelerinizi listelemek |
+| `get_assessment` | Bulguları en önemliden başlayarak okumak |
+| `detect_stack` | Bu deponun hangi platformu kullandığını bulmak: Next.js, Express, Nginx, Apache veya Cloudflare |
+| `get_fix` | Bir bulgu için düzeltme almak; Nginx veya Apache ayarınızı verirseniz tam fark (diff) gelir |
+| `report_applied` | Düzeltmeyi uyguladığınızı kaydetmek |
+| `verify_fix` | Yayına aldıktan sonra canlı siteyi yeniden kontrol etmek |
 
-MIT
+## Sınırlar
+
+- GuardBee'nin zaten bildirdiği bulguları düzeltir, yenilerini aramaz.
+- Düzeltmeler Next.js, Express, Nginx, Apache ve Cloudflare için vardır.
+- `verify_fix` canlı siteyi kontrol eder; bu yüzden ancak yayına aldıktan sonra başarılı olabilir.
+
+## Yardım ve lisans
+
+Yanlış bir sonuç ya da eksik bir kontrol mü gördünüz? [Issue açın](https://github.com/GuardBee/guardbee-mcp/issues) veya [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions)'ta sorun. Güvenlik açığı bildirmek için [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md), kod üzerinde çalışmak için [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md) dosyasına bakın.
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-engineer/LICENSE) © GuardBee

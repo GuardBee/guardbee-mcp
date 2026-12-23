@@ -6,33 +6,19 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-security-engineer.svg)](https://www.npmjs.com/package/@guardbee/mcp-security-engineer)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-engineer/LICENSE)
 
-Fix **GuardBee AI Security Engineer** findings in your own repository with your coding agent (Claude Code, Cursor, VS Code), then verify the fix on the live site.
+Connects your coding agent to the findings of GuardBee AI Security Engineer. The agent reads a finding, finds the right config file in your repository, prepares the fix for you to approve, and after you deploy asks GuardBee to check the live site again. Needs a GuardBee account.
 
-GuardBee finds and explains the issue and proposes a fix for your platform. Your coding agent makes the change in your repository, and you approve it. GuardBee never edits your code or servers.
+## Install
 
-## Tools
-
-| Tool | What it does |
-|---|---|
-| `list_assessments` | Recent AI Security Engineer assessments of your workspace |
-| `get_assessment` | Actionable findings, highest priority first, with the platforms each can be fixed on |
-| `detect_stack` | Detects Next.js, Express, Nginx, Apache or Cloudflare **from your repository's files** (including `vercel.json`, `netlify.toml`, `public/_headers`, and Dockerfiles that reference nginx), notes Fly/Firebase hosting when present, and finds config files to diff against |
-| `get_fix` | A reviewable fix for a finding. If you pass your Nginx or Apache config, you get an exact diff. |
-| `report_applied` | Records that the fix was applied, with the commit SHA or PR URL as a reference |
-| `verify_fix` | After you deploy, re-runs the check that reported the finding against the live site |
-
-## Setup
-
-1. In GuardBee, open **Developers → API keys** and create a key with the `remediations.read` and `remediations.write` scopes.
-2. Add the server to your agent.
+In GuardBee, open **Developers → API keys** and create a key with the `remediations.read` and `remediations.write` scopes.
 
 **Claude Code**
 
 ```bash
-claude mcp add guardbee-security-engineer -e GUARDBEE_API_KEY=gb_... -- npx -y @guardbee/mcp-security-engineer
+claude mcp add guardbee-security-engineer --env GUARDBEE_API_KEY=gb_... -- npx -y @guardbee/mcp-security-engineer
 ```
 
-**Cursor / VS Code** (`mcp.json`)
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -46,31 +32,52 @@ claude mcp add guardbee-security-engineer -e GUARDBEE_API_KEY=gb_... -- npx -y @
 }
 ```
 
-## Example
+Needs Node.js 18 or later.
 
-> "Fix the top GuardBee findings of my latest assessment in this repo."
+## Try it
 
-The agent:
+Ask your assistant:
 
-1. Calls `list_assessments` and then `get_assessment`.
-2. Calls `detect_stack`. For example, it finds Next.js and `deploy/nginx.conf`.
-3. Calls `get_fix` for each finding, edits `next.config.js` or the Nginx config, and shows you the diff.
-4. After you approve and commit, calls `report_applied` with the commit SHA.
-5. After you deploy, calls `verify_fix`, and GuardBee confirms the issue is resolved.
+> Fix the top GuardBee findings of my latest assessment in this repository.
 
-## Configuration
+What happens next:
 
-| Variable | Default |
+1. The agent reads your latest assessment and works out which platform you use, such as Next.js and Nginx.
+2. It gets a fix for each finding and shows you the change. **You approve it.**
+3. After you commit, it records the commit or pull request in GuardBee.
+4. After you deploy, GuardBee checks the live site again and closes the finding if it is fixed.
+
+## Access and privacy
+
+| | |
 |---|---|
-| `GUARDBEE_API_KEY` | required |
-| `GUARDBEE_BASE_URL` | `https://app.guardbee.ai` |
+| **Connects to** | `app.guardbee.ai`, with your API key. Set `GUARDBEE_BASE_URL` to use another address. |
+| **Reads** | A few known files in your repository, such as `package.json`, `Dockerfile` and `vercel.json`, to detect the platform; and the config file you name. It refuses paths outside the project folder. |
+| **Changes** | Nothing by itself. Your coding agent edits files, with your approval. Applied and verified fixes are recorded in GuardBee. |
+| **Sends to GuardBee** | Which finding to fix and for which platform, the content of the Nginx or Apache config you choose to include, the commit or pull request link, and requests to check again. No usage telemetry. |
+| **On install** | Runs no install scripts. |
 
-## Security
+Remove secrets from a config file before you include it. Every action appears in your GuardBee activity log.
 
-- The server only reads files inside the project root, and only the config file you name. Paths outside the root are rejected.
-- File edits are made by your agent, and you approve them there.
-- All actions are recorded in the GuardBee activity log, marked as coming from an MCP client.
+## Tools
 
-## License
+| Tool | Use it to |
+|---|---|
+| `list_assessments` | List your recent assessments |
+| `get_assessment` | Read the findings, most important first |
+| `detect_stack` | Find out which platform this repository uses: Next.js, Express, Nginx, Apache or Cloudflare |
+| `get_fix` | Get a fix for one finding; with your Nginx or Apache config you get an exact diff |
+| `report_applied` | Record that you applied the fix |
+| `verify_fix` | Check the live site again after you deploy |
 
-MIT
+## Limits
+
+- It fixes findings that GuardBee has already reported. It does not look for new ones.
+- Fixes are available for Next.js, Express, Nginx, Apache and Cloudflare.
+- `verify_fix` checks the live site, so it can succeed only after you deploy.
+
+## Help and license
+
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-engineer/LICENSE) © GuardBee

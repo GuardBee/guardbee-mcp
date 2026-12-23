@@ -6,26 +6,17 @@
 [![npm downloads](https://img.shields.io/npm/dm/@guardbee/mcp-owasp-scan.svg)](https://www.npmjs.com/package/@guardbee/mcp-owasp-scan)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/owasp-scan/LICENSE)
 
-One CLI and MCP server for a **unified [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) check**. It runs seven GuardBee auditors over a codebase in one pass, or grades a live MCP server's tool list, and reports every finding under its OWASP id with an A–F grade. Output as text, JSON or SARIF for GitHub code scanning.
+Checks an MCP server against the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/), the list of the most common MCP security risks, and gives it a grade from A to F. It runs several GuardBee scanners in one go. You can check source code, a running server, or every MCP server installed on your computer. Runs on your machine, needs no account or API key.
 
-## Quick start
+## Install
+
+**Claude Code**
 
 ```bash
-# Static scan of a repository, fail CI on high or critical findings
-npx @guardbee/mcp-owasp-scan scan ./src --format=sarif --fail-on=high > owasp.sarif
-
-# Connect to a running MCP server and grade its tools
-npx @guardbee/mcp-owasp-scan live --url=https://mcp.example.com/mcp
-npx @guardbee/mcp-owasp-scan live --stdio=npx --arg=-y --arg=@modelcontextprotocol/server-filesystem --arg=.
-
-# Grade a saved tools/list response
-npx @guardbee/mcp-owasp-scan catalog ./tools.json --format=json
-
-# Audit every MCP server configured on this machine, in every client
-npx @guardbee/mcp-owasp-scan installed --run-stdio
+claude mcp add guardbee-owasp-scan -- npx -y @guardbee/mcp-owasp-scan
 ```
 
-As an MCP server (Claude Desktop, Cursor, VS Code):
+**Claude Desktop, Cursor and other MCP clients**
 
 ```json
 {
@@ -38,100 +29,133 @@ As an MCP server (Claude Desktop, Cursor, VS Code):
 }
 ```
 
-## Modes
-
-| Mode | Input | What runs |
-|---|---|---|
-| `scan <path>` | A file or directory | secret-scanner, mcp-server-auditor, oauth-auditor, audit-gap-auditor, context-oversharing-auditor, toxic-flow-auditor, tool-poisoning-scanner |
-| `live` | `--url=<Streamable HTTP or legacy SSE URL>` or `--stdio=<command>` with `--arg=…` | Connects, calls `tools/list`, then toxic-flow-auditor and tool-poisoning-scanner |
-| `catalog <tools.json>` | A `tools/list` dump (`{ "tools": [...] }` or a bare array) | Same checks as `live`, offline |
-| `installed` | Nothing: reads the MCP client configs on this machine | Connects to every configured server, then the `live` checks per server plus cross-server checks (below) |
-
-### `installed`: every server on this machine
-
-`installed` finds the MCP servers configured in Claude Desktop, Claude Code (user and per-project), Cursor, VS Code, Windsurf, Cline, Roo Code, Zed, Gemini CLI, Codex (`~/.codex/config.toml`), Kiro, Copilot CLI, Amazon Q, LM Studio and opencode, contacts each one once (a server listed in several clients is one server) and reports:
-
-- **Per server:** tool poisoning and toxic flows in its `tools/list`, as `live` does.
-- **Across servers:** the agent sees every connected server's tools at once, so a lethal trifecta split over three harmless-looking servers (`cross_server_lethal_trifecta`) and the same or a look-alike tool name on two servers (`cross_server_tool_shadow`, `confusable_tool_name`) are reported. A single-server scan cannot see either.
-- **Changes since the last run (rug pull):** tool definitions are pinned in `~/.guardbee/tool-pins` on the first run; a changed description or schema is reported as `tool_definition_drift` (critical) on every run until you re-approve it by deleting that server's pin file. Pins hold the tool definitions and the server's command line or URL, never env or header values.
-- **Shadow MCP (MCP09):** with `--allowlist=<path>`, servers that are not approved.
-
-Remote servers are always contacted, with the headers from their config, over Streamable HTTP and then legacy SSE if that fails. **Local (stdio) servers are only started with `--run-stdio`**, because starting one runs its code on your machine with the env from your config; without it they are listed as skipped. Disabled entries are never started. A server that cannot be reached is listed with the error and the scan goes on.
+**Without an MCP client**
 
 ```bash
-npx @guardbee/mcp-owasp-scan installed --run-stdio --allowlist=./mcp-allowlist.json --format=sarif --fail-on=high
+npx @guardbee/mcp-owasp-scan scan ./src
 ```
 
-`scan` reads TypeScript/JavaScript, Python (FastMCP, official SDK, low-level server), Go (official go-sdk, mark3labs/mcp-go) and Rust (rmcp `#[tool]` / `#[tool_router]`) MCP servers in full: tool definitions, handler sinks and OAuth rules. Other languages (Java, Kotlin, C#, Ruby, PHP, Swift) get the language-neutral rules only (secrets, URLs, config). The report's `coverage` lists every source file with its language, that depth (`full` or `patterns`) and the number of tool definitions found, plus a per-language summary (`languages:` in text output), so a file the scan could not read deeply is visible rather than silently passing.
+Needs Node.js 18 or later.
 
-`--discover-shadow` adds an **MCP09** check to `scan`: it inventories the MCP servers configured on this machine (Cursor, Claude Desktop, Windsurf, VS Code) through `mcp-config-auditor`, and `--allowlist=<path>` marks the approved ones.
+## Try it
 
-## OWASP MCP Top 10 coverage
+Ask your assistant:
 
-| ID | Risk | Covered by |
+> Check the MCP server in ./src against the OWASP MCP Top 10.
+
+You get a report like this one:
+
+```
+Grade D (25/100) — 3 finding(s), 23ms
+  languages: typescript 2 file(s), 1 tool(s)
+  notRun: MCP04:2025, MCP06:2025
+
+MCP05:2025 Command / code injection via tools: 1
+  [critical] Tool handler passes raw tool input to a shell/process exec call — srv/server.ts:2
+
+MCP07:2025 Auth / OAuth misconfiguration: 2
+  [critical] Incoming Authorization header forwarded unchanged to a downstream request — srv/oauth.ts:2
+  [high] redirect_uri validated with startsWith/includes instead of exact match — srv/oauth.ts:3
+```
+
+## Access and privacy
+
+| | |
+|---|---|
+| **Connects to** | Nothing for `scan` and `catalog`. `live` and `installed` connect to the MCP servers they check. `--with-supply-chain` sends package names to `api.osv.dev`, `registry.npmjs.org` and `pypi.org`, among others. |
+| **Reads** | The code you point it at. `installed` and `--discover-shadow` also read the MCP configs of the AI apps on this computer. |
+| **Changes** | Nothing, except that `installed` saves tool definitions in `~/.guardbee/tool-pins` so it can notice changes. `--no-pin` turns that off. |
+| **Sends to GuardBee** | Nothing. No telemetry, no account. |
+| **On install** | Runs no install scripts. |
+
+`installed` uses the addresses and headers in your configs to contact remote servers. It starts local servers only with `--run-stdio`, because starting a server runs its code. `live --stdio` starts the command you give it. Values of variables and headers are never saved.
+
+## Tools
+
+| Tool | Use it to |
+|---|---|
+| `owasp_scan_path` | Check source code |
+| `owasp_scan_live` | Check a running server's tools |
+| `owasp_scan_catalog` | Check a saved tool list |
+| `list_owasp_coverage` | See which risks are checked, and by what |
+
+## What it checks
+
+| ID | Risk | Checked by |
 |---|---|---|
-| MCP01 | Token / credential exposure | secret-scanner, mcp-server-auditor |
-| MCP02 | Privilege / excessive agency | mcp-server-auditor |
-| MCP03 | Tool poisoning / rug pull surface | tool-poisoning-scanner (`scan`, `live`, `catalog`) |
-| MCP04 | Supply chain | Opt-in: `--with-supply-chain` / `withSupplyChain` runs [`mcp-dependency-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/dependency-auditor) (OSV) and [`mcp-slopsquat-scanner`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/slopsquat-scanner) (needs the network). Listed in `notRun` when off |
-| MCP05 | Command / code injection via tools | mcp-server-auditor |
-| MCP06 | Prompt / context injection | Opt-in: `--with-content` / `withContent` runs [`mcp-prompt-injection-scanner`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/prompt-injection-scanner) on content under the path. Listed in `notRun` when off |
-| MCP07 | Auth / OAuth misconfiguration | oauth-auditor |
-| MCP08 | Lack of audit and telemetry | audit-gap-auditor |
-| MCP09 | Shadow MCP servers | mcp-config-auditor (`--discover-shadow`) |
-| MCP10 | Toxic flows / context oversharing | toxic-flow-auditor, context-oversharing-auditor (`scan`, `live`, `catalog`) |
+| MCP01 | Exposed secrets | secret-scanner, mcp-server-auditor |
+| MCP02 | Tools with too much power | mcp-server-auditor |
+| MCP03 | Poisoned tool descriptions | tool-poisoning-scanner |
+| MCP04 | Vulnerable or fake packages (`--with-supply-chain`) | dependency-auditor, slopsquat-scanner |
+| MCP05 | Command and code injection | mcp-server-auditor |
+| MCP06 | Prompt injection in documents (`--with-content`) | prompt-injection-scanner |
+| MCP07 | Login and token mistakes | oauth-auditor |
+| MCP08 | Missing audit logs | audit-gap-auditor |
+| MCP09 | Unapproved servers (`--discover-shadow`) | mcp-config-auditor |
+| MCP10 | Dangerous tool combinations and oversharing | toxic-flow-auditor, context-oversharing-auditor |
 
-## Grade
+The three checks with an option are off by default and appear under `notRun`.
 
 | Grade | When |
 |---|---|
-| **F** | A lethal trifecta: one agent can read untrusted content, reach sensitive data and send data out |
-| **D** | Any critical finding |
-| **C** | Any high finding |
-| **B** | Only medium or low findings |
-| **A** | No findings |
+| A | Nothing found |
+| B | Only medium or low findings |
+| C | A high finding |
+| D | A critical finding |
+| F | One agent can read untrusted content, reach private data and send it out |
 
-## CLI options
+## Other ways to run it
 
-| Option | Default | Meaning |
-|---|---|---|
-| `--format=text\|json\|sarif` | `text` | Report format. SARIF uploads to GitHub code scanning |
-| `--fail-on=any\|critical\|high\|medium\|none` | `any` | Exit 1 when a finding at or above this severity exists |
-| `--max-files=<n>` | `5000` | Stop a path scan after this many files |
-| `--discover-shadow` | off | Add the MCP09 host inventory to `scan` |
-| `--with-supply-chain` | off | Add MCP04 (OSV dependency audit + slopsquat; needs network) |
-| `--with-content` | off | Add MCP06 (prompt injection on docs/content under the path) |
-| `--allowlist=<path>` | – | Approved servers for `--discover-shadow` and `installed` |
-| `--run-stdio` | off | `installed`: also start local (stdio) servers to read their tools |
-| `--timeout=<ms>` | `15000` | `installed` and `live`: per-server connect and `tools/list` timeout |
-| `--pin-dir=<dir>` | `~/.guardbee/tool-pins` | `installed`: where tool pins are kept |
-| `--no-pin` | off | `installed`: do not read or write tool pins |
+```bash
+# A running server, by address or command
+npx @guardbee/mcp-owasp-scan live --url=https://mcp.example.com/mcp
+npx @guardbee/mcp-owasp-scan live --stdio=node --arg=dist/server.js
 
-Exit codes: `0` clean (or below `--fail-on`), `1` findings at or above `--fail-on`, `2` usage error.
+# A saved tools/list answer
+npx @guardbee/mcp-owasp-scan catalog tools.json
 
-## MCP tools
-
-| Tool | What it does |
-|---|---|
-| `owasp_scan_path` | The `scan` mode over a path (`path`, `maxFiles`, `discoverShadow`, `allowlistPath`) |
-| `owasp_scan_live` | The `live` mode (`url`, or `command` with `args`) |
-| `owasp_scan_catalog` | The `catalog` mode on a JSON string |
-| `list_owasp_coverage` | The coverage table above |
-
-## GitHub Actions
-
-```yaml
-- run: npx -y @guardbee/mcp-owasp-scan scan . --format=sarif --fail-on=high > owasp.sarif
-- uses: github/codeql-action/upload-sarif@v3
-  if: always()
-  with:
-    sarif_file: owasp.sarif
+# Every MCP server set up in Claude, Cursor, VS Code, Codex, Gemini CLI and others
+npx @guardbee/mcp-owasp-scan installed
 ```
 
-## Related packages
+`installed` also looks at your servers together: harmless servers can be dangerous side by side (`cross_server_lethal_trifecta`), or offer tools with the same or similar names (`cross_server_tool_shadow`, `confusable_tool_name`). A tool that changed since the last run is reported as `tool_definition_drift`. To accept the change, delete that server's file in `~/.guardbee/tool-pins`.
 
-Each auditor is also its own package with more options: [`mcp-secret-scanner`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/secret-scanner), [`mcp-server-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor), [`mcp-oauth-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/oauth-auditor), [`mcp-audit-gap-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/audit-gap-auditor), [`mcp-context-oversharing-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/context-oversharing-auditor), [`mcp-toxic-flow-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/toxic-flow-auditor), [`mcp-tool-poisoning-scanner`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/tool-poisoning-scanner), [`mcp-config-auditor`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-config-auditor). To enforce these rules at runtime instead of finding them in code, put [`mcp-security-proxy`](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-proxy) in front of your MCP servers.
+## Use it in CI
 
-## Feedback
+```yaml
+name: owasp-scan
+on: [pull_request]
 
-Questions, ideas, or a false positive? Start a thread in [GitHub Discussions](https://github.com/GuardBee/guardbee-mcp/discussions) or [open an issue](https://github.com/GuardBee/guardbee-mcp/issues). If GuardBee is useful to you, a ⭐ on [the repository](https://github.com/GuardBee/guardbee-mcp) helps others find it.
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`. `any` fails on every finding, `none` never fails |
+| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--max-files=<n>` | `5000` | Stop after this many files |
+| `--with-supply-chain` | off | Also check packages. Uses the network |
+| `--with-content` | off | Also check documents for prompt injection |
+| `--discover-shadow` | off | Also list the MCP servers on this computer |
+| `--allowlist=<file>` | none | Approved servers; others are reported |
+| `--run-stdio` | off | With `installed`: also start local servers |
+| `--timeout=<ms>` | `15000` | How long to wait for each server |
+
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+
+## Limits
+
+- TypeScript, JavaScript, Python, Go and Rust servers are read in full. Other languages get only general checks. The report says which applied.
+- `live`, `catalog` and `installed` see only tool names, descriptions and schemas, not the code behind them.
+- It matches patterns in the source and does not run your code. Review each finding before you act on it, and do not read a clean report as proof that the code is safe.
+
+## Help and license
+
+Found a wrong result or missing check? [Open an issue](https://github.com/GuardBee/guardbee-mcp/issues) or ask in [Discussions](https://github.com/GuardBee/guardbee-mcp/discussions). To report a vulnerability, see [SECURITY.md](https://github.com/GuardBee/guardbee-mcp/blob/main/SECURITY.md). To work on the code, see [CONTRIBUTING.md](https://github.com/GuardBee/guardbee-mcp/blob/main/CONTRIBUTING.md).
+
+[MIT](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/owasp-scan/LICENSE) © GuardBee
