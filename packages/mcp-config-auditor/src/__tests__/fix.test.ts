@@ -33,7 +33,7 @@ describe("fix", () => {
     expect(after.mcpServers.d.args).toEqual(["--from", "mcp-server-git==2026.1.5", "git-mcp"]);
     expect(result.changes.map((c) => c.server)).toEqual(["a", "b", "c", "d"]);
     expect(result.text).toContain('\n    "theme"');
-    expect(asked).toContain("https://registry.npmjs.org/@acme%2fnotes-mcp/latest");
+    expect(asked).toContain("https://registry.npmjs.org/%40acme%2Fnotes-mcp/latest");
     const left = auditServers(parseMcpConfig(result.text).servers, result.text).map((f) => f.patternId);
     expect(left).not.toContain("unpinned_package");
   });

@@ -30,8 +30,9 @@ const TAG = /^[a-z][a-z0-9._-]*$/i;
 const RELEASE = /^\d+\.\d+(?:\.\d+)*[0-9A-Za-z.+-]*$/;
 
 async function currentVersion(ecosystem: "npm" | "pypi", name: string, tag: string, options: FixOptions): Promise<string> {
-  const base = (ecosystem === "npm" ? (options.registry ?? "https://registry.npmjs.org") : (options.pypiIndex ?? "https://pypi.org")).replace(/\/+$/, "");
-  const url = ecosystem === "npm" ? `${base}/${name.replace("/", "%2f")}/${encodeURIComponent(tag)}` : `${base}/pypi/${encodeURIComponent(name)}/json`;
+  const given = ecosystem === "npm" ? (options.registry ?? "https://registry.npmjs.org") : (options.pypiIndex ?? "https://pypi.org");
+  const base = given.endsWith("/") ? given.slice(0, -1) : given;
+  const url = ecosystem === "npm" ? `${base}/${encodeURIComponent(name)}/${encodeURIComponent(tag)}` : `${base}/pypi/${encodeURIComponent(name)}/json`;
   const response = await (options.fetch ?? fetch)(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 15_000) });
   if (!response.ok) throw new Error(`the registry answered HTTP ${response.status}`);
   const body = record(await response.json());
