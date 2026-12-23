@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.GuardBee/mcp-config-auditor",
-  "description": "Scans Cursor/Claude/Windsurf/VS Code MCP configs for unpinned versions, secrets, typosquats",
+  "description": "MCP config scan for Cursor, Claude, VS Code: unpinned packages, secrets, typosquats, shadow servers",
   "repository": {
     "url": "https://github.com/GuardBee/guardbee-mcp",
     "source": "github",

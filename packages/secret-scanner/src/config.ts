@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "fs";
-import { resolve, join } from "path";
+import { dirname, resolve, join } from "path";
 
 // ── guardbee.yml schema (secret-scanner section) ──────────────────────────────
 //
@@ -13,12 +13,15 @@ import { resolve, join } from "path";
 //   allowlist:             # exact strings or substrings to skip
 //     - "EXAMPLE_KEY"
 //     - "sk_test_fake"
+//   rules: ./secret-rules.json   # your own patterns
 
 export interface SecretScannerConfig {
   failOn: string;
   maxFiles: number;
   exclude: string[];
   allowlist: string[];
+  /** JSON file with rules of the user's own; relative to guardbee.yml. */
+  rulesFile?: string;
 }
 
 const DEFAULTS: SecretScannerConfig = {
@@ -120,6 +123,7 @@ export function loadConfig(searchDir: string, cliOverrides: Partial<SecretScanne
       if (typeof section["fail-on"] === "string") fileConfig.failOn = section["fail-on"];
       if (typeof section["max-files"] === "string") fileConfig.maxFiles = parseInt(section["max-files"], 10);
       if (Array.isArray(section["exclude"])) fileConfig.exclude = section["exclude"] as string[];
+      if (typeof section["rules"] === "string") fileConfig.rulesFile = resolve(dirname(configPath), section["rules"].replace(/^['"]|['"]$/g, ""));
       if (Array.isArray(section["allowlist"])) fileConfig.allowlist = section["allowlist"] as string[];
     }
   } catch {

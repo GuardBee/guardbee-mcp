@@ -8,6 +8,8 @@ import { scanGit } from "./git.js";
 import { scanAgentHistory } from "./agent-history.js";
 import { verifyAll } from "./verify.js";
 import { loadConfig, configFilePath } from "./config.js";
+import { loadCustomRules } from "./custom-rules.js";
+import { hookCommand, installHook, uninstallHook } from "./hook.js";
 import { statSync, readFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -78,6 +80,7 @@ interface CliArgs {
   agentHistory: boolean;
   home?: string;
   verify: boolean;
+  rules?: string;
 }
 
 function parseArgs(args: string[]): CliArgs {
@@ -92,6 +95,7 @@ function parseArgs(args: string[]): CliArgs {
     else if (arg === "--agent-history") parsed.agentHistory = true;
     else if (arg === "--verify") parsed.verify = true;
     else if (arg === "--entropy") parsed.entropy = true;
+    else if (arg.startsWith("--rules=")) parsed.rules = value(arg);
     else if (arg.startsWith("--home=")) parsed.home = value(arg);
     else if (arg === "--history") parsed.history = "";
     else if (arg.startsWith("--history=")) parsed.history = value(arg);
@@ -145,7 +149,7 @@ async function runAgentHistory(args: CliArgs, rawArgs: string[]): Promise<never>
   // Off unless asked for: transcripts are full of code the agent read
   const entropy = rawArgs.includes("--entropy");
   const verify = verification(args.verify);
-  const result = scanAgentHistory({ ...(args.home ? { home: args.home } : {}), entropy, onSecret: verify.onSecret });
+  const result = scanAgentHistory({ ...(args.home ? { home: args.home } : {}), entropy, onSecret: verify.onSecret, ...(args.rules ? { rules: loadCustomRules(args.rules) } : {}) });
   let findings = result.findings;
   if (args.baseline) findings = applyBaseline(findings, readBaseline(args.baseline)).findings as typeof findings;
   if (!args.writeBaseline) findings = await verify.apply(findings);
@@ -190,6 +194,8 @@ async function runCli(rawArgs: string[]): Promise<void> {
   if (cfgPath && args.format === "text") process.stderr.write(`[guardbee] Using config: ${cfgPath}\n`);
 
   const { failOn, maxFiles } = cfg;
+  const rulesFile = args.rules ?? cfg.rulesFile;
+  const rules = rulesFile ? loadCustomRules(rulesFile) : undefined;
 
   let stat;
   try {
@@ -213,6 +219,7 @@ async function runCli(rawArgs: string[]): Promise<void> {
         ...(args.maxCommits ? { maxCommits: args.maxCommits } : {}),
         entropy: args.entropy,
         onSecret: verify.onSecret,
+        rules,
       });
       findings = result.findings;
       scannedFiles = gitMode === "history" ? result.scannedCommits : result.scannedHunks;
@@ -223,13 +230,13 @@ async function runCli(rawArgs: string[]): Promise<void> {
       process.exit(2);
     }
   } else if (stat.isDirectory()) {
-    const result = scanDirectory(target, { maxFiles, exclude: cfg.exclude, entropy: args.entropy, onSecret: verify.onSecret });
+    const result = scanDirectory(target, { maxFiles, exclude: cfg.exclude, entropy: args.entropy, onSecret: verify.onSecret, rules });
     findings = result.findings;
     scannedFiles = result.scannedFiles;
     durationMs = result.durationMs;
   } else {
     const start = Date.now();
-    const result = scanFile(target, target, { entropy: args.entropy, onSecret: verify.onSecret });
+    const result = scanFile(target, target, { entropy: args.entropy, onSecret: verify.onSecret, rules });
     findings = result.findings;
     scannedFiles = result.skipped ? 0 : 1;
     durationMs = Date.now() - start;
@@ -283,6 +290,8 @@ Usage (CLI):
   guardbee-secret-scanner scan [repo] --history    Scan lines added by every commit (all refs)
   guardbee-secret-scanner scan --agent-history     Scan coding agents' transcripts on this machine
                                                    (Claude Code, Codex, Gemini CLI, Continue)
+  guardbee-secret-scanner install-hook [repo]      Check every commit: add a git pre-commit hook
+  guardbee-secret-scanner uninstall-hook [repo]    Remove that hook
 
 Options:
   --fail-on=<level>        Exit 1 if secrets at this severity or above are found
@@ -293,6 +302,7 @@ Options:
   --max-commits=<n>        Stop after n commits (history)
   --write-baseline=<file>  Record current findings (hashes, never secrets) and exit 0
   --baseline=<file>        Report only findings not in the baseline
+  --rules=<file.json>      Your own patterns: [{ "id", "pattern", "severity", "name", "flags", "allowlist" }]
   --no-entropy             Skip the high-entropy check (random values assigned to secret-like names)
   --entropy                With --agent-history: also run the high-entropy check (off there by default)
   --home=<dir>             With --agent-history: look under this folder instead of your home
@@ -326,6 +336,28 @@ if (!firstArg || firstArg === "serve") {
     console.error("Error:", (err as Error).message);
     process.exit(2);
   });
+} else if (firstArg === "install-hook" || firstArg === "uninstall-hook") {
+  try {
+    const repo = rest[0] ?? ".";
+    if (firstArg === "install-hook") {
+      const { path, status } = installHook(repo, getVersion());
+      if (status === "foreign") {
+        console.error(`${path} already exists and was left as it is. Add this line to it:\n\n  ${hookCommand(getVersion())}`);
+        process.exit(2);
+      }
+      console.log(`${status === "updated" ? "Updated" : "Added"} ${path}\nCommits that add a secret are now refused. Skip it once with: git commit --no-verify`);
+    } else {
+      const { path, status } = uninstallHook(repo);
+      if (status === "foreign") {
+        console.error(`${path} was not written by GuardBee and was left as it is.`);
+        process.exit(2);
+      }
+      console.log(status === "removed" ? `Removed ${path}` : `No hook at ${path}`);
+    }
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(2);
+  }
 } else {
   console.error(`Unknown command: ${firstArg}`);
   console.error("Run with --help for usage.");

@@ -39,6 +39,7 @@ import { checkSafety, safetyJudgeFor } from "../llm/safety.js";
 import { callerStorage, currentCaller, type CallerScope } from "./caller-context.js";
 import { CONNECT_TOOL } from "./authenticated-upstream.js";
 import { maskFields } from "./fields.js";
+import { DEFAULT_MAX_RESULT_CHARS, resultChars, truncateResult } from "./result-size.js";
 import { labelTool, type Label } from "./labels.js";
 import { DataFingerprints } from "./fingerprints.js";
 import { evaluateTopicRules } from "./policy.js";
@@ -874,12 +875,32 @@ export class Gateway {
     // protect() read exactly these strings: its detections are the personal data to remember
     if (labels.includes("sensitive") || piiFound) this.fingerprints.add(name, [result.content, result.structuredContent ?? null], detected);
     else if (this.config.taint.basis === "data") this.fingerprints.addOrdinary([result.content, result.structuredContent ?? null]);
+
+    // 9. Size: after masking, so a cut never leaves half of a value the detectors would have missed
+    const sized = this.limitSize(out, base);
+    if (sized.withheld) return errorResult(sized.withheld);
+    out = sized.result;
     // Upstreams with per-user auth: who the upstream saw, next to `user` (who called the gateway)
     const upstreamIdentity = currentCaller()?.upstreamIdentity;
     this.log({ ...base, type: "tool_response", output: out.content, ...(piiFound ? { piiHits: hits } : {}), ...(upstreamIdentity ? { upstreamIdentity } : {}) });
     if (piiFound) activeCallSpan()?.setAttribute("guardbee.pii_hits", Object.values(hits).reduce((sum, n) => sum + n, 0));
 
     return out;
+  }
+
+  /** interceptors.resultSize: a result too long for the agent's context is cut, withheld, or only logged. */
+  private limitSize(result: CallToolResult, base: Omit<AuditEvent, "ts" | "taint" | "type">): { result: CallToolResult; withheld?: string } {
+    const config = this.interceptors.resultSize;
+    if (!config?.enabled) return { result };
+    const max = config.maxChars ?? DEFAULT_MAX_RESULT_CHARS;
+    const { text, structured } = resultChars(result);
+    if (Math.max(text, structured) <= max) return { result };
+    const size = `the result has ${Math.max(text, structured)} characters; the limit is ${max}`;
+    // Cutting structured data would break the tool's output schema
+    const withhold = config.action === "block" || (config.action === "truncate" && structured > max);
+    this.log({ ...base, type: withhold ? "blocked" : "warn", ruleId: "result:size", reason: withhold || config.action === "warn" ? size : `${size}: cut` });
+    if (withhold) return { result, withheld: `Tool result withheld: ${size}. Ask for a smaller part (a filter, a page, a line range).` };
+    return { result: config.action === "truncate" ? truncateResult(result, max) : result };
   }
 
   /** Re-read an upstream's tool list and compare one tool's live definition with the session pin. */

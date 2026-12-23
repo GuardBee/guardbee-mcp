@@ -134,6 +134,11 @@ export const policyShape = {
       toolPoisoning: interceptorSchema.optional(),
       /** Credentials (provider keys, private keys, DB URLs with passwords) in the arguments of an egress tool. */
       egressSecrets: interceptorSchema.extend({ allowTools: z.array(z.string().min(1)).optional() }).optional(),
+      /** Longest tool result the agent gets: cut (text), withheld, or only logged. Off by default. */
+      resultSize: z
+        .object({ enabled: z.boolean(), action: z.enum(["truncate", "block", "warn"]).default("truncate"), maxChars: z.number().int().min(1000).max(100_000_000).optional() })
+        .strict()
+        .optional(),
       /**
        * Servers asking the agent's model for a completion (sampling/createMessage).
        * Off: the proxy does not offer sampling to servers. Read at start: a change needs a restart.

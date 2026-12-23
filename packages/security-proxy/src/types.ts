@@ -140,6 +140,17 @@ export type ProxyConfig = {
       allowTools?: string[];
     };
     /**
+     * Longest tool result the agent gets, in characters (text and structured
+     * data, after masking). `truncate` cuts the text and says so; structured
+     * data cannot be cut, so there the result is withheld. Off by default.
+     */
+    resultSize?: {
+      enabled: boolean;
+      action: "truncate" | "block" | "warn";
+      /** Default 100,000. */
+      maxChars?: number;
+    };
+    /**
      * Let servers ask the agent's model for a completion (sampling), with
      * guards: only during one of the server's tool calls, no context from the
      * conversation, a token and per-call cap, an injection scan on what the

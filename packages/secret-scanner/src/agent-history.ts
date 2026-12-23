@@ -32,7 +32,7 @@ export interface AgentHistoryResult {
 }
 
 export function scanAgentHistory(
-  options: { home?: string; entropy?: boolean; maxFiles?: number; onSecret?: ScanOptions["onSecret"] } = {},
+  options: { home?: string; entropy?: boolean; maxFiles?: number; onSecret?: ScanOptions["onSecret"]; rules?: ScanOptions["rules"] } = {},
 ): AgentHistoryResult {
   const start = Date.now();
   const home = options.home ?? homedir();
@@ -48,11 +48,11 @@ export function scanAgentHistory(
     let findings: Finding[];
     let files: number;
     if (statSync(path).isDirectory()) {
-      const result = scanDirectory(path, { maxFiles: options.maxFiles ?? 20_000, entropy, onSecret: options.onSecret });
+      const result = scanDirectory(path, { maxFiles: options.maxFiles ?? 20_000, entropy, onSecret: options.onSecret, rules: options.rules });
       findings = result.findings;
       files = result.scannedFiles;
     } else {
-      const result = scanFile(path, path, { entropy, onSecret: options.onSecret });
+      const result = scanFile(path, path, { entropy, onSecret: options.onSecret, rules: options.rules });
       findings = result.findings;
       files = result.skipped ? 0 : 1;
     }

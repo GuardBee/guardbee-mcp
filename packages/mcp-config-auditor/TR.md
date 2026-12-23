@@ -66,9 +66,9 @@ Asistanınıza sorun:
 
 | | |
 |---|---|
-| **Bağlandığı yerler** | `scan` ve `discover` için hiçbir yer. `--grades` ile herkese açık not listesini `guardbee.github.io` adresinden indirir. `lock`, paketleriniz için `registry.npmjs.org` ve `pypi.org`'a sorar ve kilitlediği sunucuları başlatır. |
+| **Bağlandığı yerler** | `scan` ve `discover` için hiçbir yer. `--grades` ile herkese açık not listesini `guardbee.github.io` adresinden indirir. `lock`, paketleriniz için `registry.npmjs.org` ve `pypi.org`'a sorar ve kilitlediği sunucuları başlatır. `fix`, paketlerinizin güncel sürümünü aynı iki kayıt defterine sorar. |
 | **Okudukları** | Gösterdiğiniz ayar ve `SKILL.md` dosyaları. `discover`, ana klasörünüzdeki yapay zekâ uygulamalarının bilinen ayar dosyalarını okur. |
-| **Değiştirdikleri** | Hiçbir şey; yalnızca `lock` çalıştırırsanız `guardbee-lock.json` dosyasını ve `~/.guardbee` içine indirilen not listesini yazar. |
+| **Değiştirdikleri** | Hiçbir şey; yalnızca `fix --apply` çalıştırırsanız gösterdiğiniz ayar dosyasını (yanında yedeği kalır), `lock` çalıştırırsanız `guardbee-lock.json` dosyasını ve `~/.guardbee` içine indirilen not listesini yazar. |
 | **GuardBee'ye gönderdikleri** | Varsayılan olarak hiçbir şey. Yalnızca API anahtarıyla `discover --upload` çalıştırırsanız sunucu listesini, bilgisayarın adı, sistemi ve kullanıcı adıyla birlikte GuardBee çalışma alanınıza gönderir. Parolalar dahil edilmez; `--no-user` kullanıcı adını da çıkarır. MCP araçları bunu yapamaz. |
 | **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
@@ -140,6 +140,20 @@ Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yan
 | `mcp_index_grade_below_minimum` | Yüksek veya kritik | Sunucunun notu, `--min-grade` ile belirlediğinizin altında (F için kritik) |
 
 Okunamayan dosya `config_unreadable` veya `shadow_config_unreadable` olarak bildirilir. Parolalar raporda maskelenir.
+
+## Düzeltilebilecekleri düzeltin
+
+```bash
+npx @guardbee/mcp-config-auditor fix ~/.cursor/mcp.json           # yalnızca değişiklikleri gösterir
+npx @guardbee/mcp-config-auditor fix ~/.cursor/mcp.json --apply   # değişiklikleri yapar
+```
+
+```
+🔧 notes: autoApprove: ["*"] → autoApprove: []
+🔧 notes: notes-mcp → notes-mcp@1.4.2
+```
+
+`fix`, npm ve PyPI paketlerini güncel sürümlerine sabitler ve otomatik onaydaki joker karakteri kaldırır; böylece araçlar yeniden izin ister. Sabitlemek, kodun siz fark etmeden değişmesini önler; o sürümün güvenli olduğu anlamına gelmez. Parolalar, sürüm aralıkları, container'lar ve uzak sunucular size bırakılır; yorum içeren dosyalar da öyle. `fix` yalnızca bir komuttur; MCP araçları arasında yer almaz.
 
 ## Bu bilgisayardaki bütün MCP sunucularını listeleyin
 

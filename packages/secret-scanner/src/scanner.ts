@@ -152,6 +152,8 @@ export function fingerprintOf(patternId: string, path: string | undefined, secre
 export interface ScanOptions {
   /** Also report random-looking values assigned to secret-like names (default true). */
   entropy?: boolean;
+  /** Rules of the user's own, checked after the built-in ones. */
+  rules?: SecretPattern[];
   /**
    * Called with each reported finding and its raw secret, for live
    * verification. The raw value is never put on the finding itself.
@@ -178,7 +180,7 @@ export function scanText(
   /** Every value reported, so each context line can hide all of them, not only its own. */
   const reported: string[] = [];
 
-  for (const sp of SECRET_PATTERNS) {
+  for (const sp of options.rules?.length ? [...SECRET_PATTERNS, ...options.rules] : SECRET_PATTERNS) {
     const re = new RegExp(sp.pattern.source, sp.pattern.flags);
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {

@@ -133,7 +133,7 @@ export function parseMcpConfig(text: string): { servers: ParsedServer[]; duplica
 }
 
 const LAUNCHERS = /^(npx|npm|uvx|pnpm|yarn|bunx|pipx)(\.cmd|\.exe)?$/i;
-const FLAG_WITH_VALUE = new Set(["-p", "--package", "-c", "--call"]);
+const FLAG_WITH_VALUE = new Set(["-p", "--package", "-c", "--call", "--from"]);
 
 /** First package spec passed to a package launcher. Paths and flags are skipped. */
 export function packageSpec(command: string | undefined, args: string[]): string | null {
@@ -143,6 +143,9 @@ export function packageSpec(command: string | undefined, args: string[]): string
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
     if (arg === "--") break;
+    // npx --package=name@1.2.3 tool: the package is in the flag, the word after it only names the binary
+    const inline = /^--(?:package|from)=(.+)$/.exec(arg);
+    if (inline) return inline[1]!;
     if (arg.startsWith("-")) {
       if (FLAG_WITH_VALUE.has(arg) && args[i + 1]) {
         return args[++i] ?? null;

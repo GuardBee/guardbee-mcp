@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, statSync } from "fs";
+import { readFileSync, realpathSync, statSync } from "fs";
 import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 import { configFilePath, loadConfig } from "./config.js";
@@ -10,6 +10,7 @@ import { allowlistUrlFor, apiKeyFromEnv, buildInventory, fetchDashboardAllowlist
 import { isMcpGrade, type McpGrade } from "@guardbee/guard-core";
 import { formatGrades, gradeFindings, gradeServer, loadIndexForGrades, type ServerGrade } from "./grades.js";
 import { parseMcpConfig } from "./parseConfig.js";
+import { applyFix, planFix } from "./fix.js";
 import type { ConfigFinding, InventoryServer, ParsedServer } from "./types.js";
 
 // CLI commands write stdout/stderr synchronously: on a pipe they are async, and
@@ -310,6 +311,34 @@ async function runDiscover(rawArgs: string[]): Promise<void> {
   emit(findings, result.scannedFiles, result.durationMs, format, failOn);
 }
 
+/** fix <file> [--apply]: pins packages and removes auto-approve wildcards. Shows the changes unless --apply is given. */
+async function runFix(args: string[]): Promise<void> {
+  const value = (name: string) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const unknown = args.find((arg) => arg.startsWith("--") && arg !== "--apply" && !/^--(?:registry|pypi-index|format)=/.test(arg));
+  const targets = args.filter((arg) => !arg.startsWith("--"));
+  if (unknown || targets.length !== 1) {
+    console.error(`${unknown ? `Unknown option: ${unknown}\n` : ""}Usage: guardbee-mcp-config-auditor fix <file.json> [--apply] [--format=text|json] [--registry=<url>] [--pypi-index=<url>]`);
+    process.exit(2);
+  }
+  // A linked dotfile is edited where it lives, not replaced by a copy
+  const file = realpathSync(targets[0]!);
+  const original = readFileSync(file, "utf8");
+  const registry = value("registry");
+  const pypiIndex = value("pypi-index");
+  const plan = await planFix(original, { ...(registry ? { registry } : {}), ...(pypiIndex ? { pypiIndex } : {}) });
+  const apply = args.includes("--apply") && plan.changes.length > 0;
+  const backup = apply ? applyFix(file, plan, original) : undefined;
+  if (value("format") === "json") {
+    console.log(JSON.stringify({ file, applied: apply, ...(backup ? { backup } : {}), changes: plan.changes, skipped: plan.skipped }, null, 2));
+    return;
+  }
+  for (const change of plan.changes) console.log(`🔧 ${change.server}: ${change.before} → ${change.after}`);
+  for (const { server, reason } of plan.skipped) console.log(`✋ ${server}: ${reason}`);
+  if (plan.changes.length === 0) console.log("Nothing to fix automatically. Run scan to see what needs a person.");
+  else if (backup) console.log(`\nChanged ${file}\nBackup: ${backup}\nRestart the app, then run scan again: secrets and remote servers still need a person.`);
+  else console.log("\nNothing was changed. Add --apply to make these changes; a backup is kept.");
+}
+
 function printHelp(): void {
   console.log(`@guardbee/mcp-config-auditor
 
@@ -318,6 +347,7 @@ Usage (MCP server):
 
 Usage (CLI):
   guardbee-mcp-config-auditor scan <file-or-dir>   Audit MCP client configs and SKILL.md files
+  guardbee-mcp-config-auditor fix <file.json>      Pin packages, remove auto-approve wildcards (shows changes; --apply makes them)
   guardbee-mcp-config-auditor inventory <file.json>  Cross-server tool shadowing
   guardbee-mcp-config-auditor discover             OWASP MCP09 shadow MCP host discovery
   guardbee-mcp-config-auditor lock                 Write guardbee-lock.json for the project's MCP servers
@@ -333,6 +363,8 @@ installed servers to an organization allowlist.
 lock and lock verify have their own options: run lock --help.
 
 Options:
+  --apply             Make the changes fix shows, after a backup (fix)
+  --registry=<url>, --pypi-index=<url>  Ask your own registry for versions (fix, lock)
   --fail-on=<level>   any (default) | critical | high | medium | low | none
   --format=<fmt>      text (default) | json | sarif
   --max-files=<n>     Max files to scan (default: 5000)
@@ -366,6 +398,11 @@ if (!firstArg || firstArg === "serve") {
   process.exit(0);
 } else if (firstArg === "scan") {
   runScan(rest).catch((err) => {
+    console.error("Error:", (err as Error).message);
+    process.exit(2);
+  });
+} else if (firstArg === "fix") {
+  runFix(rest).catch((err) => {
     console.error("Error:", (err as Error).message);
     process.exit(2);
   });

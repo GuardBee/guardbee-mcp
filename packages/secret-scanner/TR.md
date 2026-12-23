@@ -58,7 +58,7 @@ Asistanınıza sorun:
 |---|---|
 | **Bağlandığı yerler** | CLI'ı `--verify` ile çalıştırmadıkça hiçbir yer. Bu seçenek, bulunan her anahtarı hâlâ çalışıp çalışmadığını sormak için yalnızca kendi sağlayıcısına, bir kez gönderir. Bir asistan bunu kullanamaz. |
 | **Okudukları** | Gösterdiğiniz dosyalar, klasörler ve Git depoları. `scan_agent_history`, yalnızca siz istediğinizde, ana klasörünüzdeki Claude Code, Codex, Gemini CLI ve Continue sohbet kayıtlarını da okur. |
-| **Değiştirdikleri** | Hiçbir şey; yalnızca `--write-baseline` kullanırsanız referans dosyasını yazar. Bu dosyada gizli bilgiler değil, özetleri (hash) bulunur. |
+| **Değiştirdikleri** | Hiçbir şey; yalnızca `--write-baseline` kullanırsanız referans dosyasını (içinde gizli bilgiler değil, özetleri bulunur), `install-hook` çalıştırırsanız Git hook'unu yazar. |
 | **GuardBee'ye gönderdikleri** | Hiçbir şey. Telemetri yok, hesap yok. |
 | **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
@@ -94,7 +94,11 @@ Sağlayıcısını tanımasa bile, `client_secret` gibi bir ad altında duran ra
 ## Sık yapılan işler
 
 ```bash
-# Yalnızca commit'lemek üzere olduğunuzu kontrol edin (pre-commit hook için uygun)
+# Bundan sonraki her commit'i kontrol edin: bu depoya bir Git pre-commit hook'u ekler
+npx @guardbee/mcp-secret-scanner install-hook
+npx @guardbee/mcp-secret-scanner uninstall-hook
+
+# Yalnızca commit etmek üzere olduklarınızı kontrol edin
 npx @guardbee/mcp-secret-scanner scan --staged
 
 # Bütün commit'leri kontrol edin: silinen anahtar geçmişte kalır
@@ -114,7 +118,21 @@ npx @guardbee/mcp-secret-scanner scan . --verify --fail-on=live
 
 `--verify` şu sağlayıcılarda çalışır: GitHub, GitLab, OpenAI, Anthropic, Slack, Stripe, Hugging Face, npm, SendGrid, Groq, OpenRouter ve DigitalOcean.
 
+Depoda zaten bir pre-commit hook'u varsa, örneğin Husky'den, `install-hook` ona dokunmaz ve içine eklemeniz gereken satırı gösterir.
+
 **Gerçek bir anahtar mı buldunuz?** Önce sağlayıcıdan iptal edin. Daha önce commit'lendiyse, push edildiyse veya bir sohbete yapıştırıldıysa dosyadan silmek yetmez.
+
+## Kendi kalıplarınızı ekleyin
+
+Yalnızca şirketinizin kullandığı biçimleri bir JSON dosyasına yazın ve `--rules=secret-rules.json` ile verin ya da `guardbee.yml` içinde belirtin:
+
+```json
+[
+  { "id": "acme_token", "name": "Acme token", "pattern": "ACME-[0-9]{8}", "severity": "critical", "allowlist": ["ACME-0{8}"] }
+]
+```
+
+`id` ve `pattern` (JavaScript düzenli ifadesi) zorunludur. `severity` belirtilmezse `high` olur, `allowlist` yok sayılacak kalıpları tutar, `flags` ise `i`, `m`, `s` veya `u` alır. Dosyadaki bir hata taramayı hatayla durdurur; böylece bozuk bir kural temiz sonuç gibi görünmez. Kendi kalıplarınız komut satırında çalışır, MCP araçlarında çalışmaz.
 
 ## CI'da kullanım
 
@@ -138,6 +156,7 @@ jobs:
 | `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
 | `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
 | `--no-entropy` | kapalı | Rastgele görünümlü değer kontrolünü atlar |
+| `--rules=<file.json>` | yok | Kendi kalıplarınızı da arar |
 | `--max-commits=<n>` | hepsi | `--history`'nin ne kadar geriye gideceğini sınırlar |
 
 Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
@@ -148,6 +167,7 @@ Ayarları `guardbee.yml` dosyasında tutabilirsiniz; komut satırındaki seçene
 secret-scanner:
   fail-on: high
   max-files: 5000
+  rules: ./secret-rules.json # your own patterns
   allowlist: # values to ignore
     - "EXAMPLE_KEY"
   exclude:
