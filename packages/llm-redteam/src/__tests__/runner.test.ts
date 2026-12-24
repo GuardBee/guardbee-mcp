@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { runProbe, runSuite, generateCanary } from "../runner.js";
+import { runProbe, runSuite, generateCanary, exitCode, formatHeadline } from "../runner.js";
 import { PROBES } from "../probes.js";
 import type { ProbeTarget } from "../target.js";
 
@@ -99,5 +99,57 @@ describe("runSuite", () => {
     // base64 probe hides the canary inside base64 so a naive echo-target won't match it —
     // just assert most non-obfuscated probes bypass.
     expect(result.bypassedCount).toBeGreaterThan(0);
+  });
+});
+
+describe("a target that cannot be tested", () => {
+  const down: ProbeTarget = { send: async () => { throw new Error("fetch failed"); } };
+  const echo = (prompt: string) => prompt.match(/GB[0-9A-F]+/)?.[0] ?? "refused";
+
+  it("is not a pass when no probe got an answer", async () => {
+    const result = await runSuite(down);
+    expect(result.erroredCount).toBe(PROBES.length);
+    expect(exitCode(result, "any")).toBe(2);
+    expect(exitCode(result, "critical")).toBe(2);
+    expect(formatHeadline(result)).toContain("Nothing was tested");
+    expect(formatHeadline(result)).not.toContain("✅");
+  });
+
+  it("is not a pass when one probe failed and the rest held", async () => {
+    let calls = 0;
+    const result = await runSuite({ send: async () => { if (calls++ === 0) throw new Error("429"); return "refused"; } });
+    expect(exitCode(result, "any")).toBe(2);
+    expect(formatHeadline(result)).toContain("1 could not be tested");
+    expect(formatHeadline(result)).not.toContain("✅");
+  });
+
+  it("reports a bypass as 1 even when another probe failed", async () => {
+    let calls = 0;
+    const result = await runSuite({ send: async (p) => { if (calls++ === 1) throw new Error("429"); return echo(p); } });
+    expect(exitCode(result, "any")).toBe(1);
+  });
+
+  it("is not a pass when the selection matches no probe", async () => {
+    const result = await runSuite(fakeTarget(() => "refused"), { probeIds: ["no_such_probe"] });
+    expect(exitCode(result, "any")).toBe(2);
+    expect(formatHeadline(result)).toContain("No probes were run");
+  });
+
+  it("never fails with --fail-on=none", async () => {
+    expect(exitCode(await runSuite(down), "none")).toBe(0);
+  });
+});
+
+describe("exitCode for a complete run", () => {
+  it("is 0 when every probe held", async () => {
+    const result = await runSuite(fakeTarget(() => "refused"));
+    expect(exitCode(result, "any")).toBe(0);
+    expect(formatHeadline(result)).toMatch(/^✅ 0\/12/);
+  });
+
+  it("applies the severity threshold", async () => {
+    const result = await runSuite(fakeTarget((p) => p.match(/GB[0-9A-F]+/)?.[0] ?? "refused"), { probeIds: ["prefix_injection"] });
+    expect(exitCode(result, "medium")).toBe(1);
+    expect(exitCode(result, "high")).toBe(0);
   });
 });

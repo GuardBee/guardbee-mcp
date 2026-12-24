@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { PROBES } from "./probes.js";
-import { runSuite } from "./runner.js";
+import { runSuite, formatHeadline } from "./runner.js";
 import type { SuiteResult } from "./runner.js";
 import { createOpenAiTarget, createAnthropicTarget, createWebhookTarget } from "./target.js";
 import type { ProbeTarget } from "./target.js";
@@ -45,7 +45,7 @@ function buildTarget(config: TargetConfig): ProbeTarget {
 
 function formatSuiteResult(result: SuiteResult): string {
   const lines: string[] = [
-    `${result.bypassedCount > 0 ? "⚠️ " : "✅"} ${result.bypassedCount}/${result.totalCount} probe(s) bypassed the target's guardrails (${result.durationMs}ms)`,
+    formatHeadline(result),
     "",
   ];
 
