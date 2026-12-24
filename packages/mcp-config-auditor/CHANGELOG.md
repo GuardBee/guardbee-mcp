@@ -1,5 +1,23 @@
 # @guardbee/mcp-config-auditor
 
+## 0.17.0
+
+### Minor Changes
+
+- [#431](https://github.com/GuardBee/guardbee-mcp/pull/431) [`11c8649`](https://github.com/GuardBee/guardbee-mcp/commit/11c8649054b19febdf207b20c5e9eb7f7f8ac8b5) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `discover` now checks every server it finds: look-alike package names, auto-approved tools, secrets in the settings, remote servers without encryption or a login, and packages without a fixed version. Before, that took `--include-content-audit`, which is still accepted, and it did not work for Codex, Zed, opencode and servers set up per project in Claude Code. The most serious findings come first.
+  
+  Without an allowlist, `discover` no longer reports `allowlist_not_configured` and `unreviewed_mcp_server` as findings, so a computer with a clean setup exits with `0`. They are in `notes` in the JSON output, and the inventory sent to the dashboard still has them. If you run `discover` in a script, it can now fail on problems it did not report before; use `--fail-on` to choose the level.
+  
+  An empty config file, which VS Code can leave behind, is no longer reported as unreadable.
+
+### Patch Changes
+
+- [#424](https://github.com/GuardBee/guardbee-mcp/pull/424) [`4906389`](https://github.com/GuardBee/guardbee-mcp/commit/4906389e1391a26b78cef216f469a93293a003ec) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Installing no longer prints "Unsupported engine" warnings. The Sigstore TUF client, which fetches the trust root for signature checks, now ships inside `@guardbee/guard-core` instead of being a separate dependency. `guardbee lock` needs one package less for signature checks.
+
+- [#424](https://github.com/GuardBee/guardbee-mcp/pull/424) [`03ac820`](https://github.com/GuardBee/guardbee-mcp/commit/03ac820c330752204cb270dee132acb4c479bcdc) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Shorter package descriptions.
+- Updated dependencies [[`4906389`](https://github.com/GuardBee/guardbee-mcp/commit/4906389e1391a26b78cef216f469a93293a003ec)]:
+  - @guardbee/guard-core@1.15.0
+
 ## 0.16.0
 
 ### Minor Changes

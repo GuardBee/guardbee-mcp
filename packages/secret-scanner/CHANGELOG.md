@@ -1,5 +1,15 @@
 # @guardbee/mcp-secret-scanner
 
+## 1.3.1
+
+### Patch Changes
+
+- [#423](https://github.com/GuardBee/guardbee-mcp/pull/423) [`426d752`](https://github.com/GuardBee/guardbee-mcp/commit/426d752c3fe613265276d60d06d4873fec067874) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Your own patterns now report every match. Values that look like placeholders, such as `ACME-12345678`, were left out without a word; use `allowlist` in the rule to ignore them.
+
+- [#424](https://github.com/GuardBee/guardbee-mcp/pull/424) [`03ac820`](https://github.com/GuardBee/guardbee-mcp/commit/03ac820c330752204cb270dee132acb4c479bcdc) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Shorter package descriptions.
+- Updated dependencies [[`4906389`](https://github.com/GuardBee/guardbee-mcp/commit/4906389e1391a26b78cef216f469a93293a003ec)]:
+  - @guardbee/guard-core@1.15.0
+
 ## 1.3.0
 
 ### Minor Changes
