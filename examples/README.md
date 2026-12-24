@@ -2,9 +2,13 @@
 
 Copy, adjust the paths and server names, and go.
 
+## Check the MCP servers on a computer (`check/`)
+
+[`setup.sh`](check/setup.sh) writes a made-up home folder with three badly configured MCP servers to `/tmp/guardbee-demo`; nothing is started or installed. Then run `npx -y @guardbee/mcp-config-auditor discover --include-content-audit --home=/tmp/guardbee-demo`. [`check.tape`](check/check.tape) records the first GIF in the README.
+
 ## Demo (`demo/`)
 
-An agent calls a stand-in CRM MCP server through the published proxy: personal data in a record is masked, a ticket carrying a prompt injection is blocked, and an e-mail after reading untrusted and sensitive content is refused as a lethal trifecta. `cd examples/demo && npm install && npm start`. [`demo.tape`](demo/demo.tape) records the README's GIF with [vhs](https://github.com/charmbracelet/vhs).
+An agent calls a stand-in CRM MCP server through the published proxy: personal data in a record is masked, a ticket carrying a prompt injection is blocked, and an e-mail after reading untrusted and sensitive content is refused as a lethal trifecta. `cd examples/demo && npm install && npm start`. [`demo.tape`](demo/demo.tape) records the README's second GIF with [vhs](https://github.com/charmbracelet/vhs).
 
 ## Proxy policies (`proxy/`)
 
