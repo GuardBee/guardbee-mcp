@@ -181,7 +181,7 @@ npx @guardbee/mcp-config-auditor discover --allowlist=mcp-allowlist.json --min-g
 `lock` 把项目中服务器的确切版本、设置和工具记录到 `guardbee-lock.json`。提交该文件后，一旦有任何不同，`lock verify` 就会在 CI 中失败。
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```

@@ -43,7 +43,7 @@
     "!dist/**/__tests__"
   ],
   "scripts": {
-    "build": "tsc && tsc -p tsconfig.cjs.json && node -e \"require('fs').mkdirSync('dist/cjs',{recursive:true});require('fs').writeFileSync('dist/cjs/package.json','{\\\"type\\\":\\\"commonjs\\\"}\\n')\"",
+    "build": "tsc && tsc -p tsconfig.cjs.json && node -e \"require('fs').mkdirSync('dist/cjs',{recursive:true});require('fs').writeFileSync('dist/cjs/package.json','{\\\"type\\\":\\\"commonjs\\\"}\\n')\" && node scripts/bundle-tuf.mjs",
     "dev": "tsc --watch",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
@@ -88,12 +88,12 @@
     "@sigstore/protobuf-specs": "^0.5.2",
     "@sigstore/tuf": "^5.0.2",
     "@sigstore/verify": "^3.1.1",
-    "@types/semver": "^7.8.0"
+    "@types/semver": "^7.8.0",
+    "esbuild": "^0.28.2"
   },
   "peerDependencies": {
     "@sigstore/bundle": "^4.0.0",
     "@sigstore/protobuf-specs": "^0.5.2",
-    "@sigstore/tuf": "^4.0.2 || ^5.0.0",
     "@sigstore/verify": "^3.1.1"
   },
   "peerDependenciesMeta": {
@@ -101,9 +101,6 @@
       "optional": true
     },
     "@sigstore/protobuf-specs": {
-      "optional": true
-    },
-    "@sigstore/tuf": {
       "optional": true
     },
     "@sigstore/verify": {

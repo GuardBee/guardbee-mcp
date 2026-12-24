@@ -9,31 +9,49 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![GuardBee/guardbee-mcp MCP server](https://glama.ai/mcp/servers/GuardBee/guardbee-mcp/badges/score.svg)](https://glama.ai/mcp/servers/GuardBee/guardbee-mcp)
 
-Free, open source security tools for AI assistants and agents. They hide personal data and passwords before an AI sees them, block hidden instructions, and check your code, packages and MCP servers for security problems. They run on your own computer.
+**Are the MCP servers on your computer safe? Find out with one command:**
 
-MCP (Model Context Protocol) is the way apps such as Claude and Cursor connect to files, databases and other tools.
+```bash
+npx -y @guardbee/mcp-config-auditor discover --include-content-audit
+```
 
-![An agent calls a CRM through GuardBee: personal data is masked, a prompt injection is blocked, and sending data out after reading untrusted and sensitive content is refused](docs/demo.gif)
+MCP (Model Context Protocol) is the way apps such as Claude and Cursor connect to files, databases and other tools. Each server you add can read your data or act for you, and it is easy to forget which ones you have.
 
-## Start here
+![The command lists three MCP servers and reports a package with a look-alike name, a server whose tools all run without asking, and a remote server without encryption or a login](docs/check.gif)
 
-**Protect the AI app you use.** This moves your MCP servers behind GuardBee and backs up your settings first:
+<sub>Recorded with a [made-up setup](examples/check). Yours will look different.</sub>
+
+The command looks in the settings of 15 AI apps, including Claude, Cursor, VS Code and Codex. It tells you about:
+
+- packages with a name one letter away from a well-known one
+- servers whose tools all run without asking you
+- passwords and tokens written in the settings
+- remote servers without encryption or a login
+- packages with no fixed version, which can change without you noticing
+
+It starts no servers, changes nothing and sends nothing to GuardBee. Start with the critical and high findings. The medium and low notes about an "allowlist" are for companies that keep a list of approved servers.
+
+## Found something? Protect it
+
+[security-proxy](packages/security-proxy/README.md) stands between your AI app and its MCP servers. It hides personal data and passwords before the AI sees them, blocks hidden instructions, and keeps a log.
 
 ```bash
 npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # or cursor, vscode, windsurf, …
 ```
 
-Restart the app afterwards. Add `--dry-run` to see the changes without making them; `--undo` takes them back.
+This moves your MCP servers behind GuardBee and backs up your settings first. Restart the app afterwards. Add `--dry-run` to see the changes without making them; `--undo` takes them back.
 
-**Check your project.** These need no setup:
+![An agent calls a CRM through GuardBee: personal data is masked, a prompt injection is blocked, and sending data out after reading untrusted and sensitive content is refused](docs/demo.gif)
+
+## Other quick checks
 
 ```bash
 npx -y @guardbee/mcp-secret-scanner scan . --history      # leaked keys and passwords, also in Git history
-npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high     # an MCP server against the OWASP MCP Top 10
-npx -y @guardbee/mcp-config-auditor discover              # the MCP servers installed on this computer
+npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high     # an MCP server you write, against the OWASP MCP Top 10
+npx -y @guardbee/mcp-claude-usage-guard dashboard         # where your Claude limit goes
 ```
 
-**Give your assistant the checks**, so you can simply ask for them:
+Or give your assistant the checks, so you can simply ask for them:
 
 ```bash
 claude mcp add guardbee-security-suite -- npx -y @guardbee/security-suite serve
@@ -48,7 +66,12 @@ Containers, Helm, IDEs, coding agent hooks and CI are in [INSTALL.md](INSTALL.md
 - **No install scripts** in GuardBee packages. The optional local models use `onnxruntime-node`, which has one.
 - Each package's page lists what it connects to, reads and changes.
 
-## Packages
+## All packages
+
+Free and open source. Each one works on its own.
+
+<details>
+<summary><b>Show the full list</b></summary>
 
 ### Protect a running AI
 
@@ -140,6 +163,8 @@ Containers, Helm, IDEs, coding agent hooks and CI are in [INSTALL.md](INSTALL.md
 | [guard-core](packages/guard-core/README.md) | The detection rules, as a library |
 | [telemetry](packages/telemetry/README.md) | No longer used by any package |
 
+</details>
+
 What works with which systems, languages and connection types is in the [capability matrix](docs/capability-matrix.md).
 
 ## How well it works
@@ -161,7 +186,7 @@ There is also a [list of security grades](https://guardbee.github.io/guardbee-mc
 
 ## More
 
-- [Examples](examples): ready-made settings, client configs and CI files. [examples/demo](examples/demo) runs the demo shown above.
+- [Examples](examples): ready-made settings, client configs and CI files. [examples/demo](examples/demo) runs the proxy demo shown above, and [examples/check](examples/check) the first one.
 - [Proxy documentation](docs/proxy) and the [lock file](docs/lockfile.md) that notices when an MCP server changes
 - [CHANGELOG.md](CHANGELOG.md) for the project, and a `CHANGELOG.md` in every package
 

@@ -24,6 +24,11 @@ describe("custom rules", () => {
     expect(JSON.stringify(found)).not.toContain("83920174");
   });
 
+  it("report values the built-in rules would take for a placeholder", () => {
+    const found = scanText("ACME-12345678 ACME-11111111", undefined, undefined, { entropy: false, rules: parseCustomRules(JSON.stringify(rules)) });
+    expect(found).toHaveLength(2);
+  });
+
   it.each([
     ["{", "not valid JSON"],
     ["{}", "must hold a list"],

@@ -9,31 +9,49 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![GuardBee/guardbee-mcp MCP server](https://glama.ai/mcp/servers/GuardBee/guardbee-mcp/badges/score.svg)](https://glama.ai/mcp/servers/GuardBee/guardbee-mcp)
 
-Yapay zekâ asistanları ve agent'ları için ücretsiz, açık kaynaklı güvenlik araçları. Kişisel verileri ve parolaları yapay zekâ görmeden gizler, gizli talimatları engeller; kodunuzu, paketlerinizi ve MCP sunucularınızı güvenlik sorunları için kontrol eder. Kendi bilgisayarınızda çalışır.
+**Bilgisayarınızdaki MCP sunucuları güvenli mi? Tek komutla öğrenin:**
 
-MCP (Model Context Protocol), Claude ve Cursor gibi uygulamaların dosyalara, veritabanlarına ve başka araçlara bağlanma yoludur.
+```bash
+npx -y @guardbee/mcp-config-auditor discover --include-content-audit
+```
 
-![Bir agent, CRM'e GuardBee üzerinden erişiyor: kişisel veriler maskeleniyor, gizli talimat engelleniyor, güvenilmeyen ve hassas içerik okunduktan sonra dışarı veri gönderimi reddediliyor](docs/demo.gif)
+MCP (Model Context Protocol), Claude ve Cursor gibi uygulamaların dosyalara, veritabanlarına ve başka araçlara bağlanma yoludur. Eklediğiniz her sunucu verilerinizi okuyabilir veya sizin adınıza işlem yapabilir; hangilerini kurduğunuzu unutmak da kolaydır.
 
-## Buradan başlayın
+![Komut üç MCP sunucusunu listeliyor; adı bilinen bir pakete çok benzeyen bir paketi, bütün araçları sormadan çalışan bir sunucuyu ve şifresiz, girişsiz bir uzak sunucuyu bildiriyor](docs/check.gif)
 
-**Kullandığınız yapay zekâ uygulamasını koruyun.** Bu komut MCP sunucularınızı GuardBee'nin arkasına alır, önce ayarlarınızı yedekler:
+<sub>[Uydurma bir kurulumla](examples/check) kaydedildi. Sizin sonucunuz farklı olur.</sub>
+
+Komut, aralarında Claude, Cursor, VS Code ve Codex'in de bulunduğu 15 yapay zekâ uygulamasının ayarlarına bakar. Şunları bildirir:
+
+- adı, bilinen bir paketten tek harf farklı olan paketler
+- bütün araçları size sormadan çalışan sunucular
+- ayarların içine yazılmış parola ve token'lar
+- şifreleme veya giriş kullanmayan uzak sunucular
+- sürümü sabitlenmemiş, yani siz fark etmeden değişebilecek paketler
+
+Hiçbir sunucuyu başlatmaz, hiçbir şeyi değiştirmez ve GuardBee'ye hiçbir şey göndermez. Önce kritik (critical) ve yüksek (high) bulgulara bakın. "Allowlist" ile ilgili orta ve düşük notlar, onaylı sunucu listesi tutan şirketler içindir. Rapor İngilizcedir.
+
+## Bir şey mi çıktı? Koruyun
+
+[security-proxy](packages/security-proxy/TR.md), yapay zekâ uygulamanız ile MCP sunucularının arasında durur. Kişisel verileri ve parolaları yapay zekâ görmeden gizler, gizli talimatları engeller ve kayıt tutar.
 
 ```bash
 npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # veya cursor, vscode, windsurf, …
 ```
 
-Ardından uygulamayı yeniden başlatın. Değişiklikleri yapmadan görmek için `--dry-run` ekleyin; `--undo` onları geri alır.
+Bu komut MCP sunucularınızı GuardBee'nin arkasına alır, önce ayarlarınızı yedekler. Ardından uygulamayı yeniden başlatın. Değişiklikleri yapmadan görmek için `--dry-run` ekleyin; `--undo` onları geri alır.
 
-**Projenizi kontrol edin.** Kurulum gerekmez:
+![Bir agent, CRM'e GuardBee üzerinden erişiyor: kişisel veriler maskeleniyor, gizli talimat engelleniyor, güvenilmeyen ve hassas içerik okunduktan sonra dışarı veri gönderimi reddediliyor](docs/demo.gif)
+
+## Diğer hızlı kontroller
 
 ```bash
 npx -y @guardbee/mcp-secret-scanner scan . --history      # sızmış anahtar ve parolalar, Git geçmişi dahil
-npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high     # bir MCP sunucusu, OWASP MCP Top 10'a göre
-npx -y @guardbee/mcp-config-auditor discover              # bu bilgisayarda kurulu MCP sunucuları
+npx -y @guardbee/mcp-owasp-scan scan . --fail-on=high     # yazdığınız bir MCP sunucusu, OWASP MCP Top 10'a göre
+npx -y @guardbee/mcp-claude-usage-guard dashboard         # Claude limitinizin nereye gittiği
 ```
 
-**Kontrolleri asistanınıza verin**, sonra sadece isteyin:
+Kontrolleri asistanınıza da verebilir, sonra sadece isteyebilirsiniz:
 
 ```bash
 claude mcp add guardbee-security-suite -- npx -y @guardbee/security-suite serve
@@ -48,7 +66,12 @@ Container, Helm, IDE'ler, kodlama agent'ı hook'ları ve CI için: [INSTALL.md](
 - GuardBee paketlerinde **kurulum script'i yok**. İsteğe bağlı yerel modellerin kullandığı `onnxruntime-node` paketinde bir tane var.
 - Her paketin sayfasında nereye bağlandığı, neyi okuduğu ve neyi değiştirdiği yazar.
 
-## Paketler
+## Tüm paketler
+
+Ücretsiz ve açık kaynaklı. Her biri tek başına çalışır.
+
+<details>
+<summary><b>Listenin tamamını göster</b></summary>
 
 ### Çalışan yapay zekâyı koruyun
 
@@ -140,6 +163,8 @@ Container, Helm, IDE'ler, kodlama agent'ı hook'ları ve CI için: [INSTALL.md](
 | [guard-core](packages/guard-core/TR.md) | Algılama kuralları, kütüphane olarak |
 | [telemetry](packages/telemetry/TR.md) | Artık hiçbir paket kullanmıyor |
 
+</details>
+
 Neyin hangi sistem, dil ve bağlantı türüyle çalıştığı [kapsam tablosunda](docs/capability-matrix.md) (İngilizce).
 
 ## Ne kadar iyi çalışıyor
@@ -161,7 +186,7 @@ Resmi MCP Registry'deki sunucular için bir [güvenlik notu listesi](https://gua
 
 ## Daha fazlası
 
-- [Örnekler](examples): hazır ayarlar, istemci ayarları ve CI dosyaları. Yukarıdaki demoyu [examples/demo](examples/demo) çalıştırır.
+- [Örnekler](examples): hazır ayarlar, istemci ayarları ve CI dosyaları. Yukarıdaki proxy demosunu [examples/demo](examples/demo), ilk kontrolü [examples/check](examples/check) çalıştırır.
 - [Proxy belgeleri](docs/proxy/tr) ve bir MCP sunucusu değişince haber veren [kilit dosyası](docs/lockfile.md) (İngilizce)
 - Proje için [CHANGELOG.md](CHANGELOG.md), ayrıca her paketin kendi `CHANGELOG.md` dosyası
 
