@@ -135,8 +135,7 @@ Your assistant sees the report, including the short code excerpts in it, so thos
 | Finding | Severity | Meaning |
 |---|---|---|
 | `shadow_mcp_server` | High | The server is not on your approved list |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | Medium | A server differs between apps, or there is no approved list |
-| `unreviewed_mcp_server` | Low | A server was found, and there is no approved list yet |
+| `mcp_server_drift_across_clients` | Medium | A server differs between apps |
 | `mcp_index_grade_below_minimum` | High or critical | The server's grade is below the one you set with `--min-grade` (critical for F) |
 
 A file that cannot be read is reported as `config_unreadable` or `shadow_config_unreadable`. Passwords are masked in the report.
@@ -162,7 +161,7 @@ npx @guardbee/mcp-config-auditor discover
 npx @guardbee/mcp-config-auditor discover --allowlist=mcp-allowlist.json --min-grade=C
 ```
 
-It looks in the configs of Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Codex, Cline, Roo Code, Zed, Kiro, Copilot CLI, Amazon Q, LM Studio and opencode. It does not start any server.
+It looks in the configs of Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Codex, Cline, Roo Code, Zed, Kiro, Copilot CLI, Amazon Q, LM Studio and opencode. It checks each server for the problems listed above, and does not start any. Without an approved list, it does not report servers you have not approved.
 
 The approved list looks like this:
 

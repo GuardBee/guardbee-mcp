@@ -135,8 +135,7 @@ Seu assistente vê o relatório, incluindo os pequenos trechos de código nele, 
 | Achado | Gravidade | Significado |
 |---|---|---|
 | `shadow_mcp_server` | Alta | O servidor não está na sua lista de aprovados |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | Média | Um servidor difere entre aplicativos, ou não há lista de aprovados |
-| `unreviewed_mcp_server` | Baixa | Um servidor foi encontrado e ainda não há lista de aprovados |
+| `mcp_server_drift_across_clients` | Média | Um servidor difere entre aplicativos |
 | `mcp_index_grade_below_minimum` | Alta ou crítica | A nota do servidor está abaixo da que você definiu com `--min-grade` (crítica para F) |
 
 Um arquivo que não pode ser lido é informado como `config_unreadable` ou `shadow_config_unreadable`. As senhas são mascaradas no relatório.

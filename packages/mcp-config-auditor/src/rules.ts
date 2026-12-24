@@ -50,6 +50,24 @@ function isWildcardApprove(value: unknown): boolean {
   return Array.isArray(value) && value.some((item) => item === "*");
 }
 
+/** A name a file defines in more than one of its server tables. */
+export function duplicateServers(names: string[] | undefined, file?: string): ConfigFinding[] {
+  return (names ?? []).map((name) => ({
+    patternId: "duplicate_server_name",
+    patternName: "MCP server name defined twice in one config",
+    category: "config",
+    severity: "high",
+    owasp: "MCP09:2025",
+    recommendation:
+      "The file defines this server under more than one of mcpServers, servers and mcp.servers. Which definition a client starts depends on the client, so the one you reviewed may not be the one that runs. Keep one.",
+    server: name,
+    file,
+    line: 1,
+    column: 1,
+    match: name.slice(0, 200),
+  }));
+}
+
 export function auditServers(servers: ParsedServer[], text: string, file?: string): ConfigFinding[] {
   const findings: ConfigFinding[] = [];
 

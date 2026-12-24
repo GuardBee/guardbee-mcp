@@ -1,6 +1,6 @@
 # Fleet-wide MCP inventory
 
-`discover` lists the MCP servers configured on one machine. Run it on every developer machine with `--upload`, and the GuardBee dashboard (**MCP Gateway → Inventory**) shows the fleet: which machines run which servers, which are not on the organization allowlist, which run next to the GuardBee gateway instead of behind it (`proxy_bypass`: their calls skip its policy and audit log), what changed since each machine's previous scan, and each server's [MCP Index](../mcp-index) grade. The dashboard also exports this as CSV.
+`discover` lists and checks the MCP servers configured on one machine. Run it on every developer machine with `--upload`, and the GuardBee dashboard (**MCP Gateway → Inventory**) shows the fleet: which machines run which servers, which are not on the organization allowlist, which run next to the GuardBee gateway instead of behind it (`proxy_bypass`: their calls skip its policy and audit log), what changed since each machine's previous scan, and each server's [MCP Index](../mcp-index) grade. The dashboard also exports this as CSV.
 
 ```bash
 GUARDBEE_API_KEY=gb_… npx -y @guardbee/mcp-config-auditor discover \

@@ -135,8 +135,7 @@ Ihr Assistent sieht den Bericht samt den kurzen Codeauszügen darin. Diese errei
 | Fund | Schweregrad | Bedeutung |
 |---|---|---|
 | `shadow_mcp_server` | Hoch | Der Server steht nicht auf Ihrer Liste genehmigter Server |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | Mittel | Ein Server unterscheidet sich zwischen Apps, oder es gibt keine Genehmigungsliste |
-| `unreviewed_mcp_server` | Niedrig | Ein Server wurde gefunden, und es gibt noch keine Genehmigungsliste |
+| `mcp_server_drift_across_clients` | Mittel | Ein Server unterscheidet sich zwischen Apps |
 | `mcp_index_grade_below_minimum` | Hoch oder kritisch | Die Note des Servers liegt unter der mit `--min-grade` gesetzten (kritisch bei F) |
 
 Eine nicht lesbare Datei wird als `config_unreadable` oder `shadow_config_unreadable` gemeldet. Passwörter werden im Bericht maskiert.

@@ -3,7 +3,7 @@ import { homedir, platform } from "os";
 import { join } from "path";
 import { parse as parseToml, TomlError } from "smol-toml";
 import { isScalarRecord, isStringList, jsonErrorMessage, otherFields, packageSpec, parseMcpConfig, splitPackageSpec } from "./parseConfig.js";
-import { findProxyBypass } from "./rules.js";
+import { auditServers, duplicateServers, findProxyBypass } from "./rules.js";
 import type { ConfigFinding, ParsedServer } from "./types.js";
 
 export interface HostConfigPath {
@@ -25,6 +25,8 @@ export interface DiscoverResult {
   scannedFiles: number;
   missingPaths: number;
   findings: ConfigFinding[];
+  /** From discoverHostMcp without an allowlist: the servers nobody has approved yet, kept apart from the problems. */
+  notes?: ConfigFinding[];
   durationMs: number;
   discovered: Array<{ client: string; path: string; servers: ParsedServer[] }>;
 }
@@ -262,7 +264,9 @@ export function parseCodexToml(text: string): ParsedServer[] {
  * Code keeps user servers at the top of ~/.claude.json and per-project
  * servers under projects["<path>"].mcpServers.
  */
-export function parseHostConfig(client: string, text: string): { groups: Array<{ client: string; servers: ParsedServer[] }>; error?: string } {
+export function parseHostConfig(client: string, text: string): { groups: Array<{ client: string; servers: ParsedServer[] }>; duplicates?: string[]; error?: string } {
+  // Some editors create the file empty before a server is added
+  if (text.trim() === "") return { groups: [] };
   if (client === "codex") {
     try {
       return { groups: [{ client, servers: parseCodexToml(text) }] };
@@ -292,7 +296,7 @@ export function parseHostConfig(client: string, text: string): { groups: Array<{
     }
   }
   if (groups.length === 0 && !SETTINGS_FILES.has(client)) return { groups: [], error: top.error ?? "No MCP servers found" };
-  return { groups };
+  return { groups, ...(top.duplicates ? { duplicates: top.duplicates } : {}) };
 }
 
 export function parseAllowlist(text: string): Allowlist {
@@ -418,9 +422,8 @@ export function discoverShadowMcp(options: {
   home?: string;
   paths?: HostConfigPath[];
   allowlist?: Allowlist | null;
-  /** Also emit content-audit findings from each readable config (default false). */
+  /** Also check how each server is set up, as `scan` does (default false). */
   includeContentAudit?: boolean;
-  contentAudit?: (text: string, file: string) => ConfigFinding[];
 } = {}): DiscoverResult {
   const start = Date.now();
   const paths = options.paths ?? defaultHostConfigPaths(options.home);
@@ -464,8 +467,11 @@ export function discoverShadowMcp(options: {
 
     for (const group of host.groups) discovered.push({ client: group.client, path: entry.path, servers: group.servers });
 
-    if (options.includeContentAudit && options.contentAudit && host.groups.some((group) => group.servers.length > 0)) {
-      findings.push(...options.contentAudit(text, entry.path));
+    if (options.includeContentAudit) {
+      // On the parsed servers, not the file: Codex, Zed, opencode and Claude Code's projects each have their own shape
+      const audited = [...duplicateServers(host.duplicates, entry.path), ...host.groups.flatMap((group) => auditServers(group.servers, text, entry.path))];
+      // Two Claude Code projects can set up the same server the same way; once is enough
+      findings.push(...new Map(audited.map((f) => [JSON.stringify([f.patternId, f.server, f.match]), f] as const)).values());
     } else {
       // Always, so a fleet inventory shows servers that run next to the gateway instead of behind it
       for (const group of host.groups) findings.push(...findProxyBypass(group.servers, text, entry.path));

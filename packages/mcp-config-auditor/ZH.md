@@ -135,8 +135,7 @@ npx @guardbee/mcp-config-auditor scan ~/.cursor/mcp.json
 | 发现 | 严重程度 | 含义 |
 |---|---|---|
 | `shadow_mcp_server` | 高 | 该服务器不在你的批准列表中 |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | 中 | 同一服务器在不同应用中不一致，或没有批准列表 |
-| `unreviewed_mcp_server` | 低 | 发现了服务器，但还没有批准列表 |
+| `mcp_server_drift_across_clients` | 中 | 同一服务器在不同应用中不一致 |
 | `mcp_index_grade_below_minimum` | 高或严重 | 服务器的评级低于你用 `--min-grade` 设定的等级（F 为严重） |
 
 无法读取的文件会报告为 `config_unreadable` 或 `shadow_config_unreadable`。报告中的密码会被遮盖。
