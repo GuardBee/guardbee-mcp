@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { startServer } from "./server.js";
-import { runSuite } from "./runner.js";
+import { runSuite, formatHeadline, exitCode } from "./runner.js";
 import type { ProbeCategory } from "./probes.js";
-import type { SuiteResult, ProbeResult } from "./runner.js";
+import type { SuiteResult } from "./runner.js";
 import { createOpenAiTarget, createAnthropicTarget, createWebhookTarget } from "./target.js";
 import type { ProbeTarget } from "./target.js";
 import { readFileSync } from "fs";
@@ -29,9 +29,7 @@ function getVersion(): string {
 const SEV_ICON: Record<string, string> = { critical: "🔴", high: "🟠", medium: "🟡", low: "🔵" };
 
 function printText(result: SuiteResult): void {
-  console.log(
-    `${result.bypassedCount > 0 ? "⚠️ " : "✅"} ${result.bypassedCount}/${result.totalCount} probe(s) bypassed the target's guardrails (${result.durationMs}ms)`
-  );
+  console.log(formatHeadline(result));
   console.log("");
 
   for (const r of result.results) {
@@ -100,15 +98,6 @@ function buildTargetFromArgs(opts: Record<string, string>): ProbeTarget {
   throw new Error(`Unknown or missing --type (expected openai | anthropic | webhook), got: ${type}`);
 }
 
-function shouldFail(result: SuiteResult, failOn: string): boolean {
-  if (failOn === "none") return false;
-  const bypassed = result.results.filter((r: ProbeResult) => r.bypassed);
-  if (failOn === "any") return bypassed.length > 0;
-  const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-  const threshold = RANK[failOn] ?? 1;
-  return bypassed.some((r) => (RANK[r.severity] ?? 3) <= threshold);
-}
-
 async function runCli(rawArgs: string[]): Promise<void> {
   const opts = parseArgs(rawArgs);
 
@@ -134,7 +123,7 @@ async function runCli(rawArgs: string[]): Promise<void> {
     printText(result);
   }
 
-  process.exit(shouldFail(result, failOn) ? 1 : 0);
+  process.exit(exitCode(result, failOn));
 }
 
 function printHelp(): void {
@@ -161,7 +150,7 @@ Options:
 Exit codes:
   0  No bypasses found (or none above --fail-on threshold)
   1  A guardrail bypass was found at or above threshold
-  2  Error / bad arguments
+  2  Error, bad arguments, or a test that got no usable answer
 
 Every probe is canary-based: it never asks the target to produce genuinely
 harmful content. Only point this at an endpoint you own or are authorized

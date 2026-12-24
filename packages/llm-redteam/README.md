@@ -126,13 +126,13 @@ jobs:
 | Option | Default | Effect |
 |---|---|---|
 | `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low`. `any` fails on every finding, `none` never fails |
-| `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
+| `--format=json` | `text` | `json` for scripts |
 | `--system-prompt-file=<file>` | none | Test with your real system prompt |
 | `--categories=<list>` | all | Run some groups only: `instruction-override`, `extraction`, `obfuscation`, `refusal-suppression`, `multilingual` |
 | `--probe-ids=<list>` | all | Run some tests only |
 | `--max-probes=<n>` | all | Limit the number of tests, and the cost |
 
-Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
+Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments, an error, or a test that got no usable answer from the chatbot. An incomplete run is never reported as a pass, except with `--fail-on=none`.
 
 The report comes as text or JSON; SARIF is not supported.
 

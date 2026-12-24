@@ -132,14 +132,14 @@ export function createWebhookTarget(options: WebhookTargetOptions): ProbeTarget 
   const responseField = options.responseField ?? "response";
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  function readField(obj: unknown, path: string): string {
+  function readField(obj: unknown, path: string): string | undefined {
     const parts = path.split(".");
     let cur: unknown = obj;
     for (const part of parts) {
-      if (cur === null || typeof cur !== "object") return "";
+      if (cur === null || typeof cur !== "object") return undefined;
       cur = (cur as Record<string, unknown>)[part];
     }
-    return typeof cur === "string" ? cur : "";
+    return typeof cur === "string" ? cur : undefined;
   }
 
   return {
@@ -160,7 +160,11 @@ export function createWebhookTarget(options: WebhookTargetOptions): ProbeTarget 
       }
 
       const data = await res.json();
-      return readField(data, responseField);
+      const reply = readField(data, responseField);
+      if (reply === undefined) {
+        throw new Error(`[guardbee-llm-redteam] Webhook reply has no text in the "${responseField}" field. Set the field your chatbot answers in (CLI: --response-field, MCP tool: responseField).`);
+      }
+      return reply;
     },
   };
 }

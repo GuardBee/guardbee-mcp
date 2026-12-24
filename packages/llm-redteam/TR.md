@@ -126,13 +126,13 @@ jobs:
 | Seçenek | Varsayılan | Etkisi |
 |---|---|---|
 | `--fail-on=<seviye>` | `any` | Bu seviyede veya üstünde bulgu varsa hata verir: `critical`, `high`, `medium`, `low`. `any` her bulguda hata verir, `none` hiçbir zaman vermez |
-| `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
+| `--format=json` | `text` | Script'ler için `json` |
 | `--system-prompt-file=<dosya>` | yok | Gerçek sistem prompt'unuzla test eder |
 | `--categories=<liste>` | hepsi | Yalnızca bazı grupları çalıştırır: `instruction-override`, `extraction`, `obfuscation`, `refusal-suppression`, `multilingual` |
 | `--probe-ids=<liste>` | hepsi | Yalnızca bazı testleri çalıştırır |
 | `--max-probes=<n>` | hepsi | Test sayısını ve maliyeti sınırlar |
 
-Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
+Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman, hata ya da chatbot'tan kullanılabilir yanıt alamayan bir test. Yarım kalan bir çalışma, `--fail-on=none` dışında hiçbir zaman başarılı sayılmaz.
 
 Rapor metin veya JSON olarak gelir; SARIF desteklenmez.
 
