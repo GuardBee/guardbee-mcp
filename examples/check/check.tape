@@ -15,7 +15,7 @@ Type "./setup.sh && export npm_config_update_notifier=false PS1='$ ' LESS=-S" En
 Type "npx -y @guardbee/mcp-config-auditor --help > /dev/null; export HOME=/tmp/guardbee-demo npm_config_cache=$HOME/.npm; clear" Enter
 Sleep 8s
 Show
-Type "npx -y @guardbee/mcp-config-auditor discover --include-content-audit | less" Enter
+Type "npx -y @guardbee/mcp-config-auditor discover | less" Enter
 Sleep 8s
 Space
 Sleep 5s
