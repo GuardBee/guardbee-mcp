@@ -181,7 +181,7 @@ Die Genehmigungsliste sieht so aus:
 `lock` hält die genaue Version, die Einstellungen und die Tools der Server Ihres Projekts in `guardbee-lock.json` fest. Committen Sie diese Datei, dann schlägt `lock verify` in der CI fehl, sobald etwas abweicht.
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```

@@ -2,7 +2,7 @@
   "name": "@guardbee/mcp-security-proxy",
   "version": "1.55.0",
   "mcpName": "io.github.GuardBee/security-proxy",
-  "description": "MCP security gateway, MCP proxy and LLM firewall. An MCP gateway with MCP guardrails: masks PII and secrets, blocks prompt injection and data leaks, asks before risky tool calls and keeps an audit log. Works as an MCP firewall in front of any MCP server",
+  "description": "MCP security gateway, MCP guardrails and LLM firewall: an MCP firewall that masks PII, blocks prompt injection and logs every call",
   "author": "GuardBee <hello@guardbee.ai>",
   "license": "MIT",
   "repository": {
@@ -87,7 +87,6 @@
     "@opentelemetry/api": "^1.9.1",
     "@sigstore/bundle": "^4.0.0",
     "@sigstore/protobuf-specs": "^0.5.2",
-    "@sigstore/tuf": "^5.0.2",
     "@sigstore/verify": "^3.1.1",
     "jose": "^6.2.15",
     "ldapts": "^9.2.0",

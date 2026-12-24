@@ -2,10 +2,10 @@ import os from "node:os";
 import path from "node:path";
 import { bundleFromJSON, type Bundle } from "@sigstore/bundle";
 import { TrustedRoot } from "@sigstore/protobuf-specs";
-import { getTrustedRoot } from "@sigstore/tuf";
 import { Verifier, toSignedEntity, toTrustMaterial } from "@sigstore/verify";
 import { fulcioIdentity, verificationMaterialCount } from "./fulcio.js";
 import type { BundleVerifier } from "./provenance.js";
+import { getTrustedRoot } from "./tuf.js";
 
 /**
  * The Sigstore signature check the provenance functions take as

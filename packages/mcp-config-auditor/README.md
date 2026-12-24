@@ -181,7 +181,7 @@ The approved list looks like this:
 `lock` records the exact version, settings and tools of your project's servers in `guardbee-lock.json`. Commit that file, and `lock verify` fails in CI when something is different.
 
 ```bash
-npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/tuf @sigstore/verify @guardbee/mcp-rug-pull-detector
+npm install @sigstore/bundle @sigstore/protobuf-specs @sigstore/verify @guardbee/mcp-rug-pull-detector
 npx @guardbee/mcp-config-auditor lock
 npx @guardbee/mcp-config-auditor lock verify
 ```

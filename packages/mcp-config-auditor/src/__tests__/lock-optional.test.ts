@@ -24,7 +24,7 @@ function project(): string {
 }
 
 const options = (root: string) => ({ root, registry: REGISTRY, fetch: npmRegistry(packages, { base: REGISTRY }), live: "off" as const, env: {} });
-const MISSING = /the Sigstore packages, which are not installed: @sigstore\/bundle, @sigstore\/protobuf-specs, @sigstore\/tuf, @sigstore\/verify\. Install them with: npm install @sigstore\/bundle/;
+const MISSING = /the Sigstore packages, which are not installed: @sigstore\/bundle, @sigstore\/protobuf-specs, @sigstore\/verify\. Install them with: npm install @sigstore\/bundle/;
 
 describe("the Sigstore packages are not installed", () => {
   it("makes lock exit 2 and names the packages and the install command", async () => {
