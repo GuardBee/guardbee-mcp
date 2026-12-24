@@ -1,5 +1,14 @@
 # @guardbee/mcp-owasp-scan
 
+## 0.8.3
+
+### Patch Changes
+
+- Updated dependencies [[`4906389`](https://github.com/GuardBee/guardbee-mcp/commit/4906389e1391a26b78cef216f469a93293a003ec), [`426d752`](https://github.com/GuardBee/guardbee-mcp/commit/426d752c3fe613265276d60d06d4873fec067874), [`11c8649`](https://github.com/GuardBee/guardbee-mcp/commit/11c8649054b19febdf207b20c5e9eb7f7f8ac8b5), [`03ac820`](https://github.com/GuardBee/guardbee-mcp/commit/03ac820c330752204cb270dee132acb4c479bcdc)]:
+  - @guardbee/guard-core@1.15.0
+  - @guardbee/mcp-config-auditor@0.17.0
+  - @guardbee/mcp-secret-scanner@1.3.1
+
 ## 0.8.2
 
 ### Patch Changes

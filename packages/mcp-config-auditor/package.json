@@ -1,6 +1,6 @@
 {
   "name": "@guardbee/mcp-config-auditor",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "mcpName": "io.github.GuardBee/mcp-config-auditor",
   "description": "MCP config auditor and MCP security scanner: MCP audit, MCP inventory and shadow MCP discovery for Cursor, Claude and VS Code",
   "type": "module",

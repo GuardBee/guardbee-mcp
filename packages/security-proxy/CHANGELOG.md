@@ -1,5 +1,15 @@
 # @guardbee/mcp-security-proxy
 
+## 1.55.1
+
+### Patch Changes
+
+- [#424](https://github.com/GuardBee/guardbee-mcp/pull/424) [`4906389`](https://github.com/GuardBee/guardbee-mcp/commit/4906389e1391a26b78cef216f469a93293a003ec) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Installing no longer prints "Unsupported engine" warnings. The Sigstore TUF client, which fetches the trust root for signature checks, now ships inside `@guardbee/guard-core` instead of being a separate dependency. `guardbee lock` needs one package less for signature checks.
+
+- [#424](https://github.com/GuardBee/guardbee-mcp/pull/424) [`03ac820`](https://github.com/GuardBee/guardbee-mcp/commit/03ac820c330752204cb270dee132acb4c479bcdc) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Shorter package descriptions.
+- Updated dependencies [[`4906389`](https://github.com/GuardBee/guardbee-mcp/commit/4906389e1391a26b78cef216f469a93293a003ec)]:
+  - @guardbee/guard-core@1.15.0
+
 ## 1.55.0
 
 ### Minor Changes
