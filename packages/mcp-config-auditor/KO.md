@@ -135,8 +135,7 @@ Node.js 18 이상이 필요합니다.
 | 항목 | 심각도 | 의미 |
 |---|---|---|
 | `shadow_mcp_server` | 높음 | 서버가 승인 목록에 없음 |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | 중간 | 앱마다 서버가 다르거나 승인 목록이 없음 |
-| `unreviewed_mcp_server` | 낮음 | 서버가 발견되었지만 아직 승인 목록이 없음 |
+| `mcp_server_drift_across_clients` | 중간 | 앱마다 서버가 다름 |
 | `mcp_index_grade_below_minimum` | 높음 또는 치명적 | 서버 등급이 `--min-grade`로 정한 등급보다 낮음(F는 치명적) |
 
 읽을 수 없는 파일은 `config_unreadable` 또는 `shadow_config_unreadable`로 보고됩니다. 보고서의 비밀번호는 가려집니다.

@@ -141,7 +141,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     "discover_shadow_mcp",
     {
-      description: "OWASP MCP09:2025 — discover MCP client configs in well-known host paths (Cursor, Claude Desktop, Windsurf, VS Code, Claude Code) and flag servers that are not on an organization allowlist (Shadow MCP). Does not start any MCP server.",
+      description: "OWASP MCP09:2025 — discover MCP client configs in well-known host paths (Cursor, Claude Desktop, Windsurf, VS Code, Claude Code), check how each server is set up, and flag servers that are not on an organization allowlist (Shadow MCP). Does not start any MCP server.",
       inputSchema: z.object({
         allowlist: z
           .string()
@@ -150,13 +150,9 @@ export function registerTools(server: McpServer): void {
             'JSON allowlist: {"names":["filesystem"],"packages":["@modelcontextprotocol/server-filesystem"],"hosts":["mcp.example.com"]} or line form name:/package:/host:'
           ),
         home: z.string().optional().describe("Override home directory used to resolve well-known config paths"),
-        includeContentAudit: z
-          .boolean()
-          .optional()
-          .describe("Also run the normal config content checks on each discovered file (default false)"),
       }),
     },
-    async ({ allowlist: allowlistText, home, includeContentAudit }) => {
+    async ({ allowlist: allowlistText, home }) => {
       let allowlist = null;
       if (allowlistText?.trim()) {
         try {
@@ -167,7 +163,7 @@ export function registerTools(server: McpServer): void {
           };
         }
       }
-      const result = discoverHostMcp({ home, allowlist, includeContentAudit });
+      const result = discoverHostMcp({ home, allowlist });
       const inventory = buildInventory(result, { includeUser: false });
       const listed = inventory.servers.map((server) => {
         const what = server.package ? `${server.package.name}@${server.package.version ?? "latest"}` : (server.url ?? server.command ?? "?");
@@ -215,8 +211,6 @@ export function registerTools(server: McpServer): void {
         "",
         "Shadow MCP discovery (MCP09:2025):",
         "  • shadow_mcp_server (high) — server not on allowlist",
-        "  • allowlist_not_configured (medium)",
-        "  • unreviewed_mcp_server (low) — discovered without allowlist",
         "  • shadow_config_unreadable (medium)",
         "  • mcp_server_drift_across_clients (medium)",
         "",

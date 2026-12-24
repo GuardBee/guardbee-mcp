@@ -135,8 +135,7 @@ Node.js 18 以降が必要です。
 | 検出項目 | 深刻度 | 意味 |
 |---|---|---|
 | `shadow_mcp_server` | 高 | サーバーが承認リストにない |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | 中 | アプリによってサーバーの内容が違う、または承認リストがない |
-| `unreviewed_mcp_server` | 低 | サーバーが見つかったが、承認リストがまだない |
+| `mcp_server_drift_across_clients` | 中 | アプリによってサーバーの内容が違う |
 | `mcp_index_grade_below_minimum` | 高または重大 | サーバーの評価が `--min-grade` で設定した値を下回っている（F は重大） |
 
 読み取れないファイルは `config_unreadable` または `shadow_config_unreadable` として報告されます。レポート内のパスワードはマスクされます。

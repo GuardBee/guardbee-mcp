@@ -10,7 +10,7 @@ import {
   type HostConfigPath,
 } from "./discover.js";
 import { parseMcpConfig } from "./parseConfig.js";
-import { auditServers, findToolShadowing } from "./rules.js";
+import { auditServers, duplicateServers, findToolShadowing } from "./rules.js";
 import { auditSkill, findSkillShadowing, parseSkillMarkdown, skillNameFromPath, type NamedSkill } from "./skills.js";
 import type { ConfigFinding, InventoryServer } from "./types.js";
 
@@ -47,21 +47,7 @@ export function scanConfigText(text: string, file?: string): ConfigFinding[] {
       },
     ];
   }
-  const duplicates: ConfigFinding[] = (parsed.duplicates ?? []).map((name) => ({
-    patternId: "duplicate_server_name",
-    patternName: "MCP server name defined twice in one config",
-    category: "config",
-    severity: "high",
-    owasp: "MCP09:2025",
-    recommendation:
-      "The file defines this server under more than one of mcpServers, servers and mcp.servers. Which definition a client starts depends on the client, so the one you reviewed may not be the one that runs. Keep one.",
-    server: name,
-    file,
-    line: 1,
-    column: 1,
-    match: name.slice(0, 200),
-  }));
-  return [...duplicates, ...auditServers(parsed.servers, text, file)];
+  return [...duplicateServers(parsed.duplicates, file), ...auditServers(parsed.servers, text, file)];
 }
 
 export function scanSkillText(text: string, file?: string, fallbackName?: string): ConfigFinding[] {
@@ -163,15 +149,16 @@ export function scanInventory(servers: InventoryServer[], file?: string): Config
   return findToolShadowing(servers, file);
 }
 
-/** Discover MCP client configs on this host and flag Shadow MCP (MCP09) vs an allowlist. */
+/** What discovery says about every server when there is no allowlist: nothing to fix, unless you keep a list. */
+const NO_ALLOWLIST_NOTES = new Set(["allowlist_not_configured", "unreviewed_mcp_server"]);
+
+/** Discover MCP client configs on this host, check them, and flag Shadow MCP (MCP09) vs an allowlist. */
 export function discoverHostMcp(options: {
   home?: string;
   paths?: HostConfigPath[];
   allowlist?: Allowlist | null;
-  includeContentAudit?: boolean;
 } = {}): DiscoverResult {
-  return discoverShadowMcp({
-    ...options,
-    contentAudit: options.includeContentAudit ? scanConfigText : undefined,
-  });
+  const result = discoverShadowMcp({ ...options, includeContentAudit: true });
+  const isNote = (f: ConfigFinding) => NO_ALLOWLIST_NOTES.has(f.patternId);
+  return { ...result, findings: result.findings.filter((f) => !isNote(f)), notes: result.findings.filter(isNote) };
 }

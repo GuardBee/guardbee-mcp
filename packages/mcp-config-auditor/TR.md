@@ -135,8 +135,7 @@ Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yan
 | Bulgu | Önem | Anlamı |
 |---|---|---|
 | `shadow_mcp_server` | Yüksek | Sunucu onaylı listenizde yok |
-| `mcp_server_drift_across_clients`, `allowlist_not_configured` | Orta | Sunucu uygulamalar arasında farklı ya da onaylı liste yok |
-| `unreviewed_mcp_server` | Düşük | Sunucu bulundu ama henüz onaylı liste yok |
+| `mcp_server_drift_across_clients` | Orta | Sunucu uygulamalar arasında farklı |
 | `mcp_index_grade_below_minimum` | Yüksek veya kritik | Sunucunun notu, `--min-grade` ile belirlediğinizin altında (F için kritik) |
 
 Okunamayan dosya `config_unreadable` veya `shadow_config_unreadable` olarak bildirilir. Parolalar raporda maskelenir.
@@ -162,7 +161,7 @@ npx @guardbee/mcp-config-auditor discover
 npx @guardbee/mcp-config-auditor discover --allowlist=mcp-allowlist.json --min-grade=C
 ```
 
-Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Codex, Cline, Roo Code, Zed, Kiro, Copilot CLI, Amazon Q, LM Studio ve opencode ayarlarına bakar. Hiçbir sunucuyu başlatmaz.
+Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Codex, Cline, Roo Code, Zed, Kiro, Copilot CLI, Amazon Q, LM Studio ve opencode ayarlarına bakar. Her sunucuyu yukarıdaki sorunlar için kontrol eder, hiçbirini başlatmaz. Onaylı liste yoksa, onaylamadığınız sunucuları bildirmez.
 
 Onaylı liste şöyle görünür:
 

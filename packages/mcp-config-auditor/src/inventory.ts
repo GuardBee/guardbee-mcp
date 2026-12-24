@@ -64,7 +64,7 @@ function entryFor(client: string, configPath: string, server: ParsedServer, find
 }
 
 export function buildInventory(result: DiscoverResult, options: { includeUser?: boolean; now?: Date; grades?: Map<string, string | null> } = {}): InventoryReport {
-  const servers = result.discovered.flatMap((d) => d.servers.map((server) => entryFor(d.client, d.path, server, result.findings, options.grades)));
+  const servers = result.discovered.flatMap((d) => d.servers.map((server) => entryFor(d.client, d.path, server, [...(result.notes ?? []), ...result.findings], options.grades)));
   let user: string | undefined;
   if (options.includeUser !== false) {
     try {

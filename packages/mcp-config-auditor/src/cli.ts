@@ -79,7 +79,6 @@ function parseArgs(args: string[]): {
   maxFiles: number;
   allowlist?: string;
   home?: string;
-  includeContentAudit: boolean;
   upload: boolean;
   uploadUrl?: string;
   includeUser: boolean;
@@ -98,7 +97,6 @@ function parseArgs(args: string[]): {
   let maxFiles = 5000;
   let allowlist: string | undefined;
   let home: string | undefined;
-  let includeContentAudit = false;
   let upload = false;
   let uploadUrl: string | undefined;
   let includeUser = true;
@@ -108,7 +106,8 @@ function parseArgs(args: string[]): {
     else if (arg.startsWith("--max-files=")) maxFiles = parseInt(arg.split("=")[1] ?? "5000", 10);
     else if (arg.startsWith("--allowlist=")) allowlist = arg.slice("--allowlist=".length);
     else if (arg.startsWith("--home=")) home = arg.slice("--home=".length);
-    else if (arg === "--include-content-audit") includeContentAudit = true;
+    // Always on since 0.17; still accepted so existing commands keep working
+    else if (arg === "--include-content-audit") continue;
     else if (arg === "--upload") upload = true;
     else if (arg.startsWith("--upload-url=")) {
       upload = true;
@@ -134,7 +133,6 @@ function parseArgs(args: string[]): {
     maxFiles,
     allowlist,
     home,
-    includeContentAudit,
     upload,
     ...(uploadUrl ? { uploadUrl } : {}),
     includeUser,
@@ -238,7 +236,7 @@ function runInventory(rawArgs: string[]): void {
 
 async function runDiscover(rawArgs: string[]): Promise<void> {
   const parsedArgs = parseArgs(rawArgs);
-  const { failOn, format, allowlist: allowlistPath, home, includeContentAudit, upload, uploadUrl, includeUser } = parsedArgs;
+  const { failOn, format, allowlist: allowlistPath, home, upload, uploadUrl, includeUser } = parsedArgs;
   let allowlist: Allowlist | null = null;
   if (allowlistPath) {
     try {
@@ -265,7 +263,7 @@ async function runDiscover(rawArgs: string[]): Promise<void> {
       process.exit(2);
     }
   }
-  const result = discoverHostMcp({ home, allowlist, includeContentAudit });
+  const result = discoverHostMcp({ home, allowlist });
   if (format === "text") console.log(`Discovered ${result.scannedFiles} config(s); ${result.missingPaths} well-known path(s) absent.`);
   // Grades first, so the uploaded inventory carries them
   const graded = await gradeStep(
@@ -288,11 +286,12 @@ async function runDiscover(rawArgs: string[]): Promise<void> {
     if (!sent.ok) process.exitCode = 2;
   }
 
-  const findings = [...result.findings, ...graded.findings];
+  const rank = ["critical", "high", "medium", "low"];
+  const findings = [...result.findings, ...graded.findings].sort((a, b) => rank.indexOf(a.severity) - rank.indexOf(b.severity));
   if (format === "json") {
     console.log(
       JSON.stringify(
-        { findings, scannedFiles: result.scannedFiles, missingPaths: result.missingPaths, durationMs: result.durationMs, inventory, ...(parsedArgs.grades ? { grades: graded.grades } : {}) },
+        { findings, notes: result.notes ?? [], scannedFiles: result.scannedFiles, missingPaths: result.missingPaths, durationMs: result.durationMs, inventory, ...(parsedArgs.grades ? { grades: graded.grades } : {}) },
         null,
         2
       )
@@ -349,7 +348,7 @@ Usage (CLI):
   guardbee-mcp-config-auditor scan <file-or-dir>   Audit MCP client configs and SKILL.md files
   guardbee-mcp-config-auditor fix <file.json>      Pin packages, remove auto-approve wildcards (shows changes; --apply makes them)
   guardbee-mcp-config-auditor inventory <file.json>  Cross-server tool shadowing
-  guardbee-mcp-config-auditor discover             OWASP MCP09 shadow MCP host discovery
+  guardbee-mcp-config-auditor discover             List and check every MCP server on this computer
   guardbee-mcp-config-auditor lock                 Write guardbee-lock.json for the project's MCP servers
   guardbee-mcp-config-auditor lock verify          Check the project against guardbee-lock.json (CI gate)
 
@@ -357,8 +356,8 @@ A directory scan reads mcp.json, mcp_config.json, claude_desktop_config.json, an
 An explicit file path is scanned even when the name differs. A file named SKILL.md is audited as an agent skill.
 Skill name collisions are reported on a directory scan.
 
-discover walks well-known Cursor / Claude / Windsurf / VS Code paths and compares
-installed servers to an organization allowlist.
+discover walks well-known Cursor / Claude / Windsurf / VS Code paths and checks
+each server. With --allowlist it also reports servers nobody approved.
 
 lock and lock verify have their own options: run lock --help.
 
@@ -370,7 +369,6 @@ Options:
   --max-files=<n>     Max files to scan (default: 5000)
   --allowlist=<file>  Allowlist JSON or line file (discover)
   --home=<dir>        Override home for well-known paths (discover)
-  --include-content-audit  Also run content checks on discovered configs (discover)
   --upload            Send the inventory to the GuardBee dashboard (GUARDBEE_API_KEY, or GUARDBEE_API_KEY_FILE
                       naming a file that holds it; scope gateway.write)
   --upload-url=<url>  Another dashboard endpoint (implies --upload)
