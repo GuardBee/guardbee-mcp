@@ -66,6 +66,9 @@ const PYTHON_SINKS: Sink[] = [
     owasp: "MCP05:2025",
     callee: /\b(?:subprocess\.(?:run|call|Popen|check_output|check_call|getoutput|getstatusoutput)|os\.(?:system|popen)|asyncio\.create_subprocess_(?:shell|exec))\s*\(/g,
     argument: "any",
+    // A fixed program with an argument list and no shell: the input is one argument, not a command
+    when: /^(?![^(]*\(\s*(?:\[\s*)?["'](?!(?:\/\w+)*\/?(?:sh|bash|zsh|cmd|cmd\.exe|powershell|pwsh)["'])[^"'\s]+["']\s*,)|shell\s*=\s*True|^os\.|_shell\b|^subprocess\.get/,
+    otherwise: { severity: "high", name: "Python tool handler passes tool input as a process argument" },
     recommendation: SHELL_REC,
   },
   {

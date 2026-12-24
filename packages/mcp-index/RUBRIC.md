@@ -1,6 +1,6 @@
 # GuardBee MCP Index — scoring rubric
 
-**Rubric version: 2026-11.** Every published grade names the rubric version it was made with (`rubricVersion` in `index/v1.json`). A change to any number below is a new version, made in the same commit as the code ([`src/rubric.ts`](src/rubric.ts)), so a grade can always be traced to the rules that produced it.
+**Rubric version: 2026-12.** Every published grade names the rubric version it was made with (`rubricVersion` in `index/v1.json`). A change to any number below is a new version, made in the same commit as the code ([`src/rubric.ts`](src/rubric.ts)), so a grade can always be traced to the rules that produced it.
 
 ## What is graded
 
@@ -16,6 +16,10 @@ Not graded (shown with the reason, grade `–`):
 - **container-image-only servers**: images are not graded yet;
 - entries whose package cannot be found or downloaded this week;
 - servers whose authors opted out (see below).
+
+## Changes
+
+- **2026-12:** fewer false findings. Passing the environment to a child process, calling `.exec()` on a regular expression, example database addresses, private key headers without a key, and expired or public tokens no longer lower a grade. A Google API key alone no longer means F.
 
 ## Score
 
@@ -38,7 +42,7 @@ The shipped source files are scanned with the GuardBee static scanners, the same
 - [`@guardbee/mcp-tool-poisoning-scanner`](../tool-poisoning-scanner): hidden instructions in tool descriptions; tools that claim to be read-only but run a shell, write files or return the environment.
 - [`@guardbee/mcp-server-auditor`](../mcp-server-auditor): tool input reaching shell, eval, file write, HTTP or SQL calls.
 - [`@guardbee/mcp-oauth-auditor`](../oauth-auditor): token passthrough, missing audience checks, missing PKCE and the other MCP spec authorization pitfalls.
-- [`@guardbee/mcp-secret-scanner`](../secret-scanner): credentials published in the package.
+- [`@guardbee/mcp-secret-scanner`](../secret-scanner): credentials published in the package. A Google API key counts as medium, because many are meant to be public and the code does not show which.
 
 Points are counted **once per rule per package**, whatever the number of hits:
 

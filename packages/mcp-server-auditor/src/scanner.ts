@@ -63,6 +63,7 @@ export function scanText(text: string, filePath?: string, language: SourceLangua
   };
 
   for (const p of MCP_AUDITOR_PATTERNS) {
+    if (language && p.languages && !p.languages.includes(language)) continue;
     const re = new RegExp(p.pattern.source, p.pattern.flags);
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {

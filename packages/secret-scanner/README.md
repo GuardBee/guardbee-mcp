@@ -89,7 +89,7 @@ Your assistant sees the masked report: the first four and last four characters o
 | Databases | PostgreSQL, MySQL, MongoDB and Redis addresses that contain a password |
 | Keys and tokens | Private keys (RSA, EC, OpenSSH, PGP), JWTs, Vault, 1Password |
 
-It also reports random-looking values stored under a name such as `client_secret`, even when it does not know the provider (`high_entropy_secret`). Placeholders and references such as `${VAR}` are ignored.
+It also reports random-looking values stored under a name such as `client_secret`, even when it does not know the provider (`high_entropy_secret`). Placeholders and references such as `${VAR}` are ignored. So are example addresses such as `postgres://user:pass@host` and a private key header with no key after it. Expired JWTs, Supabase `anon` keys and Firebase web keys are reported as low, because they are public or no longer work.
 
 ## Common tasks
 
