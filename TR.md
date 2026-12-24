@@ -36,10 +36,10 @@ Hiçbir sunucuyu başlatmaz, hiçbir şeyi değiştirmez ve GuardBee'ye hiçbir 
 [security-proxy](packages/security-proxy/TR.md), yapay zekâ uygulamanız ile MCP sunucularının arasında durur. Kişisel verileri ve parolaları yapay zekâ görmeden gizler, gizli talimatları engeller ve kayıt tutar.
 
 ```bash
-npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # veya cursor, claude-code
+npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # veya cursor, vscode, windsurf, …
 ```
 
-Bu komut MCP sunucularınızı GuardBee'nin arkasına alır, önce ayarlarınızı yedekler. Ardından uygulamayı yeniden başlatın. Değişiklikleri yapmadan görmek için `--dry-run` ekleyin.
+Bu komut MCP sunucularınızı GuardBee'nin arkasına alır, önce ayarlarınızı yedekler. Ardından uygulamayı yeniden başlatın. Değişiklikleri yapmadan görmek için `--dry-run` ekleyin; `--undo` onları geri alır.
 
 ![Bir agent, CRM'e GuardBee üzerinden erişiyor: kişisel veriler maskeleniyor, gizli talimat engelleniyor, güvenilmeyen ve hassas içerik okunduktan sonra dışarı veri gönderimi reddediliyor](docs/demo.gif)
 

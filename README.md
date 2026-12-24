@@ -36,10 +36,10 @@ It starts no servers, changes nothing and sends nothing to GuardBee. Start with 
 [security-proxy](packages/security-proxy/README.md) stands between your AI app and its MCP servers. It hides personal data and passwords before the AI sees them, blocks hidden instructions, and keeps a log.
 
 ```bash
-npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # or cursor, claude-code
+npx -y @guardbee/mcp-security-proxy@^1 init --client claude-desktop   # or cursor, vscode, windsurf, …
 ```
 
-This moves your MCP servers behind GuardBee and backs up your settings first. Restart the app afterwards. Add `--dry-run` to see the changes without making them.
+This moves your MCP servers behind GuardBee and backs up your settings first. Restart the app afterwards. Add `--dry-run` to see the changes without making them; `--undo` takes them back.
 
 ![An agent calls a CRM through GuardBee: personal data is masked, a prompt injection is blocked, and sending data out after reading untrusted and sensitive content is refused](docs/demo.gif)
 
