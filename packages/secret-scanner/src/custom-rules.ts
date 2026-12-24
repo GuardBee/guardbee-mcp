@@ -43,7 +43,15 @@ export function parseCustomRules(text: string): SecretPattern[] {
     const compiled = compile(pattern, `${flags}g`);
     // An empty match would never advance
     if (compile(pattern, flags).test("")) throw new Error(`${id}: the pattern matches empty text`);
-    return { id, name, pattern: compiled, severity: severity as SecretPattern["severity"], allowlist: (allowlist as string[]).map((source) => compile(source, flags)) };
+    return {
+      id,
+      name,
+      pattern: compiled,
+      severity: severity as SecretPattern["severity"],
+      allowlist: (allowlist as string[]).map((source) => compile(source, flags)),
+      // What to ignore is the user's to say, in allowlist: "ACME-12345678" matches their pattern, so it is reported
+      skipPlaceholderCheck: true,
+    };
   });
 }
 
