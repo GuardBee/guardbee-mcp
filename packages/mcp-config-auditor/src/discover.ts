@@ -265,6 +265,8 @@ export function parseCodexToml(text: string): ParsedServer[] {
  * servers under projects["<path>"].mcpServers.
  */
 export function parseHostConfig(client: string, text: string): { groups: Array<{ client: string; servers: ParsedServer[] }>; duplicates?: string[]; error?: string } {
+  // Some editors create the file empty before a server is added
+  if (text.trim() === "") return { groups: [] };
   if (client === "codex") {
     try {
       return { groups: [{ client, servers: parseCodexToml(text) }] };

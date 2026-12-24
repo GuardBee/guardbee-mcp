@@ -61,6 +61,10 @@ describe("discover without an allowlist", () => {
     expect(result.notes?.map((f) => f.patternId)).toEqual(["allowlist_not_configured", "unreviewed_mcp_server"]);
   });
 
+  it.each(["vscode", "codex", "claude-code"])("has no findings for an empty %s file", (client) => {
+    expect(discover(client, "\n").findings).toEqual([]);
+  });
+
   it("still counts unreviewed servers in the inventory", () => {
     const inventory = buildInventory(discover("cursor", clean), { includeUser: false });
     expect(inventory.summary.unreviewed).toBe(1);
