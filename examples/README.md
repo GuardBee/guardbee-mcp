@@ -4,7 +4,7 @@ Copy, adjust the paths and server names, and go.
 
 ## Check the MCP servers on a computer (`check/`)
 
-[`setup.sh`](check/setup.sh) writes a made-up home folder with three badly configured MCP servers to `/tmp/guardbee-demo`; nothing is started or installed. Then run `npx -y @guardbee/mcp-config-auditor discover --include-content-audit --home=/tmp/guardbee-demo`. [`check.tape`](check/check.tape) records the first GIF in the README.
+[`setup.sh`](check/setup.sh) writes a made-up home folder with three badly configured MCP servers to `/tmp/guardbee-demo`; nothing is started or installed. Then run `npx -y @guardbee/mcp-config-auditor discover --home=/tmp/guardbee-demo`. [`check.tape`](check/check.tape) records the first GIF in the README.
 
 ## Demo (`demo/`)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes a made-up home folder with three badly configured MCP servers.
 # Nothing here is started or installed. Then:
-#   npx -y @guardbee/mcp-config-auditor discover --include-content-audit --home=/tmp/guardbee-demo
+#   npx -y @guardbee/mcp-config-auditor discover --home=/tmp/guardbee-demo
 set -euo pipefail
 home="${1:-/tmp/guardbee-demo}"
 mkdir -p "$home/.cursor"

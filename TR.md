@@ -12,7 +12,7 @@
 **Bilgisayarınızdaki MCP sunucuları güvenli mi? Tek komutla öğrenin:**
 
 ```bash
-npx -y @guardbee/mcp-config-auditor discover --include-content-audit
+npx -y @guardbee/mcp-config-auditor discover
 ```
 
 MCP (Model Context Protocol), Claude ve Cursor gibi uygulamaların dosyalara, veritabanlarına ve başka araçlara bağlanma yoludur. Eklediğiniz her sunucu verilerinizi okuyabilir veya sizin adınıza işlem yapabilir; hangilerini kurduğunuzu unutmak da kolaydır.

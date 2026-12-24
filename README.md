@@ -12,7 +12,7 @@
 **Are the MCP servers on your computer safe? Find out with one command:**
 
 ```bash
-npx -y @guardbee/mcp-config-auditor discover --include-content-audit
+npx -y @guardbee/mcp-config-auditor discover
 ```
 
 MCP (Model Context Protocol) is the way apps such as Claude and Cursor connect to files, databases and other tools. Each server you add can read your data or act for you, and it is easy to forget which ones you have.
