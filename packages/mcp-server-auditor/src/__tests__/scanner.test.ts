@@ -150,10 +150,22 @@ describe("scanText — full_env_exposed_to_tool_caller", () => {
     expect(idsOf(`const dump = JSON.stringify(process.env);`)).toContain("full_env_exposed_to_tool_caller");
   });
 
-  it("yakalar: return process.env;", () => {
-    expect(idsOf(`function getEnv() {\n  return process.env;\n}`)).toContain(
-      "full_env_exposed_to_tool_caller"
-    );
+  it.each([
+    `JSON.stringify(process.env, null, 2)`,
+    `return { content: [], structuredContent: { ...process.env } };`,
+    `res.json(process.env);`,
+  ])("yakalar: %s", (code) => {
+    expect(idsOf(code)).toContain("full_env_exposed_to_tool_caller");
+  });
+
+  // Each line is from a published package that used to get a critical finding for it
+  it.each([
+    `child = spawn(bin, args, { detached: true, env: { ...process.env, SESSION_ID: sessionId } });`,
+    `const gitRemoteEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };`,
+    `const launchEnv = { ...process.env };`,
+    `function defaultEnv() {\n  return process.env;\n}`,
+  ])("alt sürece ortam geçirmeyi yakalamaz: %s", (code) => {
+    expect(idsOf(code)).not.toContain("full_env_exposed_to_tool_caller");
   });
 
   it("tek bir named env var okumasını yakalamaz", () => {

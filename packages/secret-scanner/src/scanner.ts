@@ -3,6 +3,7 @@ import { closeSync, openSync, readFileSync, readSync, statSync, readdirSync } fr
 import { join, relative, extname } from "path";
 import { SECRET_PATTERNS, type SecretPattern } from "./patterns.js";
 import { findHighEntropy } from "./entropy.js";
+import { notALeak } from "./not-a-leak.js";
 
 export interface Finding {
   patternId: string;
@@ -187,6 +188,8 @@ export function scanText(
       const matchStr = m[0];
       if (isAllowlisted(matchStr, sp)) continue;
       if (!sp.skipPlaceholderCheck && isPlaceholderValue(matchStr)) continue;
+      const harmless = notALeak(sp.id, matchStr, text, m.index);
+      if (harmless === "skip") continue;
 
       // Find line/column
       const before = text.slice(0, m.index);
@@ -198,7 +201,7 @@ export function scanText(
       if (isSuppressed(contextLine)) continue;
 
       const severity =
-        sp.lowerSeverityInTestFiles && isTestFilePath(filePath) ? "low" : sp.severity;
+        harmless === "low" || (sp.lowerSeverityInTestFiles && isTestFilePath(filePath)) ? "low" : sp.severity;
 
       // Only a reported match hides the value from the entropy check: a rule that
       // dropped it (allowlist, placeholder) has not covered it

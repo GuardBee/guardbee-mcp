@@ -16,6 +16,12 @@ export interface CodeFinding {
 /** Files a package ships that are not the server: bundled third-party code is scanned by its own package. */
 const MAX_TEXT = 512 * 1024;
 
+/**
+ * Google API keys are often meant to be public (Firebase, Maps, CrUX) and the
+ * code does not tell which: too uncertain to decide a published grade.
+ */
+const UNCERTAIN = new Set(["google_api_key"]);
+
 export function scanFiles(files: ArchiveFile[]): CodeFinding[] {
   const out: CodeFinding[] = [];
   for (const file of files) {
@@ -24,7 +30,7 @@ export function scanFiles(files: ArchiveFile[]): CodeFinding[] {
     // Minified bundles: one huge line is not reviewable and the regex scanners are tuned for source
     if (text.length > 20_000 && text.split("\n").length < 5) continue;
     const add = (scanner: CodeFinding["scanner"], findings: { patternId: string; severity: string; line: number }[]) => {
-      for (const f of findings) out.push({ scanner, id: f.patternId, severity: f.severity as CodeFinding["severity"], file: file.path, line: f.line });
+      for (const f of findings) out.push({ scanner, id: f.patternId, severity: UNCERTAIN.has(f.patternId) && f.severity !== "low" ? "medium" : (f.severity as CodeFinding["severity"]), file: file.path, line: f.line });
     };
     add("tool-poisoning", poisonScan(text, file.path));
     add("server-auditor", serverScan(text, file.path));

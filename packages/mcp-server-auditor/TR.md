@@ -106,7 +106,7 @@ Raporu, içindeki kısa kod alıntılarıyla birlikte asistanınız görür. Yan
 | Bulgu | Önem | Anlamı |
 |---|---|---|
 | `hardcoded_secret_in_tool_schema` | Kritik | Araç tanımında varsayılan değer olarak bir parola veya anahtar yazılı |
-| `full_env_exposed_to_tool_caller` | Kritik | Tek bir değişken yerine bütün ortam değişkenleri döndürülüyor veya kopyalanıyor |
+| `full_env_exposed_to_tool_caller` | Kritik | Tek bir değişken yerine bütün ortam değişkenleri aracın sonucuna konuyor |
 | `permissive_cors_on_server` | Orta | Sunucuyu her web sitesi çağırabilir (joker CORS) |
 
 Python ve Go dosyalarında girdi, `command = f"du {directory}"` gibi basit atamalar üzerinden izlenir. Kod, yolu bir ana klasöre göre kontrol ediyorsa dosya bulgusu; izinli sunucu listesine bakıyorsa istek bulgusu verilmez.
