@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { createServer, type Server } from "http";
+import type { AddressInfo } from "net";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
@@ -79,4 +81,52 @@ describe("allowedStdioTarget", () => {
     expect(message).toContain("could not be read as JSON");
     expect(message).not.toContain("sk-secret");
   });
+});
+
+describe("URLs sent to the MCP tools", () => {
+  let server: Server;
+  let port: number;
+  let requests = 0;
+
+  beforeAll(async () => {
+    server = createServer((_req, res) => {
+      requests++;
+      res.writeHead(404).end();
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    port = (server.address() as AddressInfo).port;
+  });
+  afterAll(() => new Promise((done) => server.close(done)));
+
+  for (const name of ["check_server", "baseline_server"]) {
+    it(`${name} does not contact a private address that is not configured`, async () => {
+      vi.stubEnv(ALLOWED_CONFIG_ENV, config);
+      requests = 0;
+      for (const host of ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "2130706433"]) {
+        await expect(tools[name]!({ url: `http://${host}:${port}/mcp` }), host).rejects.toThrow("blockPrivate");
+      }
+      expect(requests).toBe(0);
+    }, 20000);
+  }
+
+  it("contacts a private address whose URL is configured, and only that URL", async () => {
+    const url = `http://127.0.0.1:${port}/mcp`;
+    const file = join(dir, "local-url.json");
+    writeFileSync(file, JSON.stringify({ mcpServers: { local: { url } } }));
+    vi.stubEnv(ALLOWED_CONFIG_ENV, file);
+    requests = 0;
+    await expect(tools["check_server"]!({ url })).rejects.toThrow();
+    expect(requests).toBeGreaterThan(0);
+    requests = 0;
+    await expect(tools["check_server"]!({ url: `${url}/admin` })).rejects.toThrow("blockPrivate");
+    expect(requests).toBe(0);
+  }, 20000);
+
+  it("refuses the cloud metadata address even when it is configured", async () => {
+    const url = "http://169.254.169.254/latest/meta-data/";
+    const file = join(dir, "metadata.json");
+    writeFileSync(file, JSON.stringify({ mcpServers: { metadata: { url } } }));
+    vi.stubEnv(ALLOWED_CONFIG_ENV, file);
+    await expect(tools["check_server"]!({ url })).rejects.toThrow("link-local");
+  }, 20000);
 });

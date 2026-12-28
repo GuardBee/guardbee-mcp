@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { resolve } from "path";
-import { allowedStdioTarget } from "./allowedServers.js";
+import { allowedHttpTarget, allowedStdioTarget } from "./allowedServers.js";
 import { baselineServer, checkServer, listBaselines } from "./core.js";
 import type { ConnectionTarget } from "./types.js";
 import type { CheckResult } from "./core.js";
@@ -14,13 +14,13 @@ const targetShape = {
   args: z.array(z.string()).optional().describe("Arguments of the command, exactly as in that config file"),
   env: z.record(z.string(), z.string()).optional().describe("Not accepted: taken from the config file"),
   cwd: z.string().optional().describe("Not accepted: taken from the config file"),
-  url: z.string().optional().describe("URL of a Streamable HTTP MCP server (alternative to command/args)"),
+  url: z.string().optional().describe("URL of a Streamable HTTP MCP server (alternative to command/args). An address on the local machine or a private network must be in the MCP config file named in GUARDBEE_RUG_PULL_CONFIG."),
   label: z.string().optional().describe("Stable identifier for this server, used to look up its baseline. Defaults to the command line or URL."),
 };
 
 function resolveTarget(args: { command?: string; args?: string[]; env?: Record<string, string>; cwd?: string; url?: string; label?: string }): { target: ConnectionTarget; label: string } {
   if (args.url) {
-    return { target: { type: "http", url: args.url }, label: args.label ?? args.url };
+    return { target: allowedHttpTarget(args.url), label: args.label ?? args.url };
   }
   if (args.command) {
     const label = args.label ?? [args.command, ...(args.args ?? [])].join(" ");

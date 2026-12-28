@@ -43,7 +43,7 @@ Asistanınızın yerel sunucuları kontrol edebilmesi için MCP ayar dosyanızı
 }
 ```
 
-Asistan bu dosyadaki sunucuları başlatabilir, başka hiçbir komutu başlatamaz. Bu ayar olmadan araçlar yalnızca uzak sunucuları kontrol eder. Aşağıdaki komut satırı kullanımı için gerekmez.
+Asistan bu dosyadaki sunucuları başlatabilir, başka hiçbir komutu başlatamaz. Bu ayar olmadan araçlar yalnızca uzak sunucuları kontrol eder. Kendi makinenizdeki veya özel ağdaki bir sunucunun URL'si de bu dosyada bulunmalıdır. Aşağıdaki komut satırı kullanımı için gerekmez.
 
 **MCP istemcisi olmadan**
 

@@ -42,7 +42,7 @@ Damit Ihr Assistent lokale Server prüfen kann, geben Sie Ihre MCP-Konfiguration
 }
 ```
 
-Der Assistent kann dann die Server aus dieser Datei starten und keinen anderen Befehl. Ohne diese Einstellung prüfen die Tools nur entfernte Server. Die Befehlszeile unten braucht sie nicht.
+Der Assistent kann dann die Server aus dieser Datei starten und keinen anderen Befehl. Ohne diese Einstellung prüfen die Tools nur entfernte Server. Auch die URL eines Servers auf Ihrem Rechner oder in einem privaten Netz muss in dieser Datei stehen. Die Befehlszeile unten braucht sie nicht.
 
 ## MCP-Tools
 

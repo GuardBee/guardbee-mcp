@@ -5,13 +5,14 @@ import type { ConnectionTarget } from "./types.js";
 export const ALLOWED_CONFIG_ENV = "GUARDBEE_RUG_PULL_CONFIG";
 
 type StdioTarget = Extract<ConnectionTarget, { type: "stdio" }>;
+type HttpTarget = Extract<ConnectionTarget, { type: "http" }>;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-/** The local servers of an `mcpServers` config. An entry with a field of the wrong type is left out. */
-function configuredServers(file: string): StdioTarget[] {
+/** The entries of an `mcpServers` config. */
+function configEntries(file: string): Record<string, unknown>[] {
   let root: unknown;
   try {
     root = JSON.parse(readFileSync(file, "utf8"));
@@ -19,10 +20,14 @@ function configuredServers(file: string): StdioTarget[] {
     // The parser's message quotes the file, which can hold secrets
     throw new Error(`The file named in ${ALLOWED_CONFIG_ENV} could not be read as JSON`);
   }
+  return Object.values(asRecord(asRecord(root)?.mcpServers) ?? {}).map(asRecord).filter((entry) => entry !== null);
+}
+
+/** The local servers of the config. An entry with a field of the wrong type is left out. */
+function configuredServers(file: string): StdioTarget[] {
   const servers: StdioTarget[] = [];
-  for (const value of Object.values(asRecord(asRecord(root)?.mcpServers) ?? {})) {
-    const entry = asRecord(value);
-    if (!entry || typeof entry.command !== "string") continue;
+  for (const entry of configEntries(file)) {
+    if (typeof entry.command !== "string") continue;
     const args = entry.args ?? [];
     if (!Array.isArray(args) || !args.every((arg): arg is string => typeof arg === "string")) continue;
     const env = entry.env === undefined ? undefined : asRecord(entry.env);
@@ -60,4 +65,17 @@ export function allowedStdioTarget(
     throw new Error(`The file named in ${ALLOWED_CONFIG_ENV} has this command more than once with different env or cwd. Check it with the CLI and --server=<name>`);
   }
   return matches[0]!;
+}
+
+/**
+ * The target for a URL an MCP client asked for. Loopback and private addresses
+ * are refused unless the config has this exact URL: a caller could otherwise
+ * use this server to reach the network it runs in. Link-local addresses, where
+ * cloud metadata answers, are refused either way. The address is checked when
+ * the connection is made, so a public name that resolves to a private address
+ * is refused too.
+ */
+export function allowedHttpTarget(url: string, file = process.env[ALLOWED_CONFIG_ENV]): HttpTarget {
+  const configured = file ? configEntries(file).some((entry) => entry.url === url) : false;
+  return { type: "http", url, egress: { mode: "open", blockPrivate: !configured } };
 }
