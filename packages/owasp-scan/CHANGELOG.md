@@ -1,5 +1,13 @@
 # @guardbee/mcp-owasp-scan
 
+## 0.8.5
+
+### Patch Changes
+
+- Updated dependencies [[`3b3081f`](https://github.com/GuardBee/guardbee-mcp/commit/3b3081ff1f7de3911b53dba66e4b7af8daf16f95)]:
+  - @guardbee/mcp-rug-pull-detector@0.8.0
+  - @guardbee/mcp-config-auditor@0.17.2
+
 ## 0.8.4
 
 ### Patch Changes
