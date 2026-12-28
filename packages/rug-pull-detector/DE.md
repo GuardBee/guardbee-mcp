@@ -28,6 +28,22 @@ Claude Desktop:
 }
 ```
 
+Damit Ihr Assistent lokale Server prüfen kann, geben Sie Ihre MCP-Konfigurationsdatei in `GUARDBEE_RUG_PULL_CONFIG` an:
+
+```json
+{
+  "mcpServers": {
+    "guardbee-rug-pull-detector": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-rug-pull-detector"],
+      "env": { "GUARDBEE_RUG_PULL_CONFIG": "/path/to/claude_desktop_config.json" }
+    }
+  }
+}
+```
+
+Der Assistent kann dann die Server aus dieser Datei starten und keinen anderen Befehl. Ohne diese Einstellung prüfen die Tools nur entfernte Server. Die Befehlszeile unten braucht sie nicht.
+
 ## MCP-Tools
 
 `baseline_server`, `check_server`, `list_baselines`

@@ -28,6 +28,22 @@ Claude Desktop:
 }
 ```
 
+Para que seu assistente possa verificar servidores locais, informe seu arquivo de configuração MCP em `GUARDBEE_RUG_PULL_CONFIG`:
+
+```json
+{
+  "mcpServers": {
+    "guardbee-rug-pull-detector": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-rug-pull-detector"],
+      "env": { "GUARDBEE_RUG_PULL_CONFIG": "/path/to/claude_desktop_config.json" }
+    }
+  }
+}
+```
+
+O assistente poderá iniciar os servidores desse arquivo e nenhum outro comando. Sem essa configuração, as ferramentas verificam apenas servidores remotos. A linha de comando abaixo não precisa dela.
+
 ## Ferramentas MCP
 
 `baseline_server`, `check_server`, `list_baselines`

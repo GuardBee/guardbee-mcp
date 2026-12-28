@@ -11,10 +11,8 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "command": { "type": "string", "description": "Command to spawn for a stdio MCP server" },
+          "command": { "type": "string", "description": "Command of a local server, exactly as in the MCP config file named in GUARDBEE_RUG_PULL_CONFIG" },
           "args": { "type": "array", "items": { "type": "string" }, "description": "Arguments for the stdio command" },
-          "env": { "type": "object", "description": "Extra environment variables for the spawned process" },
-          "cwd": { "type": "string", "description": "Working directory for the spawned process" },
           "url": { "type": "string", "description": "URL of a Streamable HTTP MCP server (alternative to command/args)" },
           "label": { "type": "string", "description": "Stable identifier for this server, used to look up its baseline" }
         }
