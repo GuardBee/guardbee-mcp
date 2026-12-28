@@ -26,10 +26,8 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "command": { "type": "string" },
+          "command": { "type": "string", "description": "Command of a local server, exactly as in the MCP config file named in GUARDBEE_RUG_PULL_CONFIG" },
           "args": { "type": "array", "items": { "type": "string" } },
-          "env": { "type": "object" },
-          "cwd": { "type": "string" },
           "url": { "type": "string" },
           "label": { "type": "string" },
           "autoBaseline": { "type": "boolean", "description": "Automatically capture a baseline if none exists yet (default: true)" }

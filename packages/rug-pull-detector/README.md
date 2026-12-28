@@ -29,6 +29,22 @@ claude mcp add guardbee-rug-pull-detector -- npx -y @guardbee/mcp-rug-pull-detec
 }
 ```
 
+To let your assistant check local servers, name your MCP config file in `GUARDBEE_RUG_PULL_CONFIG`:
+
+```json
+{
+  "mcpServers": {
+    "guardbee-rug-pull-detector": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-rug-pull-detector"],
+      "env": { "GUARDBEE_RUG_PULL_CONFIG": "/path/to/claude_desktop_config.json" }
+    }
+  }
+}
+```
+
+The assistant can then start the servers in that file and no other command. Without it, the tools check remote servers only. The command line below does not need it.
+
 **Without an MCP client**
 
 ```bash

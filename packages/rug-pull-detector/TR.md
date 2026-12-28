@@ -29,6 +29,22 @@ claude mcp add guardbee-rug-pull-detector -- npx -y @guardbee/mcp-rug-pull-detec
 }
 ```
 
+Asistanınızın yerel sunucuları kontrol edebilmesi için MCP ayar dosyanızı `GUARDBEE_RUG_PULL_CONFIG` ile belirtin:
+
+```json
+{
+  "mcpServers": {
+    "guardbee-rug-pull-detector": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-rug-pull-detector"],
+      "env": { "GUARDBEE_RUG_PULL_CONFIG": "/path/to/claude_desktop_config.json" }
+    }
+  }
+}
+```
+
+Asistan bu dosyadaki sunucuları başlatabilir, başka hiçbir komutu başlatamaz. Bu ayar olmadan araçlar yalnızca uzak sunucuları kontrol eder. Aşağıdaki komut satırı kullanımı için gerekmez.
+
 **MCP istemcisi olmadan**
 
 ```bash
