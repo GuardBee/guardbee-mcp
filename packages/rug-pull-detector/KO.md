@@ -28,6 +28,22 @@ Claude Desktop:
 }
 ```
 
+어시스턴트가 로컬 서버를 확인할 수 있게 하려면 MCP 설정 파일을 `GUARDBEE_RUG_PULL_CONFIG`에 지정하세요.
+
+```json
+{
+  "mcpServers": {
+    "guardbee-rug-pull-detector": {
+      "command": "npx",
+      "args": ["-y", "@guardbee/mcp-rug-pull-detector"],
+      "env": { "GUARDBEE_RUG_PULL_CONFIG": "/path/to/claude_desktop_config.json" }
+    }
+  }
+}
+```
+
+어시스턴트는 그 파일에 있는 서버만 시작할 수 있고 다른 명령은 시작할 수 없습니다. 이 설정이 없으면 도구는 원격 서버만 확인합니다. 아래 명령줄에는 필요하지 않습니다.
+
 ## MCP 도구
 
 `baseline_server`, `check_server`, `list_baselines`

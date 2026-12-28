@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { resolve } from "path";
+import { allowedStdioTarget } from "./allowedServers.js";
 import { baselineServer, checkServer, listBaselines } from "./core.js";
 import type { ConnectionTarget } from "./types.js";
 import type { CheckResult } from "./core.js";
@@ -9,10 +10,10 @@ import type { CheckResult } from "./core.js";
 const DEFAULT_BASE_DIR = resolve(process.cwd(), ".guardbee/tool-baselines");
 
 const targetShape = {
-  command: z.string().optional().describe("Command to spawn for a stdio MCP server (e.g. \"npx\")"),
-  args: z.array(z.string()).optional().describe("Arguments for the stdio command"),
-  env: z.record(z.string(), z.string()).optional().describe("Extra environment variables for the spawned process"),
-  cwd: z.string().optional().describe("Working directory for the spawned process"),
+  command: z.string().optional().describe("Command of a local (stdio) MCP server, exactly as in the MCP config file named in GUARDBEE_RUG_PULL_CONFIG. Any other command is refused."),
+  args: z.array(z.string()).optional().describe("Arguments of the command, exactly as in that config file"),
+  env: z.record(z.string(), z.string()).optional().describe("Not accepted: taken from the config file"),
+  cwd: z.string().optional().describe("Not accepted: taken from the config file"),
   url: z.string().optional().describe("URL of a Streamable HTTP MCP server (alternative to command/args)"),
   label: z.string().optional().describe("Stable identifier for this server, used to look up its baseline. Defaults to the command line or URL."),
 };
@@ -23,7 +24,7 @@ function resolveTarget(args: { command?: string; args?: string[]; env?: Record<s
   }
   if (args.command) {
     const label = args.label ?? [args.command, ...(args.args ?? [])].join(" ");
-    return { target: { type: "stdio", command: args.command, args: args.args, env: args.env, cwd: args.cwd }, label };
+    return { target: allowedStdioTarget({ command: args.command, args: args.args, env: args.env, cwd: args.cwd }), label };
   }
   throw new Error("Provide either `command` (stdio) or `url` (Streamable HTTP)");
 }
