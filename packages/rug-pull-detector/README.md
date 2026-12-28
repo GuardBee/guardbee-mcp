@@ -43,7 +43,7 @@ To let your assistant check local servers, name your MCP config file in `GUARDBE
 }
 ```
 
-The assistant can then start the servers in that file and no other command. Without it, the tools check remote servers only. The command line below does not need it.
+The assistant can then start the servers in that file and no other command. Without it, the tools check remote servers only. A server on your own machine or a private network also needs its URL in that file. The command line below does not need it.
 
 **Without an MCP client**
 

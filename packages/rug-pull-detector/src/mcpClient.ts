@@ -1,3 +1,4 @@
+import { guardedFetch } from "@guardbee/guard-core";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { ConnectionTarget, ToolSnapshot } from "./types.js";
@@ -79,7 +80,7 @@ async function listLive(target: ConnectionTarget, options: ListOptions, extended
   const transport =
     target.type === "stdio"
       ? new StdioClientTransport({ command: target.command, args: target.args, env: target.env, cwd: target.cwd })
-      : new StreamableHTTPClientTransport(new URL(target.url));
+      : new StreamableHTTPClientTransport(new URL(target.url), target.egress ? { fetch: guardedFetch(target.egress) } : undefined);
 
   try {
     await withTimeout(client.connect(transport), timeoutMs, "Connecting to the server");

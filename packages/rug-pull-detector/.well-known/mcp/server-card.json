@@ -13,7 +13,7 @@
         "properties": {
           "command": { "type": "string", "description": "Command of a local server, exactly as in the MCP config file named in GUARDBEE_RUG_PULL_CONFIG" },
           "args": { "type": "array", "items": { "type": "string" }, "description": "Arguments for the stdio command" },
-          "url": { "type": "string", "description": "URL of a Streamable HTTP MCP server (alternative to command/args)" },
+          "url": { "type": "string", "description": "URL of a Streamable HTTP MCP server (alternative to command/args). An address on the local machine or a private network must be in the MCP config file named in GUARDBEE_RUG_PULL_CONFIG." },
           "label": { "type": "string", "description": "Stable identifier for this server, used to look up its baseline" }
         }
       }

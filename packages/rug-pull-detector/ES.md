@@ -42,7 +42,7 @@ Para que tu asistente pueda revisar servidores locales, indica tu archivo de con
 }
 ```
 
-El asistente podrá iniciar los servidores de ese archivo y ningún otro comando. Sin este ajuste, las herramientas solo revisan servidores remotos. La línea de comandos de abajo no lo necesita.
+El asistente podrá iniciar los servidores de ese archivo y ningún otro comando. Sin este ajuste, las herramientas solo revisan servidores remotos. La URL de un servidor en tu equipo o en una red privada también debe estar en ese archivo. La línea de comandos de abajo no lo necesita.
 
 ## Herramientas MCP
 

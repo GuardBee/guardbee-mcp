@@ -42,7 +42,7 @@ Para que seu assistente possa verificar servidores locais, informe seu arquivo d
 }
 ```
 
-O assistente poderá iniciar os servidores desse arquivo e nenhum outro comando. Sem essa configuração, as ferramentas verificam apenas servidores remotos. A linha de comando abaixo não precisa dela.
+O assistente poderá iniciar os servidores desse arquivo e nenhum outro comando. Sem essa configuração, as ferramentas verificam apenas servidores remotos. A URL de um servidor na sua máquina ou em uma rede privada também precisa estar nesse arquivo. A linha de comando abaixo não precisa dela.
 
 ## Ferramentas MCP
 

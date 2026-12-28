@@ -1,3 +1,4 @@
+import type { EgressPolicy } from "@guardbee/guard-core";
 export interface ToolSnapshot {
   name: string;
   description?: string;
@@ -23,4 +24,9 @@ export interface ServerBaseline {
 
 export type ConnectionTarget =
   | { type: "stdio"; command: string; args?: string[]; env?: Record<string, string>; cwd?: string }
-  | { type: "http"; url: string };
+  | {
+      type: "http";
+      url: string;
+      /** Where the connection may go. Unrestricted when not set. */
+      egress?: EgressPolicy;
+    };
