@@ -1,5 +1,12 @@
 # @guardbee/mcp-config-auditor
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [[`86a06a1`](https://github.com/GuardBee/guardbee-mcp/commit/86a06a1c9e1694b9c3b664da9c0e7cd06c7f6271)]:
+  - @guardbee/mcp-rug-pull-detector@0.7.0
+
 ## 0.17.0
 
 ### Minor Changes

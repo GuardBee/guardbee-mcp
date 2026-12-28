@@ -1,5 +1,13 @@
 # @guardbee/mcp-rug-pull-detector
 
+## 0.7.0
+
+### Minor Changes
+
+- [#434](https://github.com/GuardBee/guardbee-mcp/pull/434) [`86a06a1`](https://github.com/GuardBee/guardbee-mcp/commit/86a06a1c9e1694b9c3b664da9c0e7cd06c7f6271) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security fix: the MCP tools `check_server` and `baseline_server` started any command the caller sent. They now start only a local server that is in the MCP config file you name in `GUARDBEE_RUG_PULL_CONFIG`, with the `env` and `cwd` from that file. Without the setting, they check remote servers only.
+  
+  If your assistant checks local servers with these tools, add the setting. The command line works as before.
+
 ## 0.6.1
 
 ### Patch Changes
