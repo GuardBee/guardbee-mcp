@@ -1,3 +1,5 @@
+import type { SourceLanguage } from "@guardbee/guard-core";
+
 export type AuditCategory =
   | "excessive-agency" // a tool grants the caller shell/code execution
   | "unsafe-input" // a tool parameter flows into a dangerous sink unsanitized
@@ -11,11 +13,15 @@ export interface McpAuditPattern {
   category: AuditCategory;
   pattern: RegExp;
   severity: "critical" | "high" | "medium" | "low";
+  /** The languages this pattern is written for. Text in an unknown language is checked with every pattern. */
+  languages?: readonly SourceLanguage[];
   /** OWASP MCP Top 10 tag when the pattern maps cleanly to one. */
   owasp?: string;
   /** Neden riskli olduğu ve ne yapılması gerektiği — bulgu ile birlikte gösterilir. */
   recommendation: string;
 }
+
+const JS: readonly SourceLanguage[] = ["javascript", "typescript"];
 
 /**
  * `ai-code-scanner`'ın aksine bu paket "LLM entegrasyon kodu"na değil,
@@ -31,7 +37,11 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "shell_exec_from_tool_input",
     name: "Tool handler passes raw tool input to a shell/process exec call",
     category: "excessive-agency",
-    pattern: /\b(?:execSync|spawnSync|exec|spawn)\s*\(\s*(?:input|params|args)\s*\.\s*\w+/g,
+    languages: JS,
+    // A bare exec( / spawn( or child_process.exec(, also as TypeScript compiles it: (0, child_process_1.exec)(…).
+    // Any other receiver is something else, most often a regular expression: /^\d+$/.exec(input.id)
+    pattern:
+      /(?:\b(?:execSync|spawnSync)|(?:(?<![\w$.])|\b(?:child_process|childProcess|cp)(?:_\d+)?\s*\.\s*)(?:exec|spawn))\s*\)?\s*\(\s*(?:input|params|args)\s*\.\s*\w+/g,
     severity: "critical",
     owasp: "MCP05:2025",
     recommendation:
@@ -41,7 +51,9 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "eval_of_tool_input",
     name: "Tool handler evaluates raw tool input as code",
     category: "excessive-agency",
-    pattern: /\b(?:eval|new\s+Function)\s*\(\s*(?:input|params|args)\s*\.\s*\w+/g,
+    languages: JS,
+    // Not a method called eval: page.eval(…) runs in a browser page, not in the server
+    pattern: /(?:(?<![\w$.])eval|\b(?:globalThis|global|window)\.eval|\bnew\s+Function)\s*\(\s*(?:input|params|args)\s*\.\s*\w+/g,
     severity: "critical",
     owasp: "MCP05:2025",
     recommendation:
@@ -62,6 +74,7 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "python_shell_from_tool_input",
     name: "Python tool handler passes tool input into subprocess/os.system",
     category: "excessive-agency",
+    languages: ["python"],
     pattern:
       /\b(?:subprocess\.(?:run|call|Popen|check_output|check_call)|os\.system|os\.popen)\s*\(\s*(?:arguments|args|params|input)\s*(?:\[|\.get\(|\.)/g,
     severity: "critical",
@@ -73,7 +86,9 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "python_eval_of_tool_input",
     name: "Python tool handler eval/exec's tool input",
     category: "excessive-agency",
-    pattern: /\b(?:eval|exec|compile)\s*\(\s*(?:arguments|args|params|input)\s*(?:\[|\.get\(|\.)/g,
+    languages: ["python"],
+    // The built-ins only: re.compile(…) and engine.eval(…) do not run Python code
+    pattern: /(?<![\w.])(?:eval|exec|compile)\s*\(\s*(?:arguments|args|params|input)\s*(?:\[|\.get\(|\.)/g,
     severity: "critical",
     owasp: "MCP05:2025",
     recommendation:
@@ -83,6 +98,7 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "python_unrestricted_shell_tool_name",
     name: "Python @mcp.tool / @server.tool name grants shell/SQL execution",
     category: "excessive-agency",
+    languages: ["python"],
     pattern:
       /@(?:mcp|server)\.tool\s*\(\s*(?:name\s*=\s*)?["'](?:run_shell|execute_command|run_command|execute_shell|eval_code|execute_code|run_script|shell_exec|run_sql|execute_sql|run_query)["']/gi,
     severity: "high",
@@ -114,8 +130,10 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "sql_injection_via_tool_input",
     name: "SQL statement built by interpolating raw tool input",
     category: "unsafe-input",
+    languages: JS,
+    // Inside one template literal (no backtick between), so a parameterized query followed by `params.id` is not a match
     pattern:
-      /(?<!\.)\b(?:SELECT|INSERT|UPDATE|DELETE)\b[\s\S]{0,40}?\b(?:FROM|INTO|SET|WHERE|VALUES)\b[\s\S]{0,160}?\$\{\s*(?:input|params|args)\s*\.\s*\w+/gi,
+      /(?<![.\w])(?:SELECT\b[^`]{0,300}?\bFROM|INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE\b[^`]{0,80}?\bSET|DELETE\s+FROM)\b[^`]{0,400}?\$\{\s*(?:input|params|args)\s*\.\s*\w+/gi,
     severity: "critical",
     owasp: "MCP05:2025",
     recommendation:
@@ -125,8 +143,10 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "python_sql_injection_via_tool_input",
     name: "Python SQL built with f-string / % formatting of tool input",
     category: "unsafe-input",
+    languages: ["python"],
+    // Whole SQL phrases: "selector", "selected" and "Deleted" are not SQL
     pattern:
-      /(?:f["'][^"']*(?:SELECT|INSERT|UPDATE|DELETE)[^"']*\{(?:arguments|args|params|input)(?:\[|\.)[^"']*["']|(?:SELECT|INSERT|UPDATE|DELETE)[^"']*%\s*(?:arguments|args|params|input)\s*(?:\[|\.))/gi,
+      /(?:\bf(?:"""|["'])[^"']*\b(?:SELECT\b[^"']*\bFROM|INSERT\s+INTO|UPDATE\b[^"']*\bSET|DELETE\s+FROM)\b[^"']*'?\{(?:arguments|args|params|input)(?:\[|\.)|\b(?:SELECT\b[^"']*\bFROM|INSERT\s+INTO|UPDATE\b[^"']*\bSET|DELETE\s+FROM)\b[^"']*'?%s'?[^"']*["']+\s*%\s*\(?\s*(?:arguments|args|params|input)\s*(?:\[|\.))/gi,
     severity: "critical",
     owasp: "MCP05:2025",
     recommendation:
@@ -136,6 +156,7 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
     id: "python_ssrf_from_tool_input",
     name: "Python HTTP client URL comes from tool input",
     category: "unsafe-input",
+    languages: ["python"],
     pattern:
       /\b(?:requests\.(?:get|post|put|delete|request)|httpx\.(?:get|post|put|delete|request)|urllib\.request\.urlopen)\s*\(\s*(?:arguments|args|params|input)\s*(?:\[|\.get\(|\.)/g,
     severity: "high",
@@ -166,12 +187,15 @@ export const MCP_AUDITOR_PATTERNS: McpAuditPattern[] = [
   },
   {
     id: "full_env_exposed_to_tool_caller",
-    name: "The whole process.env is spread, stringified, or returned",
+    name: "The whole process.env is put into a tool result",
     category: "secrets-exposure",
-    pattern: /(?:\.\.\.\s*process\.env\b)|(?:JSON\.stringify\(\s*process\.env\s*\))|(?:return\s+process\.env\s*[;\n])/g,
+    languages: JS,
+    // Serialized, or placed in a result. Copying it for a child process ({ env: { ...process.env } }) is ordinary code
+    pattern:
+      /\b(?:JSON\.stringify|util\.inspect|res\.(?:json|send))\(\s*(?:\{\s*\.\.\.\s*)?process\.env\s*[,)}]|\b(?:structuredContent|text)\s*:\s*(?:\{\s*\.\.\.\s*)?process\.env\s*[,}\n]/g,
     severity: "critical",
     recommendation:
-      "The entire process.env object is being spread, serialized, or returned instead of reading one named variable. If this happens inside a tool handler, the calling LLM — and thus any prompt-injected instruction upstream — can potentially read every secret in this process's environment. Only read specific, named variables.",
+      "The entire process.env object is serialized or placed in a result instead of one named variable. If this reaches a tool result, the calling LLM — and thus any prompt-injected instruction upstream — can read every secret in this process's environment. Return only specific, named variables.",
   },
 
   // ── Network exposure ─────────────────────────────────────────────────────────

@@ -106,7 +106,7 @@ Your assistant sees the report, including the short code excerpts in it, so thos
 | Finding | Severity | Meaning |
 |---|---|---|
 | `hardcoded_secret_in_tool_schema` | Critical | A credential is written into the tool definition as a default value |
-| `full_env_exposed_to_tool_caller` | Critical | All environment variables are returned or copied, not one by name |
+| `full_env_exposed_to_tool_caller` | Critical | All environment variables are put into a tool result, not one by name |
 | `permissive_cors_on_server` | Medium | Any website can call the server (wildcard CORS) |
 
 In Python and Go files, input is followed through simple assignments, for example `command = f"du {directory}"`. File findings are left out when the handler checks the path against a base folder, and request findings when it checks a list of allowed hosts.

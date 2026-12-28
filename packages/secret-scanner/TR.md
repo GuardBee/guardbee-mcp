@@ -89,7 +89,7 @@ Asistanınız maskelenmiş raporu görür: değerin ilk dört ve son dört karak
 | Veritabanı | İçinde parola bulunan PostgreSQL, MySQL, MongoDB ve Redis adresleri |
 | Anahtar ve token | Özel anahtarlar (RSA, EC, OpenSSH, PGP), JWT, Vault, 1Password |
 
-Sağlayıcısını tanımasa bile, `client_secret` gibi bir ad altında duran rastgele görünümlü değerleri de bildirir (`high_entropy_secret`). Örnek değerler ve `${VAR}` gibi başvurular dikkate alınmaz.
+Sağlayıcısını tanımasa bile, `client_secret` gibi bir ad altında duran rastgele görünümlü değerleri de bildirir (`high_entropy_secret`). Örnek değerler ve `${VAR}` gibi başvurular dikkate alınmaz. `postgres://user:pass@host` gibi örnek adresler ve ardından anahtar gelmeyen özel anahtar başlıkları da bildirilmez. Süresi dolmuş JWT'ler, Supabase `anon` anahtarları ve Firebase web anahtarları herkese açık ya da geçersiz olduğu için düşük önemde bildirilir.
 
 ## Sık yapılan işler
 

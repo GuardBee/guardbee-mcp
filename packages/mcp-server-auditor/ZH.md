@@ -74,7 +74,7 @@ npx @guardbee/mcp-server-auditor scan ./src --fail-on=high --format=sarif > resu
 | unsafe-input | `sql_injection_via_tool_input` | critical | MCP05:2025 | 工具输入经模板字符串插入 SQL 字符串 |
 | loose-schema | `overly_permissive_tool_schema` | medium | | 工具参数类型为 `z.any()`/`z.unknown()`——接受任意值 |
 | secrets-exposure | `hardcoded_secret_in_tool_schema` | critical | | 形似凭据的 schema 字段默认值是硬编码字面量 |
-| secrets-exposure | `full_env_exposed_to_tool_caller` | critical | | 整个 `process.env` 被展开/序列化/返回（而非单个命名变量） |
+| secrets-exposure | `full_env_exposed_to_tool_caller` | critical | | 整个 `process.env` 被放入工具结果（而非单个命名变量） |
 | network-exposure | `permissive_cors_on_server` | medium | | 通配 CORS（`Access-Control-Allow-Origin: *`）或无选项的 `cors()` |
 
 这些是**启发式**发现——静态文本模式扫描，而非完整 AST/类型分析。设计目标是低误报率，但每条发现仍应人工复核。

@@ -8,7 +8,7 @@ import type { PackageFacts } from "./sources.js";
  * RUBRIC_VERSION and the document in the same commit, so a published grade
  * always names the rules that made it.
  */
-export const RUBRIC_VERSION = "2026-11";
+export const RUBRIC_VERSION = "2026-12";
 
 export type ProvenanceOutcome = "verified" | "absent" | "failed" | "unknown";
 
