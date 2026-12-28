@@ -1,5 +1,15 @@
 # @guardbee/security-suite
 
+## 0.10.5
+
+### Patch Changes
+
+- [#436](https://github.com/GuardBee/guardbee-mcp/pull/436) [`3b3081f`](https://github.com/GuardBee/guardbee-mcp/commit/3b3081ff1f7de3911b53dba66e4b7af8daf16f95) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `check_server` and `baseline_server` no longer connect to loopback, private or link-local addresses sent by the caller. To check a server on your own machine or a private network, put its URL in the MCP config file named in `GUARDBEE_RUG_PULL_CONFIG`. Cloud metadata addresses are always refused. The command line is not affected.
+- Updated dependencies [[`3b3081f`](https://github.com/GuardBee/guardbee-mcp/commit/3b3081ff1f7de3911b53dba66e4b7af8daf16f95)]:
+  - @guardbee/mcp-rug-pull-detector@0.8.0
+  - @guardbee/mcp-config-auditor@0.17.2
+  - @guardbee/mcp-owasp-scan@0.8.5
+
 ## 0.10.4
 
 ### Patch Changes
