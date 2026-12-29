@@ -1,5 +1,23 @@
 # @guardbee/mcp-server-auditor
 
+## 0.7.0
+
+### Minor Changes
+
+- [#439](https://github.com/GuardBee/guardbee-mcp/pull/439) [`b26cddf`](https://github.com/GuardBee/guardbee-mcp/commit/b26cddfa526ec61303deb21c855625d2d43b941e) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Far fewer false critical and high findings, after checking the results of published MCP servers by hand.
+  
+  - Process execution is critical only when the input picks the program or reaches a shell. A fixed program is medium.
+  - Code quoted in a string or a comment, arguments of a command line, `sql` tagged templates, placeholders, page sizes, values checked against a fixed list and URLs with a fixed host are not reported.
+  - In a JavaScript module without any tool, `params.x` reaching a sink is medium.
+  - Tool descriptions: ordinary "IMPORTANT:" notes, units such as ΔE, long ids, slash lists and advice about the answer are not taken for hidden instructions. `readOnlyHint` contradicts only what the tool says it does itself.
+  - An opened URL is reported only near an authorization flow and when its address is not written in the code.
+  - Example passwords on unreachable hosts and tokens made of words are not taken for leaks.
+
+### Patch Changes
+
+- Updated dependencies [[`b26cddf`](https://github.com/GuardBee/guardbee-mcp/commit/b26cddfa526ec61303deb21c855625d2d43b941e)]:
+  - @guardbee/guard-core@1.16.0
+
 ## 0.6.0
 
 ### Minor Changes
