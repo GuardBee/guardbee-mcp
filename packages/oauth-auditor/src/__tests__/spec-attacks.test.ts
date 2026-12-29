@@ -62,7 +62,7 @@ describe.each([
 
 describe("findings", () => {
   it("carry their OWASP id and MCP spec section, and SARIF tags them", () => {
-    const [shell] = scanText("exec(`xdg-open ${url}`);");
+    const [shell] = scanText("exec(`xdg-open ${authUrl}`);");
     expect(shell?.owasp).toBe("MCP05:2025");
     expect(shell?.reference).toBe("https://modelcontextprotocol.io/specification/draft/basic/security_best_practices#oauth-authorization-url-validation");
     const [state] = scanText("const handle = Date.now();");

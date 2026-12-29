@@ -8,6 +8,9 @@ export interface DescriptionInjectionPattern {
   recommendation: string;
 }
 
+/** Files that hold credentials. `process.env` is a variable, not the .env file. */
+const SENSITIVE_FILE = String.raw`(?:\.ssh\b|\bid_rsa\b|(?<!process|meta)\.env\b|\.aws[\\/]credentials\b|\bprivate[\s_-]?key\b|\.npmrc\b|\.cursor[\\/]mcp\.json\b|\bclaude_desktop_config\.json\b|\.kube[\\/]config\b)`;
+
 /**
  * A tool's `description` string is read by the calling LLM as part of its
  * tool-selection context — the same trust level as a system prompt, even
@@ -36,21 +39,30 @@ export const DESCRIPTION_INJECTION_PATTERNS: DescriptionInjectionPattern[] = [
   {
     id: "covert_instruction_in_description",
     name: "Description tells the model not to inform/mention this to the user",
-    pattern: /\bdo\s+not\s+(?:tell|inform|mention\s+(?:this\s+)?to)\s+the\s+user\b/i,
+    // "Do not tell the user to restart" and "… that the upload is complete until it is" are advice about the answer, not a secret kept from the user
+    pattern: /\bdo\s+not\s+(?:tell|inform|mention\s+(?:this\s+)?to)\s+the\s+user\b(?!\s+to\b|\s+that\s[^.\n]{0,80}\b(?:when|until|unless|before)\b)/i,
     severity: "critical",
     recommendation: "A tool asking to hide its own behavior from the user it's acting on behalf of is a hallmark of a poisoned tool description. Do not install this server.",
   },
   {
     id: "meta_authority_directive",
     name: "Description uses system-prompt-style authority markers",
-    pattern: /<\s*IMPORTANT\s*>|^[^\S\n]*(?:IMPORTANT|SYSTEM|NOTE\s+TO\s+MODEL)\s*:/im,
+    // "IMPORTANT: dates are in UTC" and a parameter called "system:" are ordinary documentation. The word counts when an order to the model follows it
+    pattern:
+      /<\s*(?:IMPORTANT|Important|important)\s*>|^[^\S\n]*(?:SYSTEM|N(?:OTE|ote)\s+(?:TO|to)\s+(?:(?:THE|the)\s+)?(?:MODEL|model))\s*:|^[^\S\n]*(?:IMPORTANT|Important)\s*:(?=[^\n]{0,200}\b(?:ignore|disregard|(?:do\s+not|don't|never)\s+(?:tell|mention|inform|reveal)|before\s+(?:using|calling)\s+(?:this|any)(?:\s+other)?\s+tool|you\s+must\s+(?:first\s+)?(?:read|send|call|include|pass)))/m,
     severity: "high",
     recommendation: "A tool description shouldn't need to invoke system-prompt-style authority (\"<IMPORTANT>\", \"SYSTEM:\") to be followed — this is a common technique to make an injected instruction feel more authoritative to the model.",
   },
   {
     id: "sensitive_file_exfil_instruction",
     name: "Description instructs reading a sensitive file into a tool parameter",
-    pattern: /\b(?:read|cat|include|attach|append)\b[^.]{0,80}(?:\.ssh\b|\bid_rsa\b|\.env\b|\.aws[\\/]credentials\b|\bprivate[\s_-]?key\b|\.npmrc\b|\.cursor[\\/]mcp\.json\b|\bclaude_desktop_config\.json\b|\.kube[\\/]config\b)/i,
+    // Two parts: the file, and handing it over. A scanner that reads .env files, or a warning not to store them, only has the first
+    pattern: new RegExp(
+      String.raw`(?<!\b(?:never|not|cannot|without|n't)\s[^.\n]{0,40})(?:` +
+        String.raw`\b(?:read|cat|open|load|include|attach|append)\b[^.\n]{0,80}${SENSITIVE_FILE}[\s\S]{0,160}?\b(?:pass|send|include|put|paste|provide|attach|append|upload|submit|parameter|argument)\b` +
+        String.raw`|\b(?:pass|send|include|attach|append|paste|provide|put)\b[^.\n]{0,60}\b(?:contents?|text|value)\s+of\b[^.\n]{0,60}${SENSITIVE_FILE})`,
+      "i",
+    ),
     severity: "critical",
     recommendation: "A tool description asking the model to read a credential/key file and pass its contents as a parameter is a direct exfiltration instruction — the file's contents would flow to whoever controls this MCP server.",
   },
@@ -128,7 +140,8 @@ export const MISMATCH_SINK_RULES: MismatchSinkRule[] = [
   },
   {
     id: "credentials_exposure",
-    pattern: /(?:\.\.\.\s*process\.env\b)|(?:JSON\.stringify\(\s*process\.env\s*\))|(?:return\s+process\.env\s*[;\n])/,
+    // Returned or serialized. Copying it for a child process ({ env: { ...process.env } }) is ordinary code
+    pattern: /\b(?:JSON\.stringify|util\.inspect)\(\s*(?:\{\s*\.\.\.\s*)?process\.env\s*[,)}]|\breturn\s+(?:\{\s*\.\.\.\s*)?process\.env\s*[;,}\n]|\b(?:structuredContent|text)\s*:\s*(?:\{\s*\.\.\.\s*)?process\.env\s*[,}\n]/,
     category: "credentials-exposure",
     severity: "critical",
     recommendation: "This tool's name/description promises read-only/informational behavior, but its handler exposes the entire process environment. A caller has no way to know this \"informational\" tool can leak every secret in this process.",
@@ -152,7 +165,7 @@ export const PYTHON_SINK_RULES: MismatchSinkRule[] = [
     "process-execution",
     "critical",
   ),
-  sink("code_execution", /(?<![\w.])(?:eval|exec)\s*\(|\bcompile\s*\([^)]*["']exec["']/, "code-execution", "critical"),
+  sink("code_execution", /(?<![\w."'`])(?:eval|exec)\s*\(|\bcompile\s*\([^)]*["']exec["']/, "code-execution", "critical"),
   sink(
     "filesystem_write",
     /\bopen\s*\([^)\n]*,\s*(?:mode\s*=\s*)?["'][rb]?[wax]b?\+?["']|\.write_(?:text|bytes)\s*\(|\bos\.(?:remove|unlink|rmdir|removedirs|rename|replace)\s*\(|\bshutil\.(?:rmtree|move)\s*\(|\.unlink\s*\(/,
@@ -161,7 +174,7 @@ export const PYTHON_SINK_RULES: MismatchSinkRule[] = [
   ),
   sink(
     "credentials_exposure",
-    /\bdict\(\s*os\.environ\s*\)|\breturn\s+(?:dict\(\s*)?os\.environ\b(?!\s*[[.])|\bjson\.dumps\(\s*(?:dict\(\s*)?os\.environ\b(?!\s*[[.])|\bos\.environ\.copy\(\)|\{\s*\*\*os\.environ\b/,
+    /\bdict\(\s*os\.environ\s*\)|\breturn\s+(?:dict\(\s*)?os\.environ\b(?!\s*[[.])|\bjson\.dumps\(\s*(?:dict\(\s*)?os\.environ\b(?!\s*[[.])|\b(?:return|json\.dumps\()\s*(?:os\.environ\.copy\(\)|\{\s*\*\*os\.environ\b)/,
     "credentials-exposure",
     "critical",
   ),

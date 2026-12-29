@@ -2,7 +2,6 @@ import { readFileSync, statSync, readdirSync } from "fs";
 import { join, relative, extname } from "path";
 import { extractSourceTools, languageOf, sinkRulesFor, type SourceLanguage } from "@guardbee/guard-core";
 import { annotationContradicts, matchSurface } from "./catalog.js";
-import { READ_ONLY_HINT } from "./patterns.js";
 
 export interface Finding {
   patternId: string;
@@ -80,7 +79,7 @@ export function extractToolBlocks(text: string): ToolBlock[] {
 
   return starts.map((entry, i) => {
     const nextStart = starts[i + 1]?.start ?? text.length;
-    const end = Math.min(entry.afterName + MAX_BLOCK, nextStart);
+    const end = Math.min(entry.afterName + MAX_BLOCK, nextStart, callEnd(text, entry.afterName));
     const rest = text.slice(entry.afterName, end);
 
     let description: string | null = null;
@@ -98,6 +97,49 @@ export function extractToolBlocks(text: string): ToolBlock[] {
 
     return { name: entry.name, description, descriptionOffset, body: rest, offset: entry.afterName };
   });
+}
+
+/** Where the registration call that `from` is inside of ends, so code after the last tool is not read as its handler. */
+function callEnd(text: string, from: number): number {
+  const limit = Math.min(text.length, from + MAX_BLOCK);
+  let depth = 1;
+  for (let i = from; i < limit; i++) {
+    const c = text[i]!;
+    if (c === '"' || c === "'" || c === "`") {
+      i++;
+      while (i < limit && text[i] !== c) i += text[i] === "\\" ? 2 : 1;
+    } else if (c === "/" && text[i + 1] === "/") {
+      const newline = text.indexOf("\n", i);
+      if (newline < 0) return limit;
+      i = newline;
+    } else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i;
+  }
+  return limit;
+}
+
+/** The docstring blanked out, offsets kept: it is the description, not code. */
+const withoutDocstring = (code: string) =>
+  code.replace(/(:[ \t]*(?:#[^\n]*)?\n\s*)([rRuU]?("""|''')[\s\S]*?\3)/, (_, before: string, doc: string) => before + doc.replace(/[^\n]/g, " "));
+
+const READ_VERB = /^(?:get|read|list|search|lookup|find|query|describe|show|view|check|inspect|summari[sz]e|translate|status|info)(?:s|es)?\b/i;
+const ACTION_NAME = /^(?:run|exec|execute|write|create|delete|remove|update|set|save|install|start|stop|launch|restart|deploy|send)\b/i;
+/** The description says that something is written or run, so the reader is not misled. */
+const DISCLOSED: Record<string, RegExp> = {
+  "filesystem-write": /\b(?:writ(?:e|es|ing|ten)|sav(?:e|es|ed|ing)|download(?:s|ed)?|export(?:s|ed)?|stor(?:e|es|ed)|creat(?:e|es|ed)|delet(?:e|es|ed)|remov(?:e|es|ed)|cach(?:e|es|ed)|output\s+(?:path|file)|to\s+(?:a\s+)?(?:file|disk))\b/i,
+  "process-execution": /\b(?:run|runs|running|execut(?:e|es|ing)|launch(?:es)?|spawn(?:s)?|command|CLI|subprocess|shell)\b/i,
+};
+
+/** The call names its program and uses no shell, so the caller of the tool does not choose what runs. */
+function runsFixedProgram(code: string, index: number, language: SourceLanguage): boolean {
+  const call = code.slice(index, index + 400);
+  if (/\bshell\s*[=:]\s*(?:True|true)/.test(call.split("\n\n")[0]!)) return false;
+  if (language === "python") {
+    if (/^(?:os\.(?:system|popen)|asyncio\.create_subprocess_shell|subprocess\.get)/.test(call)) return /^[\w.]+\(\s*["'][^"'{}]*["']\s*\)/.test(call);
+    return true;
+  }
+  if (/^execSync/.test(call)) return /^execSync\s*\(\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)\s*[,)]/.test(call);
+  return /^(?:child_process\.)?\w+\s*\(\s*(?:"[^"]*"|'[^']*'|`[^`$]*`|process\.execPath|[A-Z][A-Z0-9_]+)\s*[,)]/.test(call);
 }
 
 function extractSchemaStrings(body: string): Array<{ text: string; index: number }> {
@@ -219,20 +261,23 @@ export function scanText(text: string, filePath?: string, language: SourceLangua
     // separators before testing — otherwise "get_system_info" is one long \w
     // token to the regex engine and \bget\b never matches inside it.
     const normalizedName = tool.name.replace(/[_-]/g, " ");
-    const promisedReadOnly =
-      tool.readOnlyHint || READ_ONLY_HINT.test(normalizedName) || (tool.description ? READ_ONLY_HINT.test(tool.description.text) : false);
+    // The name says so, or the description opens with it. "status" somewhere in a long description promises nothing.
+    const says = (tool.description?.text ?? "").replace(/^[\s\W]+/, "");
+    const promisedReadOnly = tool.readOnlyHint || READ_VERB.test(normalizedName) || (!ACTION_NAME.test(normalizedName) && READ_VERB.test(says));
     if (!promisedReadOnly) continue;
 
     for (const rule of sinks) {
       for (const [start, end] of tool.code) {
-        const sm = rule.pattern.exec(text.slice(start, end));
+        const sm = rule.pattern.exec(lang === "python" ? withoutDocstring(text.slice(start, end)) : text.slice(start, end));
         if (!sm) continue;
+        if (!tool.readOnlyHint && tool.description && DISCLOSED[rule.category]?.test(tool.description.text)) break;
+        const fixed = rule.category === "process-execution" && runsFixedProgram(text.slice(start, end), sm.index, lang);
         const { line, column } = locationOf(text, start + sm.index);
         findings.push({
           patternId: `confused_deputy_${rule.id}`,
           patternName: `Confused deputy: "${tool.name}" reads as read-only but handler has a ${rule.category} sink`,
           category: "confused-deputy",
-          severity: rule.severity,
+          severity: fixed ? "medium" : rule.severity,
           recommendation: rule.recommendation,
           owasp: "MCP03:2025",
           language: lang,

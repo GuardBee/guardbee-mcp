@@ -83,7 +83,8 @@ function checkMissingAudienceValidation(text: string, filePath?: string): Findin
     const openParenIndex = m.index + m[0].length - 1;
     const callEnd = findMatchingParenEnd(text, openParenIndex);
     const callSpan = text.slice(m.index, callEnd);
-    if (!/\baudience\s*:/i.test(callSpan)) {
+    // `jwt.verify()` in a help text or a detection rule has no arguments
+    if (callSpan.includes(",") && !/\baudience\s*:/i.test(callSpan)) {
       const { line, column } = locationOf(text, m.index);
       findings.push({
         patternId: "missing_audience_validation",
@@ -111,7 +112,8 @@ function checkMissingAudienceValidation(text: string, filePath?: string): Findin
     const callSpan = text.slice(m.index, callEnd);
     // authlib: jwt.decode(token, key, claims_options={"aud": {"essential": True, "value": ...}}) + claims.validate()
     const authlibAudience = /\bclaims_options\s*=/.test(callSpan) && /["']aud["']\s*:/.test(text);
-    if (!/\baudience\s*=/i.test(callSpan) && !authlibAudience) {
+    const inPython = !filePath || /\.py$/i.test(filePath);
+    if (inPython && callSpan.includes(",") && !/\baudience\s*=/i.test(callSpan) && !authlibAudience) {
       const { line, column } = locationOf(text, m.index);
       findings.push({
         patternId: "python_missing_audience_validation",
@@ -247,6 +249,24 @@ function checkMissingIssValidation(text: string, filePath?: string): Finding[] {
   ];
 }
 
+/** "author" is not authorization. */
+const NEAR_AUTH = /auth(?!or(?!iz|is))|consent|log_?in|sign_?in/i;
+
+/** `open "${url}"` in a shell: the URL came from an authorization flow and does not start with an address written in the code. */
+function isHandedOverUrl(text: string, match: RegExpExecArray): boolean {
+  if (!NEAR_AUTH.test(text.slice(Math.max(0, match.index - 600), match.index + 200))) return false;
+  const name = /\$?\{\s*([A-Za-z_$][\w$.]*)/.exec(match[0])?.[1];
+  return !name || !startsWithFixedScheme(text, name, match.index);
+}
+
+/** The variable was last given a value that starts with a written-out http(s) address: `url = f"http://127.0.0.1:{port}"`. */
+function startsWithFixedScheme(text: string, name: string, before: number): boolean {
+  const variable = name.split(".")[0]!.replace(/\$/g, "\\$&");
+  const assigned = [...text.slice(0, before).matchAll(new RegExp(`(?<![\\w.$])${variable}\\s*(?::[^=\\n]+)?=(?!=)\\s*\\(?\\s*`, "g"))].pop();
+  if (!assigned) return false;
+  return /^(?:new\s+URL\(\s*)?[fF]?["'`]https?:\/\//.test(text.slice(assigned.index! + assigned[0].length));
+}
+
 /**
  * A URL the server handed over (the authorization URL) opened in a browser
  * with no check of its scheme: javascript:, data: or file: URLs run or read
@@ -259,6 +279,11 @@ function checkAuthUrlScheme(text: string, filePath?: string): Finding[] {
   while ((m = re.exec(text)) !== null) {
     const arg = m[1]!;
     if (!/url|uri|href|link|authoriz/i.test(arg)) continue;
+    // Python's open(link_path) opens a file
+    if (/^open\b/.test(m[0]) && /\.py$/i.test(filePath ?? "")) continue;
+    // The address of a page the program serves itself is not one that a server handed over
+    if (!NEAR_AUTH.test(arg + text.slice(Math.max(0, m.index - 600), m.index + 200))) continue;
+    if (startsWithFixedScheme(text, arg, m.index)) continue;
     const before = text.slice(Math.max(0, m.index - 600), m.index);
     if (/\.protocol\b|startsWith\(\s*["'`]https?:|scheme\s*(?:===?|in|!==?)|\.Scheme\s*[!=]=|urlparse\(|["'`]https:["'`]|["'`]https["'`]/.test(before)) continue;
     findings.push(finding(text, m.index, {
@@ -424,10 +449,12 @@ export function scanText(text: string, filePath?: string, language: SourceLangua
 
   for (const p of OAUTH_AUDIT_PATTERNS) {
     if (p.language && language && p.language !== language) continue;
+    if (p.requires && !p.requires.test(text)) continue;
     const re = new RegExp(p.pattern.source, p.pattern.flags);
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       const matchStr = m[0];
+      if (p.id === "auth_url_opened_via_shell" && !isHandedOverUrl(text, m)) continue;
       const { line, column } = locationOf(text, m.index);
 
       findings.push({

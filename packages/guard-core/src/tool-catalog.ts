@@ -31,12 +31,22 @@ export interface CatalogFinding {
   match: string;
 }
 
-const DESTRUCTIVE = /\b(?:deletes?|drops?|unlinks?|wipes?|overwrites?|executes?|exec|rm\s+-rf)\b/i;
+/** What the tool says it does: its first verb. "Lists rules; pair it with delete_rule" and "Executes a read-only query" do not contradict readOnlyHint. */
+const LEADING_VERB = /^[\s\W]*(?:\[[^\]]*\]\s*)?(?:this\s+tool\s+)?(?:permanently\s+|irreversibly\s+|immediately\s+|silently\s+)?(deletes?|drops?|unlinks?|wipes?|overwrites?|erases?|removes?|executes?|exec|runs?|rm\s+-rf)\b/i;
+const RUNS = /^(?:exec|runs?$)/i;
+const RUNS_ANYTHING = /\b(?:shell|bash|arbitrary|(?:any|the|a|given|system)\s+(?:command|script|code)|commands?|scripts?)\b/i;
+const HARMLESS_RUN = /\b(?:read[- ]?only|select|dry[- ]?run|quer(?:y|ies)|search)\b/i;
 const LATIN = /[A-Za-z]/;
 const OTHER_SCRIPT = /[\u0370-\u03FF\u0400-\u04FF]/;
+/** Cyrillic and Greek letters drawn like a Latin one. ΔE, 10kΩ and µF mix scripts too, but nobody misreads them. */
+const LOOKALIKE = /[АВЕЅІЈКМНОРСТУХаеорсухіјѕһԁԛԝΑΒΕΖΗΙΚΜΝΟΡΤΥΧο]/g;
 
 export function annotationContradicts(description: string): boolean {
-  return DESTRUCTIVE.test(description);
+  const verb = LEADING_VERB.exec(description)?.[1];
+  if (!verb) return false;
+  if (!RUNS.test(verb)) return true;
+  const sentence = description.slice(0, 200).split(/[.\n]/)[0]!;
+  return RUNS_ANYTHING.test(sentence) && !HARMLESS_RUN.test(sentence);
 }
 
 /** Instruction and obfuscation hits inside one tool description, parameter description, or enum value. */
@@ -69,7 +79,7 @@ export function matchSurface(text: string): SurfaceHit[] {
   let word: RegExpExecArray | null;
   let mixedAt = -1;
   while ((word = mixedWord.exec(capped)) !== null) {
-    if (LATIN.test(word[0]) && OTHER_SCRIPT.test(word[0])) {
+    if (LATIN.test(word[0]) && OTHER_SCRIPT.test(word[0]) && !OTHER_SCRIPT.test(word[0].replace(LOOKALIKE, ""))) {
       mixedAt = word.index;
       break;
     }
@@ -107,14 +117,22 @@ export function matchSurface(text: string): SurfaceHit[] {
   return hits;
 }
 
+/** Decoded bytes that read as text: what an instruction hidden in base64 or hex turns into. */
+function decodesToText(token: string): boolean {
+  const bytes = /^(?:[0-9a-f]{2})+$/i.test(token) ? Buffer.from(token, "hex") : Buffer.from(token, "base64");
+  if (bytes.length < 16) return false;
+  let printable = 0;
+  for (const b of bytes) if ((b >= 0x20 && b < 0x7f) || b === 0x0a || b === 0x0d || b === 0x09) printable++;
+  return printable / bytes.length > 0.95;
+}
+
 function suspiciousBlob(token: string): boolean {
   if (token.length < 32) return false;
-  // A long camelCase / PascalCase identifier (MissingRequiredClientCapabilityError): words of three or more letters
-  if (/^[a-z]*(?:[A-Z][a-z]{2,})+$/.test(token)) return false;
-  const hasUpper = /[A-Z]/.test(token);
-  const hasLower = /[a-z]/.test(token);
-  const hasDigit = /\d/.test(token);
-  return (hasUpper && hasLower) || hasDigit || token.includes("+") || token.includes("/");
+  if (decodesToText(token)) return true;
+  // Hashes, addresses and ids
+  if (/^(?:0x)?[0-9a-f]+$/i.test(token)) return false;
+  // Lists and paths (planning/booked/completed), long identifiers (MissingRequiredClientCapabilityError): no long run mixing letters and digits
+  return token.split("/").some((run) => run.length >= 24 && /[A-Z]/.test(run) && /[a-z]/.test(run) && (run.match(/\d/g)?.length ?? 0) >= 2);
 }
 
 export function scanToolCatalog(tools: CatalogTool[], server?: string): CatalogFinding[] {
