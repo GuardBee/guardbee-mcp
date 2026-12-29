@@ -19,7 +19,8 @@ function isExampleUrl(url: string): boolean {
   const authority = /^[a-z+]+:\/\/([^:]+):([^\s/]+)@/i.exec(url);
   if (!authority) return false;
   const [, user, password] = authority;
-  const host = /@([^@/:?\s"'`]+|\[[^\]]+\])[^@]*$/.exec(url)?.[1];
+  const afterUser = url.slice(url.lastIndexOf("@") + 1);
+  const host = (afterUser.startsWith("[") ? /^\[[^\]]{1,64}\]/ : /^[^/:?\s"'`]{1,253}/).exec(afterUser)?.[0];
   if (host && UNREACHABLE_HOST.test(host) && (SAMPLE_PASSWORD.test(password!) || password === user)) return true;
   return TEMPLATE_PASSWORD.test(password!) || (PLACEHOLDER_USER.test(user!) && PLACEHOLDER_PASSWORD.test(password!));
 }

@@ -261,7 +261,7 @@ function isHandedOverUrl(text: string, match: RegExpExecArray): boolean {
 
 /** The variable was last given a value that starts with a written-out http(s) address: `url = f"http://127.0.0.1:{port}"`. */
 function startsWithFixedScheme(text: string, name: string, before: number): boolean {
-  const variable = name.split(".")[0]!.replace(/\$/g, "\\$&");
+  const variable = name.split(".")[0]!.replace(/\W/g, "\\$&");
   const assigned = [...text.slice(0, before).matchAll(new RegExp(`(?<![\\w.$])${variable}\\s*(?::[^=\\n]+)?=(?!=)\\s*\\(?\\s*`, "g"))].pop();
   if (!assigned) return false;
   return /^(?:new\s+URL\(\s*)?[fF]?["'`]https?:\/\//.test(text.slice(assigned.index! + assigned[0].length));
