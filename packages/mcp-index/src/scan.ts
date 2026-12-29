@@ -17,10 +17,11 @@ export interface CodeFinding {
 const MAX_TEXT = 512 * 1024;
 
 /**
- * Google API keys are often meant to be public (Firebase, Maps, CrUX) and the
- * code does not tell which: too uncertain to decide a published grade.
+ * Google API keys are often meant to be public (Firebase, Maps, CrUX), and
+ * Google does not treat the client secret of an installed app as a secret.
+ * The code does not tell which: too uncertain to decide a published grade.
  */
-const UNCERTAIN = new Set(["google_api_key"]);
+const UNCERTAIN = new Set(["google_api_key", "google_oauth"]);
 
 export function scanFiles(files: ArchiveFile[]): CodeFinding[] {
   const out: CodeFinding[] = [];

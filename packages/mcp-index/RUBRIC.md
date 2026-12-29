@@ -1,6 +1,6 @@
 # GuardBee MCP Index — scoring rubric
 
-**Rubric version: 2026-12.** Every published grade names the rubric version it was made with (`rubricVersion` in `index/v1.json`). A change to any number below is a new version, made in the same commit as the code ([`src/rubric.ts`](src/rubric.ts)), so a grade can always be traced to the rules that produced it.
+**Rubric version: 2026-12.2.** Every published grade names the rubric version it was made with (`rubricVersion` in `index/v1.json`). A change to any number below is a new version, made in the same commit as the code ([`src/rubric.ts`](src/rubric.ts)), so a grade can always be traced to the rules that produced it.
 
 ## What is graded
 
@@ -19,6 +19,7 @@ Not graded (shown with the reason, grade `–`):
 
 ## Changes
 
+- **2026-12.2:** fewer false findings, after checking published packages by hand. These no longer lower a grade as critical or high: a tool that runs a fixed program without a shell, copying the environment for a child process, a query that only takes placeholders or a page size from the input, a URL whose host is written in the code, arguments of a command line, and code that is only quoted in a string or a comment. In a module without any tool, an argument passed to a sink counts as medium. Ordinary words in descriptions ("IMPORTANT:", units such as ΔE, long ids) are not taken for hidden instructions, and example passwords on unreachable hosts are not taken for leaks.
 - **2026-12:** fewer false findings. Passing the environment to a child process, calling `.exec()` on a regular expression, example database addresses, private key headers without a key, and expired or public tokens no longer lower a grade. A Google API key alone no longer means F.
 
 ## Score

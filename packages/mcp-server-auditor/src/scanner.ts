@@ -1,6 +1,7 @@
 import { readFileSync, statSync, readdirSync } from "fs";
 import { join, relative, extname } from "path";
 import { languageOf, type SourceLanguage } from "@guardbee/guard-core";
+import { isHelperModule, textMask } from "./code-text.js";
 import { checkToolInputFlows } from "./languages.js";
 import { MCP_AUDITOR_PATTERNS, type McpAuditPattern } from "./patterns.js";
 
@@ -62,12 +63,17 @@ export function scanText(text: string, filePath?: string, language: SourceLangua
     return { line, column: index - (lastNl === -1 ? 0 : lastNl + 1) + 1, context: (lines[line - 1] ?? "").trim().slice(0, MAX_CONTEXT_LENGTH) };
   };
 
+  const isText = textMask(text, language);
+  const helper = isHelperModule(text, filePath, language);
+
   for (const p of MCP_AUDITOR_PATTERNS) {
     if (language && p.languages && !p.languages.includes(language)) continue;
     const re = new RegExp(p.pattern.source, p.pattern.flags);
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       const matchStr = m[0];
+      if (p.isCall && isText(m.index)) continue;
+      if (p.unless?.(text, m)) continue;
 
       const before = text.slice(0, m.index);
       const line = before.split("\n").length;
@@ -80,7 +86,7 @@ export function scanText(text: string, filePath?: string, language: SourceLangua
         patternId: p.id,
         patternName: p.name,
         category: p.category,
-        severity: p.severity,
+        severity: helper && p.fromToolInput ? "medium" : p.severity,
         owasp: p.owasp,
         recommendation: p.recommendation,
         ...(language ? { language } : {}),
@@ -100,6 +106,7 @@ export function scanText(text: string, filePath?: string, language: SourceLangua
     // A flow the regex patterns already reported on the same line is not reported twice
     const seen = new Set(findings.map((f) => `${f.patternId}:${f.line}`));
     for (const flow of checkToolInputFlows(text, language)) {
+      if (isText(flow.index)) continue;
       const { line, column, context } = located(flow.index);
       if (seen.has(`${flow.patternId}:${line}`)) continue;
       seen.add(`${flow.patternId}:${line}`);

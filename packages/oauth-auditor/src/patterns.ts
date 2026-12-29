@@ -36,6 +36,8 @@ export interface OAuthAuditPattern {
   owasp?: string;
   /** Applies to files of this language only (when the file's language is known). */
   language?: "python" | "go";
+  /** The file must also contain this. */
+  requires?: RegExp;
 }
 
 /**
@@ -67,6 +69,8 @@ export const OAUTH_AUDIT_PATTERNS: OAuthAuditPattern[] = [
       /\b(?:requests|httpx|session|client|\w+_client)\.(?:get|post|put|patch|delete|request|stream)\s*\([^;]{0,300}?(?:headers\s*=\s*\{[^}]{0,200}?["']Authorization["']\s*:\s*(?:request\.headers|headers)\s*(?:\[[^\]]+\]|\.get\s*\()|Authorization["']\s*:\s*request\.headers|headers\s*=\s*(?:dict\(\s*)?request\.headers\b)/gis,
     severity: "critical",
     language: "python",
+    // In an HTTP client `request` is the outgoing request; it is the caller's only in a web handler
+    requires: /\b(?:fastapi|starlette|flask|django|aiohttp\.web|quart|sanic|fastmcp)\b|["']Authorization["']\s*:\s*(?:request\.)?headers\b/i,
     recommendation:
       "Python FastAPI/Starlette handlers that relay request.headers['Authorization'] into requests/httpx are the same MCP confused-deputy token-passthrough risk. Exchange for a downstream-scoped token instead of forwarding the client token.",
   },
@@ -204,7 +208,7 @@ export const OAUTH_AUDIT_PATTERNS: OAuthAuditPattern[] = [
     id: "auth_url_opened_via_shell",
     name: "Authorization URL opened through a shell command (open / xdg-open / start)",
     category: "auth-url",
-    pattern: /\b(?:exec|execSync|spawn|spawnSync)\s*\(\s*(?:`(?:open|xdg-open|start|cmd(?:\.exe)?\s+\/c\s+start)\s[^`]*\$\{|["'](?:open|xdg-open|start|cmd(?:\.exe)?\s+\/c\s+start)\s+["']?\s*\+)|\bos\.system\s*\(\s*f?["'](?:open|xdg-open|start)\s|\bsubprocess\.\w+\s*\(\s*f["'](?:open|xdg-open|start)\s[^"']*\{/g,
+    pattern: /\b(?:exec|execSync|spawn|spawnSync)\s*\(\s*(?:`(?:open|xdg-open|start|cmd(?:\.exe)?\s+\/c\s+start)\s[^`]*\$\{[^}`]*(?:ur[li]|link|href|auth)[^}`]*\}|["'](?:open|xdg-open|start|cmd(?:\.exe)?\s+\/c\s+start)\s+["']?\s*\+)|\bos\.system\s*\(\s*f?["'](?:open|xdg-open|start)\s|\bsubprocess\.\w+\s*\(\s*f["'](?:open|xdg-open|start)\s[^"']*\{/g,
     severity: "critical",
     recommendation: "A server-supplied authorization URL interpolated into a shell command is command injection: a URL with `\"; rm -rf ~` or `&calc` runs on the user's machine (MCP spec: OAuth authorization URL validation). Validate the URL (https only) and open it without a shell: the `open` package, execFile/spawn with an argument array, or webbrowser.open in Python.",
     owasp: "MCP05:2025",
