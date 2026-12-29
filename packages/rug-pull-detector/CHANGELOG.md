@@ -1,5 +1,13 @@
 # @guardbee/mcp-rug-pull-detector
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [[`b26cddf`](https://github.com/GuardBee/guardbee-mcp/commit/b26cddfa526ec61303deb21c855625d2d43b941e)]:
+  - @guardbee/guard-core@1.16.0
+  - @guardbee/mcp-tool-poisoning-scanner@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
