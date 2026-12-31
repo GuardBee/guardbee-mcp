@@ -30,8 +30,7 @@ rules:
 interceptors:
   definitionDrift: { enabled: true, action: block, onChange: block }   # no in-session re-approval of a changed tool
 
-# Warnings only: injection-model 0.2.0 takes many short, ordinary texts for attacks.
-classifier: { blockAt: 1, apply: [results, resources] }   # @guardbee/injection-model in this process (guardbee-injection-model download)
+classifier: {}                 # @guardbee/injection-model in this process (guardbee-injection-model download)
 
 audit:
   sink: file

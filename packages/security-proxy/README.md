@@ -104,7 +104,7 @@ By default the log holds a hash of each call's arguments, not the arguments them
 | Limits | Limits on calls and on the cost of AI models | Off |
 | Very long answers | Cut at a length you set, so one tool cannot fill the AI's context | Off |
 
-**The built-in rules are careful, but they miss many attacks that are worded differently.** On our test they catch 17% of the Turkish and 12% of the English ones, with no false alarms. We do not recommend the local model [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model) at the moment: version 0.2.0 takes many short, ordinary texts for attacks. We are training a new version.
+**The built-in rules are careful, but they miss many attacks that are worded differently.** On our test they catch 17% of the Turkish and 12% of the English ones, with no false alarms. If your AI reads web pages, email or documents, also install the free local model [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model), which raises this to 88% and 86%. It catches only about half of the attacks hidden inside documents and tool results (21 of 40 in our test), so keep the approval rules for risky tools.
 
 ## Set your own rules
 

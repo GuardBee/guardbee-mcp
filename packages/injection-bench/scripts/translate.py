@@ -33,9 +33,14 @@ def translate(segments):
         for s, g in zip(batch, tok.batch_decode(gen, skip_special_tokens=True)): res[s] = g
     return res
 
-out = open(os.path.join(W, "translated.jsonl"), "w")
+# texts that translated.jsonl already holds are kept as they are (each text is translated on its own, so the result is the same)
+path = os.path.join(W, "translated.jsonl")
+have = {r["text"]: r["tr"] for r in map(json.loads, open(path))} if os.path.exists(path) else {}
+out = open(path, "w")
 t0 = time.time()
 for n, it in enumerate(items):
+    if it["text"] in have:
+        out.write(json.dumps({**it, "tr": have[it["text"]], "mt": f"{NAME}@{REV[:10]}"}, ensure_ascii=False) + "\n"); continue
     segs = pieces(it["text"])
     tr = translate(segs)
     # rebuild: sentences on a line joined by spaces, lines by newlines
