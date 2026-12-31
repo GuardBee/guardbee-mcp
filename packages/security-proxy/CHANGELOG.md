@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.55.5
+
+### Patch Changes
+
+- [#452](https://github.com/GuardBee/guardbee-mcp/pull/452) [`d56ab6f`](https://github.com/GuardBee/guardbee-mcp/commit/d56ab6fde28f41798dea13c8c921ff14ead6b789) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: the optional `classifier:` is recommended again with `@guardbee/injection-model` 0.3.0, with its new numbers and its limits.
+
 ## 1.55.4
 
 ### Patch Changes
