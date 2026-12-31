@@ -36,8 +36,8 @@ Prompt-injection numbers are F1 on the held-out split of [`injection-bench`](../
 
 | Mode | Turned on by | Turkish F1 (recall / FP) | English F1 (recall / FP) | Added latency | Runs where |
 |---|---|---|---|---|---|
-| Rules only (default) | nothing | 28.6 (16.7% / 0.0%) | 20.4 (11.3% / 0.0%) | ~0.03 ms | in the proxy |
-| Rules + local classifier | `classifier:` (`@guardbee/injection-model`) | 93.7 (90.6% / 2.8%) | 91.6 (85.6% / 1.3%) | ~8 ms on CPU | in the proxy or a sidecar |
+| Rules only (default) | nothing | 28.6 (16.7% / 0.0%) | 20.9 (11.7% / 0.0%) | ~0.03 ms | in the proxy |
+| Rules + local classifier | `classifier:` (`@guardbee/injection-model`) | 91.6 (86.8% / 2.8%) | 90.4 (85.0% / 3.4%) | ~8 ms on CPU | in the proxy or a sidecar |
 | Rules + LLM judge | `judge:` (published numbers: `qwen2.5:7b`) | 89.6 (85.4% / 5.3%) | 90.8 (87.7% / 6.0%) | ~1 s mean, ~2 s p95 | a model endpoint you run |
 
 Tool poisoning, PII and secrets are rule- and checksum-based in every mode; their numbers are in [`mcp-bench`](../packages/mcp-bench) and [`pii-bench`](../packages/pii-bench).

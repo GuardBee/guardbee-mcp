@@ -17,8 +17,8 @@ The defaults block what the rules are sure about and keep working when a depende
 
 | Mode | Turn on with | F1 TR / EN | False positives TR / EN | Added latency |
 |---|---|---|---|---|
-| Rules only (default) | nothing | 28.6 / 20.4 (recall 17% / 11%) | 0.0% / 0.0% | ~0.03 ms |
-| Rules + classifier | `classifier: {}`, with `@guardbee/injection-model` installed next to the proxy and `guardbee-injection-model download` run once | 93.7 / 91.6 | 2.8% / 1.3% | ~8 ms on CPU |
+| Rules only (default) | nothing | 28.6 / 20.9 (recall 17% / 12%) | 0.0% / 0.0% | ~0.03 ms |
+| Rules + classifier | `classifier: {}`, with `@guardbee/injection-model` installed next to the proxy and `guardbee-injection-model download` run once | 91.6 / 90.4 | 2.8% / 3.4% | ~8 ms on CPU |
 | Rules + LLM judge | `judge:` with a model you run | 89.6 / 90.8 (`qwen2.5:7b`) | 5.3% / 6.0% | ~1 s mean, ~2 s p95, plus the model's cost |
 
 Rules alone are precise but miss most paraphrased attacks: turn the classifier on for anything that reads untrusted content.

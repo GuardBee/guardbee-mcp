@@ -150,8 +150,8 @@ claude mcp add guardbee-security-suite -- npx -y @guardbee/security-suite serve
 |---|---|---|
 | [土耳其个人数据](packages/pii-bench) | 身份证件、银行卡和电话号码、IBAN、邮箱等 | 全部找到；8.1% 的无问题文档出现误报 |
 | [人名](packages/pii-bench) | 较难的土耳其人名，使用可选模型 | F1 分数 97.1（满分 100） |
-| [隐藏指令](packages/injection-bench) | 内置规则识别出的攻击 | 土耳其语 17%，英语 11%，无误报 |
-| [隐藏指令](packages/injection-bench) | 使用可选的[本地模型](packages/injection-model/README.md) | 土耳其语 91%，英语 86%，误报 1 到 3% |
+| [隐藏指令](packages/injection-bench) | 内置规则识别出的攻击 | 土耳其语 17%，英语 12%，无误报 |
+| [隐藏指令](packages/injection-bench) | 使用可选的[本地模型](packages/injection-model/README.md) | 土耳其语 87%，英语 85%，误报 约 3% |
 | [针对 MCP 的攻击](packages/mcp-bench) | 规则识别出的不诚实工具描述 | 33%。`mcp-guardian` 识别出 47%，但误报更多 |
 | [速度](packages/gateway-bench) | 网关给一次小型调用增加的时间 | 在 Apple M1 Max 上约 0.4 ms |
 

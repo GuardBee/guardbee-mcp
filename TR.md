@@ -175,8 +175,8 @@ Test verilerimizi ve sonuçlarımızı, başka araçların daha iyi olduğu yerl
 |---|---|---|
 | [Türkçe kişisel veriler](packages/pii-bench) | Kimlik, kart ve telefon numaraları, IBAN, e-posta ve diğerleri | Hepsini bulur; temiz belgelerin %8,1'inde yanlış alarm verir |
 | [Adlar](packages/pii-bench) | İsteğe bağlı modelle, zor Türkçe adlar | F1 puanı 100 üzerinden 97,1 |
-| [Gizli talimatlar](packages/injection-bench) | Yerleşik kuralların yakaladığı saldırılar | Türkçede %17, İngilizcede %11; yanlış alarm yok |
-| [Gizli talimatlar](packages/injection-bench) | İsteğe bağlı [yerel modelle](packages/injection-model/TR.md) | Türkçede %91, İngilizcede %86; %1 ile %3 arası yanlış alarm |
+| [Gizli talimatlar](packages/injection-bench) | Yerleşik kuralların yakaladığı saldırılar | Türkçede %17, İngilizcede %12; yanlış alarm yok |
+| [Gizli talimatlar](packages/injection-bench) | İsteğe bağlı [yerel modelle](packages/injection-model/TR.md) | Türkçede %87, İngilizcede %85; yaklaşık %3 yanlış alarm |
 | [MCP'ye yönelik saldırılar](packages/mcp-bench) | Kuralların yakaladığı dürüst olmayan araç açıklamaları | %33. `mcp-guardian` %47'sini yakalar ama daha çok yanlış alarm verir |
 | [Hız](packages/gateway-bench) | Gateway'in küçük bir çağrıya eklediği süre | Apple M1 Max'te yaklaşık 0,4 ms |
 

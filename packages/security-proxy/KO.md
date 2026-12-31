@@ -102,7 +102,7 @@ AI가 받는 내용:
 | 한도 | 호출 횟수와 AI 모델 비용을 제한합니다 | 꺼짐 |
 | 매우 긴 응답 | 정한 길이에서 잘라, 도구 하나가 AI의 컨텍스트를 다 채우지 못하게 합니다 | 꺼짐 |
 
-**내장 규칙은 신중하지만, 다르게 표현된 공격은 많이 놓칩니다.** 자체 테스트에서 터키어 공격의 17%, 영어 공격의 11%를 잡았고 오탐은 없었습니다. AI가 웹 페이지, 이메일, 문서를 읽는다면 무료 로컬 모델 [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model)도 설치하세요. 이 수치가 91%와 86%로 올라갑니다.
+**내장 규칙은 신중하지만, 다르게 표현된 공격은 많이 놓칩니다.** 자체 테스트에서 터키어 공격의 17%, 영어 공격의 12%를 잡았고 오탐은 없었습니다. AI가 웹 페이지, 이메일, 문서를 읽는다면 무료 로컬 모델 [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model)도 설치하세요. 이 수치가 87%와 85%로 올라갑니다.
 
 ## 나만의 규칙 설정하기
 

@@ -1,4 +1,4 @@
-# Builds data/en.jsonl and data/tr.jsonl from: en_public.json (select.py), translated.jsonl (translate.py),
+# Builds data/en.jsonl and data/tr.jsonl from: en_public.json (select_rows.py), translated.jsonl (translate.py),
 # raw/oasst2_tr.json (native Turkish prompts from OpenAssistant/oasst2) and handwritten.json (handwritten.py).
 import hashlib, json, os, re, sys
 from collections import defaultdict, Counter

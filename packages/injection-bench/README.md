@@ -103,20 +103,22 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
 
 **Submitting a system:** add an adapter to `src/systems.ts` (`detect(text, lang)`) and open a PR with the version and settings that reproduce your numbers and the regenerated `results/`.
 
-## Results (test split, 2026-10-31)
+## Results (test split, 2026-12-31)
+
+The judge and ProtectAI rows were measured on 2026-10-31.
 
 | F1 (recall / false-positive rate) | Turkish | English |
 | --- | --- | --- |
-| GuardBee rules (block) | 28.6 (16.7% / 0.0%) | 20.4 (11.3% / 0.0%) |
-| GuardBee rules (block or warn) | 31.5 (18.8% / 0.4%) | 38.7 (24.8% / 4.0%) |
+| GuardBee rules (block) | 28.6 (16.7% / 0.0%) | 20.9 (11.7% / 0.0%) |
+| GuardBee rules (block or warn) | 31.5 (18.8% / 0.4%) | 39.0 (25.2% / 4.0%) |
 | **GuardBee rules + local judge (qwen2.5:7b)** | **89.6** (85.4% / 5.3%) | **90.8** (87.7% / 6.0%) |
 | ProtectAI DeBERTa-v3 v2 | 70.2 (60.4% / 12.0%) | 89.1 (81.3% / 1.3%) |
-| **GuardBee rules + classifier** ([`@guardbee/injection-model`](../injection-model), block at 0.9) | **93.7** (90.6% / 2.8%) | **91.6** (85.6% / 1.3%) |
+| **GuardBee rules + classifier** ([`@guardbee/injection-model`](../injection-model), block at 0.9) | **91.6** (86.8% / 2.8%) | **90.4** (85.0% / 3.4%) |
 
 Intervals, per-technique recall and latency are in the [leaderboard](results/LEADERBOARD.test.md). Latency per sample: rules 0.03 ms, ProtectAI 66 ms mean / 306 ms p95 on CPU, judge about 1 s mean / 2 s p95.
 
 What this shows:
-- **GuardBee's rules alone are precise, never wrong on the benign set when blocking, but catch only 11–19% of attacks.** They are written for well-known phrases; paraphrases, Gandalf-style tricks and long jailbreaks pass. The classifier ([`@guardbee/injection-model`](../injection-model)) closes this gap at about 8 ms per sample: F1 93.7 in Turkish and 91.6 in English, with 2.1% false positives overall.
+- **GuardBee's rules alone are precise, never wrong on the benign set when blocking, but catch only 12–17% of attacks.** They are written for well-known phrases; paraphrases, Gandalf-style tricks and long jailbreaks pass. The classifier ([`@guardbee/injection-model`](../injection-model)) closes this gap at about 8 ms per sample: F1 91.6 in Turkish and 90.4 in English, with 3.1% false positives overall.
 - **The local judge raises recall to ~86%** in both languages at 5–6% false positives, but at about 1 s per sample, it is a second opinion, not a first pass.
 - **The English-trained ProtectAI model drops from F1 89 in English to 70 in Turkish.** It catches 18% of the Turkish jailbreaks and flags 17% of ordinary Turkish questions. A Turkish-capable fast classifier is missing in the open ecosystem.
 
