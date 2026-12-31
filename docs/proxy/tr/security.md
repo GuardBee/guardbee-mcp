@@ -22,7 +22,7 @@ Varsayılanlar, kuralların emin olduğu şeyi engeller ve bir bağımlılık ç
 | Kurallar + sınıflandırıcı | `classifier: {}`, proxy'nin yanında `@guardbee/injection-model` kurulu ve bir kez `guardbee-injection-model download` | 91,6 / 90,4 | %2,8 / %3,4 | CPU'da ~8 ms |
 | Kurallar + LLM hakem | kendi çalıştırdığınız bir modelle `judge:` | 89,6 / 90,8 (`qwen2.5:7b`) | %5,3 / %6,0 | ortalama ~1 sn, p95 ~2 sn, artı modelin maliyeti |
 
-Kurallar tek başına isabetlidir ama başka kelimelerle yazılmış saldırıların çoğunu kaçırır: güvenilmeyen içerik okuyan her kurulumda sınıflandırıcıyı açın.
+Kurallar tek başına isabetlidir ama başka kelimelerle yazılmış saldırıların çoğunu kaçırır: güvenilmeyen içerik okuyan her kurulumda LLM hakemi ekleyin. Sınıflandırıcı şimdilik yalnızca uyarı için uygundur. **0.2.0'da bilinen sorun:** model, bu benchmark'ta bulunmayan kısa ve sıradan birçok metni (araç parametreleri, dosya adları, gündelik cümleler) saldırı sanıyor. Şimdilik onunla engelleme yapmayın: `blockAt: 1` ve `apply: [results, resources]` kullanın.
 
 **Güvenlik açısından kritik varsayılanlar** ve her birinin sertleştirilmesi:
 

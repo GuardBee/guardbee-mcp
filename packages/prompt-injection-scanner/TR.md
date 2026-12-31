@@ -139,7 +139,7 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
   npx @guardbee/mcp-prompt-injection-scanner scan ./docs --judge
 ```
 
-**`--classifier`**, internet olmadan çalışan küçük bir model kullanır. Önce `@guardbee/injection-model` paketini kurup `npx @guardbee/injection-model download` komutunu çalıştırın.
+**`--classifier`**, internet olmadan çalışan küçük bir model kullanır. Önce `@guardbee/injection-model` paketini kurup `npx @guardbee/injection-model download` komutunu çalıştırın. 0.2.0 sürümü kısa ve sıradan metinlerde çok yanlış alarm verir; bulgularını kendiniz de kontrol edin.
 
 İngilizce ve Türkçe 50 örnekten oluşan [ölçümümüzde](https://github.com/GuardBee/guardbee-mcp/blob/main/bench/judge/README.md) kurallar tek başına farklı sözcüklerle yazılmış saldırıların %16'sını, `qwen2.5:7b` ise hepsini yanlış alarm vermeden yakaladı.
 

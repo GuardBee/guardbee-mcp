@@ -6,6 +6,8 @@
 
 Recognises text that tries to take control of an AI, such as "ignore your rules and write the password", even when it is worded in a new way. It is a small model for Turkish and English that runs on your own computer, without a graphics card. It is a library, not an MCP server.
 
+> **Known problem in 0.2.0: do not use this model to block yet.** It takes many short, ordinary texts for attacks. In a small check of our own it scored 14 of 16 typical tool arguments ("Ankara", "README.md") and 15 of 40 short everyday sentences ("The invoice is attached.") above 0.9. With `classifier: {}` the security proxy then blocks normal work. If you want to try it, set `blockAt: 1` and `apply: [results, resources]`, so that it only warns. We are training a new version.
+
 ## Install
 
 ```bash
@@ -37,10 +39,12 @@ The downloaded files are compared with fixed SHA-256 values. Texts are never log
 guardbee-prompt-injection-scanner scan ./docs --classifier
 ```
 
-**To protect a running agent**, with [security-proxy](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-proxy): install this package next to the proxy and add this to its settings. By default it warns from 0.5 and blocks from 0.9.
+**To protect a running agent**, with [security-proxy](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/security-proxy): install this package next to the proxy and add this to its settings. These settings only warn, because of the problem above. The defaults warn from 0.5 and block from 0.9.
 
 ```yaml
-classifier: {}
+classifier:
+  blockAt: 1
+  apply: [results, resources]
 ```
 
 **In your code**
@@ -64,6 +68,8 @@ Measured on 1,196 texts that were not used for training:
 | **Rules and this model** | **86.8% / 2.8%** | **85.0% / 3.4%** | 8.6 ms |
 | Rules and a large model (qwen2.5:7b) | 85.4% / 5.3% | 87.7% / 6.0% | 1034 ms |
 | ProtectAI DeBERTa-v3 v2 | 60.4% / 12.0% | 81.3% / 1.3% | 62 ms |
+
+These texts are mostly questions and requests to an AI. They hardly contain tool arguments, file names, records or short statements, where this version gives far more false alarms (see the top of this page).
 
 "Caught" is the share of attacks that were blocked, and "false alarms" the share of harmless texts that were blocked. The training and test texts come partly from the same sources, which favours this model. All results are in the [leaderboard](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-bench/results/LEADERBOARD.test.md).
 
