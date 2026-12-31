@@ -150,8 +150,8 @@ Wir veröffentlichen unsere Testdaten und Ergebnisse, auch dort, wo andere Werkz
 |---|---|---|
 | [Türkische personenbezogene Daten](packages/pii-bench) | Ausweis-, Karten- und Telefonnummern, IBAN, E-Mail und mehr | Findet alle; 8.1% der sauberen Dokumente lösen einen Fehlalarm aus |
 | [Namen](packages/pii-bench) | Schwierige türkische Namen, mit dem optionalen Modell | F1-Wert 97.1 von 100 |
-| [Versteckte Anweisungen](packages/injection-bench) | Von den eingebauten Regeln erkannte Angriffe | 17% auf Türkisch, 11% auf Englisch, keine Fehlalarme |
-| [Versteckte Anweisungen](packages/injection-bench) | Mit dem optionalen [lokalen Modell](packages/injection-model/README.md) | 91% auf Türkisch, 86% auf Englisch, 1 bis 3% Fehlalarme |
+| [Versteckte Anweisungen](packages/injection-bench) | Von den eingebauten Regeln erkannte Angriffe | 17% auf Türkisch, 12% auf Englisch, keine Fehlalarme |
+| [Versteckte Anweisungen](packages/injection-bench) | Mit dem optionalen [lokalen Modell](packages/injection-model/README.md) | 87% auf Türkisch, 85% auf Englisch, etwa 3% Fehlalarme |
 | [Angriffe auf MCP](packages/mcp-bench) | Von den Regeln erkannte unehrliche Tool-Beschreibungen | 33%. `mcp-guardian` erkennt 47%, mit mehr Fehlalarmen |
 | [Geschwindigkeit](packages/gateway-bench) | Zeit, die das Gateway einem kleinen Aufruf hinzufügt | Etwa 0.4 ms auf einem Apple M1 Max |
 

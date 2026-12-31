@@ -41,6 +41,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build
+      # Before anything is published: a package whose model is missing must not go out
+      - name: Local models can be downloaded
+        run: node scripts/check-model-files.mjs
 
       # Install/build stay on workspace pnpm 10; publish needs pnpm >= 11.0.7 for OIDC.
       # Corepack resolves `pnpm` to the root packageManager version (10.11.0), and

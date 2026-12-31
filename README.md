@@ -175,8 +175,8 @@ We publish our test data and results, including where other tools do better.
 |---|---|---|
 | [Turkish personal data](packages/pii-bench) | ID, card and phone numbers, IBAN, email and more | Finds all of them; 8.1% of clean documents get a false alarm |
 | [Names](packages/pii-bench) | Difficult Turkish names, with the optional model | F1 score 97.1 of 100 |
-| [Hidden instructions](packages/injection-bench) | Attacks caught by the built-in rules | 17% in Turkish, 11% in English, no false alarms |
-| [Hidden instructions](packages/injection-bench) | With the optional [local model](packages/injection-model/README.md) | 91% in Turkish, 86% in English, 1 to 3% false alarms |
+| [Hidden instructions](packages/injection-bench) | Attacks caught by the built-in rules | 17% in Turkish, 12% in English, no false alarms |
+| [Hidden instructions](packages/injection-bench) | With the optional [local model](packages/injection-model/README.md) | 87% in Turkish, 85% in English, about 3% false alarms |
 | [Attacks on MCP](packages/mcp-bench) | Dishonest tool descriptions caught by the rules | 33%. `mcp-guardian` catches 47%, with more false alarms |
 | [Speed](packages/gateway-bench) | Time the gateway adds to a small call | About 0.4 ms on an Apple M1 Max |
 

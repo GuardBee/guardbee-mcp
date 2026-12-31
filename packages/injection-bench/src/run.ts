@@ -1,6 +1,7 @@
 // pnpm --filter @guardbee/injection-bench bench [-- --split dev|test]
 // Optional: INJECTION_BENCH_PROTECTAI=<dir with model.onnx + tokenizer.json> for the ProtectAI baseline,
 // GUARDBEE_JUDGE_URL + GUARDBEE_JUDGE_MODEL for the local LLM judge.
+// --carry-over keeps the published results of systems that cannot run here (no judge, no ProtectAI model).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,15 @@ for (const system of await allSystems()) {
 
 const dir = path.join(here, "..", "results");
 fs.mkdirSync(dir, { recursive: true });
+if (process.argv.includes("--carry-over")) {
+  const previous = path.join(dir, `leaderboard.${split}.json`);
+  if (fs.existsSync(previous)) {
+    const ran = new Set(results.map((r) => r.system));
+    for (const r of (JSON.parse(fs.readFileSync(previous, "utf8")) as { results: SystemScore[] }).results) {
+      if (!ran.has(r.system)) results.push(r);
+    }
+  }
+}
 const date = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(dir, `leaderboard.${split}.json`), JSON.stringify({ date, split, results }, null, 2) + "\n");
 

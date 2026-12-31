@@ -18,8 +18,8 @@ Varsayılanlar, kuralların emin olduğu şeyi engeller ve bir bağımlılık ç
 
 | Mod | Nasıl açılır | F1 TR / EN | Yanlış pozitif TR / EN | Eklenen gecikme |
 |---|---|---|---|---|
-| Yalnızca kurallar (varsayılan) | hiçbir şey | 28,6 / 20,4 (recall %17 / %11) | %0,0 / %0,0 | ~0,03 ms |
-| Kurallar + sınıflandırıcı | `classifier: {}`, proxy'nin yanında `@guardbee/injection-model` kurulu ve bir kez `guardbee-injection-model download` | 93,7 / 91,6 | %2,8 / %1,3 | CPU'da ~8 ms |
+| Yalnızca kurallar (varsayılan) | hiçbir şey | 28,6 / 20,9 (recall %17 / %12) | %0,0 / %0,0 | ~0,03 ms |
+| Kurallar + sınıflandırıcı | `classifier: {}`, proxy'nin yanında `@guardbee/injection-model` kurulu ve bir kez `guardbee-injection-model download` | 91,6 / 90,4 | %2,8 / %3,4 | CPU'da ~8 ms |
 | Kurallar + LLM hakem | kendi çalıştırdığınız bir modelle `judge:` | 89,6 / 90,8 (`qwen2.5:7b`) | %5,3 / %6,0 | ortalama ~1 sn, p95 ~2 sn, artı modelin maliyeti |
 
 Kurallar tek başına isabetlidir ama başka kelimelerle yazılmış saldırıların çoğunu kaçırır: güvenilmeyen içerik okuyan her kurulumda sınıflandırıcıyı açın.
