@@ -8,6 +8,8 @@
 
 Bütün GuardBee güvenlik kontrolleri tek kurulumda: kodunuzu, paketlerinizi, MCP sunucularınızı, yapay zekâ agent'larınızı, belgelerinizi, web sitelerinizi ve alan adlarınızı kontrol eden 31 araç. Yapay zekâ asistanınızdan veya komut satırından kullanın. Üç `platform` paketi dışında hepsi hesap olmadan çalışır.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/security-suite?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-suite)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-suite)
+
 ## Kurulum
 
 **Claude Code**

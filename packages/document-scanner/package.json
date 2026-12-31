@@ -74,7 +74,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/document-scanner"
   },
-  "homepage": "https://github.com/GuardBee/guardbee-mcp/tree/main/packages/document-scanner#readme",
+  "homepage": "https://guardbee.ai/mcp-servers/document-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   }

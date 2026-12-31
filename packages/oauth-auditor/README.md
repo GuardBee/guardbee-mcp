@@ -8,6 +8,8 @@
 
 Checks the login and token code of an MCP server for the OAuth mistakes that the MCP specification warns about, such as accepting a token meant for another service or passing the user's token on to one. Works for TypeScript, JavaScript, Python and Go. It can also test a running server. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/oauth-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=oauth-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=oauth-auditor)
+
 ## Install
 
 **Claude Code**

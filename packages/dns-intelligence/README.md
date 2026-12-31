@@ -8,6 +8,8 @@
 
 Checks a domain's DNS settings from the outside: can someone send email in your name, is a forgotten subdomain open to takeover, do the name servers answer correctly? You get a grade from A to F and a suggested fix for each problem. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/dns-intelligence?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dns-intelligence)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dns-intelligence)
+
 ## Install
 
 **Claude Code**

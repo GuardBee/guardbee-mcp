@@ -57,7 +57,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/prompt-leak-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-prompt-leak-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/prompt-leak-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

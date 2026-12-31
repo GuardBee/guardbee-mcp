@@ -8,6 +8,8 @@
 
 Kullanıcıya görmesi gerekenden fazlasını veren araçları ve agent'ları bulur: başka bir kullanıcının oturumu, konuşmanın tamamı, kayıtlı bütün hafıza ya da sistem prompt'u. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/context-oversharing-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=context-oversharing-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=context-oversharing-auditor)
+
 ## Kurulum
 
 **Claude Code**

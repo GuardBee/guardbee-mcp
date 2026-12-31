@@ -7,6 +7,8 @@
 
 Claude Code limitinizin neden bu kadar çabuk bittiğini bulur ve düzeltmenize yardım eder. Neden genelde uzun bir konuşmadır: Claude her mesajda konuşmanın tamamını yeniden okur. Bu araç fazla büyümüş oturumları, kullanılmayan MCP sunucularını ve unutulmuş oturumları gösterir; kullanımınızı durum satırına da koyabilir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/token-optimizer?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=token-optimizer)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=token-optimizer)
+
 ## Kurulum
 
 **Claude Code**

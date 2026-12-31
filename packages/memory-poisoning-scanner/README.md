@@ -8,6 +8,8 @@
 
 If an agent saves what a stranger writes into its long-term memory, that text can come back in a later conversation as something the agent believes. This tool finds the code that makes this possible: unchecked input going into memory, and memory going back to the model as a trusted instruction. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/memory-poisoning-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=memory-poisoning-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=memory-poisoning-scanner)
+
 ## Install
 
 **Claude Code**

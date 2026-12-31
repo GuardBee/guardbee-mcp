@@ -53,7 +53,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/a2a-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-a2a-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/a2a-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

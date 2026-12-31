@@ -8,6 +8,8 @@
 
 Bir sitenin TLS ayarlarını AI asistanınızdan ya da CI'dan kontrol edin: Sertifika geçerli mi, ne zaman bitiyor, sunucu hâlâ eski protokolleri veya zayıf şifreleri kabul ediyor mu? Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/ssl-inspector?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ssl-inspector)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ssl-inspector)
+
 ## Kurulum
 
 **Claude Code**

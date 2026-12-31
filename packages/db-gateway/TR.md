@@ -9,6 +9,8 @@
 
 Bir yapay zekâ asistanının, içindeki her şeyi görmeden veritabanınızla çalışmasını sağlar. Asistan veritabanı yerine bu gateway'e sorar. Gateway kişisel verileri maskeler, yalnızca seçtiğiniz tablolara izin verir, ne kadar okunabileceğini sınırlar ve kayıt tutar. Siz aksine karar vermedikçe salt okunurdur.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/db-gateway?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=db-gateway)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=db-gateway)
+
 ## Kurulum
 
 **1. Demo verisiyle deneyin.** Veritabanı gerekmez:

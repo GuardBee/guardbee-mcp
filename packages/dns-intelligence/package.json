@@ -52,7 +52,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/dns-intelligence"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-dns-intelligence/",
+  "homepage": "https://guardbee.ai/mcp-servers/dns-intelligence",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

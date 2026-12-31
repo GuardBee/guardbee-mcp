@@ -53,7 +53,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/oauth-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-oauth-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/oauth-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

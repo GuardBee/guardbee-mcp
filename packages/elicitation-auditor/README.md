@@ -8,6 +8,8 @@
 
 "Elicitation" is how an MCP server asks the user for something: either with a form that the MCP client can read, or by opening a web page that it cannot. This tool checks server source code for unsafe uses, such as asking for a password in a form. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/elicitation-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=elicitation-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=elicitation-auditor)
+
 ## Install
 
 **Claude Code**

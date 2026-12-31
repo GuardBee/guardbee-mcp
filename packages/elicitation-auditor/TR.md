@@ -8,6 +8,8 @@
 
 "Elicitation", bir MCP sunucusunun kullanıcıdan bilgi isteme yoludur: ya MCP istemcisinin okuyabildiği bir formla ya da okuyamadığı bir web sayfası açarak. Bu araç, sunucu kaynak kodunda bunun güvensiz kullanımlarını arar; örneğin formda parola istemek. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/elicitation-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=elicitation-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=elicitation-auditor)
+
 ## Kurulum
 
 **Claude Code**

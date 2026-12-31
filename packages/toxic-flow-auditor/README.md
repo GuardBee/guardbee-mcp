@@ -9,6 +9,8 @@
 
 Tools that are safe alone can be dangerous together. If an agent can read web pages, read your secrets and send messages, one malicious page can tell it to send your secrets out. This tool looks at a list of MCP tools, finds such combinations and gives a grade from A to F. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/toxic-flow-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=toxic-flow-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=toxic-flow-auditor)
+
 ## Install
 
 **Claude Code**

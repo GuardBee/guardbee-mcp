@@ -8,6 +8,8 @@
 
 An agent stuck in a loop can spend a lot of money before anyone notices. This tool finds LLM code with no limit on loops, retries, output length, waiting time or number of calls. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/unbounded-consumption-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=unbounded-consumption-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=unbounded-consumption-auditor)
+
 ## Install
 
 **Claude Code**

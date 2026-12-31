@@ -51,7 +51,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/mcp-server-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-server-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/server-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

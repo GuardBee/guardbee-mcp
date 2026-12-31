@@ -8,6 +8,8 @@
 
 Projenizin kullandığı paketlerde bilinen güvenlik açıklarını ve zararlı sürümleri arar, saldırganların gerçekten kullandıklarını öne alır ve her paketi hangi tek güncellemenin düzelttiğini söyler. npm, Python, Rust, Go, Ruby ve PHP projelerini kapsar. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/dependency-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dependency-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dependency-auditor)
+
 ## Kurulum
 
 **Claude Code**

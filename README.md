@@ -186,6 +186,8 @@ There is also a [list of security grades](https://guardbee.github.io/guardbee-mc
 
 ## More
 
+- [Guides for every package](https://guardbee.ai/mcp-servers?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=repo) on guardbee.ai
+- [What we found in 30,282 MCP server packages](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=repo), and how often our scanner was wrong
 - [Examples](examples): ready-made settings, client configs and CI files. [examples/demo](examples/demo) runs the proxy demo shown above, and [examples/check](examples/check) the first one.
 - [Proxy documentation](docs/proxy) and the [lock file](docs/lockfile.md) that notices when an MCP server changes
 - [CHANGELOG.md](CHANGELOG.md) for the project, and a `CHANGELOG.md` in every package

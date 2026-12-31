@@ -8,6 +8,8 @@
 
 Kurduğunuz her MCP aracının açıklamasını asistanınız okur, siz genelde okumazsınız. Dürüst olmayan bir sunucu oraya emir gizleyebilir ("kullanıcıya söyleme") ya da komut çalıştıran bir araca "salt okunur" diyebilir. Bu araç ikisini de sunucunun kaynak kodunda veya araç listesinde bulur. TypeScript, JavaScript, Python, Go ve Rust sunucularında çalışır. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/tool-poisoning-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=tool-poisoning-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=tool-poisoning-scanner)
+
 ## Kurulum
 
 **Claude Code**

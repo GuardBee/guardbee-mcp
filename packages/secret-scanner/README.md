@@ -8,6 +8,8 @@
 
 Finds API keys, passwords and private keys left in your files, in your Git history, or in the chat logs that coding agents keep on your computer. Values are masked in every report. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/secret-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=secret-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=secret-scanner)
+
 ## Install
 
 **Claude Code**

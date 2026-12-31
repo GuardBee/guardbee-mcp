@@ -8,6 +8,8 @@
 
 Finds common security mistakes in code that calls an LLM: running the model's answer as code, shipping an AI key to the browser, putting personal data in a prompt, or giving an agent a shell. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/ai-code-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ai-code-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ai-code-scanner)
+
 ## Install
 
 **Claude Code**

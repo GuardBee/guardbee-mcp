@@ -8,6 +8,8 @@
 
 Finds personal data and passwords inside PDFs, scans, screenshots and photos before you give them to an AI. It reads the text in a PDF directly and uses text recognition (OCR, Turkish and English) for images and scanned pages. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/document-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=document-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=document-scanner)
+
 ## Install
 
 **Claude Code**

@@ -8,6 +8,8 @@
 
 LLM çağıran koddaki yaygın güvenlik hatalarını bulur: modelin yanıtını kod olarak çalıştırmak, AI anahtarını tarayıcıya göndermek, prompt'a kişisel veri koymak ya da bir agent'a kabuk erişimi vermek. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/ai-code-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ai-code-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ai-code-scanner)
+
 ## Kurulum
 
 **Claude Code**

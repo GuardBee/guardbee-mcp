@@ -8,6 +8,8 @@
 
 Bir MCP sunucusu kurmayı mı düşünüyorsunuz, yoksa kendiniz mi yazıyorsunuz? Bu araç sunucunun kaynak kodunu okur ve modelden gelen girdinin tehlikeli bir yere ulaştığı noktaları bildirir: kabuk, veritabanı sorgusu, dosya yolu veya web isteği. TypeScript, JavaScript, Python ve Go sunucularında çalışır. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/server-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=server-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=server-auditor)
+
 ## Kurulum
 
 **Claude Code**

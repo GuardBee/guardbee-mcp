@@ -8,6 +8,8 @@
 
 Thinking of installing an MCP server, or writing one? This tool reads its source code and reports where input from the model reaches something dangerous: a shell, a database query, a file path or a web request. Works for TypeScript, JavaScript, Python and Go servers. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/server-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=server-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=server-auditor)
+
 ## Install
 
 **Claude Code**

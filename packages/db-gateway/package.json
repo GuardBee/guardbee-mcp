@@ -10,7 +10,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/db-gateway"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-db-gateway/",
+  "homepage": "https://guardbee.ai/mcp-servers/db-gateway",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

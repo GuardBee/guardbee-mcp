@@ -8,6 +8,8 @@
 
 Compares a prompt, a tool call or any other text with more than 800 known attacks on AI agents, and names each one it matches. The rules come from the open [Agent Threat Rules](https://github.com/Agent-Threat-Rule/agent-threat-rules) (ATR) project, plus five from GuardBee for Turkish and Chinese attacks and national ID numbers. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/threat-rules?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=threat-rules)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=threat-rules)
+
 ## Install
 
 **Claude Code**

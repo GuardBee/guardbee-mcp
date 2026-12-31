@@ -56,7 +56,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/context-oversharing-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-context-oversharing-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/context-oversharing-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

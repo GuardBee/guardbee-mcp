@@ -61,7 +61,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/threat-rules"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-threat-rules/",
+  "homepage": "https://guardbee.ai/mcp-servers/threat-rules",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

@@ -8,6 +8,8 @@
 
 Shows how much of your source code, keys and internal details someone can pull out of the app you ship. Point it at your own build: a website, an Android or iOS app, an Electron or desktop program, a game. You get a grade from A to F and a fix for each problem. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/reverse-shield?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=reverse-shield)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=reverse-shield)
+
 ## Install
 
 **Claude Code**

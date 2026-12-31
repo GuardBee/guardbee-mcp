@@ -8,6 +8,8 @@
 
 Stops passwords, API keys and personal data from reaching an AI provider by accident. Use it to check saved prompts, or run it as a small proxy between your app and the AI service that logs, masks or blocks such data as it is sent. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/prompt-leak-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=prompt-leak-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=prompt-leak-scanner)
+
 ## Install
 
 **Claude Code**

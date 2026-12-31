@@ -8,6 +8,8 @@
 
 In a multi-agent system, an agent with only harmless tools can still run a shell command if it may delegate to an agent that has one. This tool reads your LangGraph, CrewAI or AutoGen (Python) code, maps which agent can reach which tool, and reports the dangerous paths. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/agent-graph-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=agent-graph-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=agent-graph-auditor)
+
 ## Install
 
 **Claude Code**

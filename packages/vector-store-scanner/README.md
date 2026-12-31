@@ -8,6 +8,8 @@
 
 AI apps often keep company documents in a vector database, and those databases are easy to leave open. This tool connects to yours without a password and reports what a stranger could read. Works with Weaviate, Qdrant, Chroma, Elasticsearch, OpenSearch, Redis and PostgreSQL (pgvector). Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/vector-store-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=vector-store-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=vector-store-scanner)
+
 ## Install
 
 **Claude Code**

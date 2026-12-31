@@ -8,6 +8,8 @@
 
 All GuardBee security checks in one install: 31 tools for checking your code, packages, MCP servers, AI agents, documents, websites and domains. Use them from your AI assistant or the command line. Everything except the three `platform` packages works without an account.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/security-suite?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-suite)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-suite)
+
 ## Install
 
 **Claude Code**

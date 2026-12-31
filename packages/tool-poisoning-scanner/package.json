@@ -55,7 +55,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/tool-poisoning-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-tool-poisoning-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/tool-poisoning-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

@@ -52,7 +52,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/claude-usage-guard"
   },
-  "homepage": "https://github.com/GuardBee/guardbee-mcp/tree/main/packages/claude-usage-guard#readme",
+  "homepage": "https://guardbee.ai/mcp-servers/claude-usage-guard",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

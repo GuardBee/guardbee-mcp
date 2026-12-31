@@ -64,7 +64,7 @@ a { color: inherit; }
 <body>
 <main>
 <h1>GuardBee MCP Index</h1>
-<p class="lead">A–F trust grades for the servers in the official MCP Registry, rebuilt weekly from their published packages. <a href="RUBRIC.md">How grades are made</a> · <a href="index/v1.json">JSON</a> · <a href="https://github.com/GuardBee/guardbee-mcp/tree/main/packages/mcp-index#disputes-and-opt-out">Dispute or opt out</a></p>
+<p class="lead">A–F trust grades for the servers in the official MCP Registry, rebuilt weekly from their published packages. <a href="RUBRIC.md">How grades are made</a> · <a href="index/v1.json">JSON</a> · <a href="https://github.com/GuardBee/guardbee-mcp/tree/main/packages/mcp-index#disputes-and-opt-out">Dispute or opt out</a> · <a href="https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=mcp-index&amp;utm_medium=referral">What we found (2026 report)</a></p>
 <input id="q" type="search" placeholder="Search by server or package name" autocomplete="off">
 <div class="stats" id="stats">Loading…</div>
 <table><thead><tr><th>Grade</th><th>Server</th><th>Why</th></tr></thead><tbody id="rows"></tbody></table>

@@ -52,7 +52,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/llm-redteam"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-llm-red-team/",
+  "homepage": "https://guardbee.ai/mcp-servers/llm-redteam",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

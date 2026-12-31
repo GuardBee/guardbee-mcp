@@ -52,7 +52,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/slopsquat-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-slopsquat-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/slopsquat-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

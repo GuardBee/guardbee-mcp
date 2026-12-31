@@ -8,6 +8,8 @@
 
 Bir prompt'u, araç çağrısını veya başka bir metni, yapay zekâ agent'larına yönelik 800'den fazla bilinen saldırıyla karşılaştırır ve eşleşen her birinin adını verir. Kurallar açık [Agent Threat Rules](https://github.com/Agent-Threat-Rule/agent-threat-rules) (ATR) projesinden gelir; GuardBee de Türkçe ve Çince saldırılar ile kimlik numaraları için beş kural ekler. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/threat-rules?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=threat-rules)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=threat-rules)
+
 ## Kurulum
 
 **Claude Code**

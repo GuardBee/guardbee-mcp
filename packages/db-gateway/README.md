@@ -9,6 +9,8 @@
 
 Lets an AI assistant work with your database without seeing everything in it. Your assistant asks this gateway instead of the database. The gateway masks personal data, allows only the tables you choose, limits how much can be read and keeps a log. It is read-only unless you decide otherwise.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/db-gateway?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=db-gateway)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=db-gateway)
+
 ## Install
 
 **1. Try it with demo data.** No database needed:

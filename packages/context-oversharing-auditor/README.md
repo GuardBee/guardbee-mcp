@@ -8,6 +8,8 @@
 
 Finds tools and agents that hand out more than the current user should see: another user's session, the whole conversation, every stored memory, or the system prompt. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/context-oversharing-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=context-oversharing-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=context-oversharing-auditor)
+
 ## Install
 
 **Claude Code**

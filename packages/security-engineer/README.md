@@ -8,6 +8,8 @@
 
 Connects your coding agent to the findings of GuardBee AI Security Engineer. The agent reads a finding, finds the right config file in your repository, prepares the fix for you to approve, and after you deploy asks GuardBee to check the live site again. Needs a GuardBee account.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/security-engineer?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-engineer)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-engineer)
+
 ## Install
 
 In GuardBee, open **Developers → API keys** and create a key with the `remediations.read` and `remediations.write` scopes.

@@ -8,6 +8,8 @@
 
 Yapay zekâ uygulamaları şirket belgelerini çoğu zaman bir vektör veritabanında tutar ve bu veritabanları kolayca açık unutulur. Bu araç sizinkine parolasız bağlanır ve yabancı birinin neleri okuyabileceğini bildirir. Weaviate, Qdrant, Chroma, Elasticsearch, OpenSearch, Redis ve PostgreSQL (pgvector) ile çalışır. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/vector-store-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=vector-store-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=vector-store-scanner)
+
 ## Kurulum
 
 **Claude Code**

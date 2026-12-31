@@ -78,7 +78,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/security-suite"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-security-suite/",
+  "homepage": "https://guardbee.ai/mcp-servers/security-suite",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

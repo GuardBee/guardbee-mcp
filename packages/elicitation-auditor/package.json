@@ -51,7 +51,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/elicitation-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-elicitation-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/elicitation-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

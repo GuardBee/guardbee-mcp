@@ -8,6 +8,8 @@
 
 Bir MCP sunucusunun giriş ve token kodunda, MCP şartnamesinin uyardığı OAuth hatalarını arar: başka bir servis için verilmiş token'ı kabul etmek ya da kullanıcının token'ını başka bir servise iletmek gibi. TypeScript, JavaScript, Python ve Go ile çalışır. Çalışan bir sunucuyu da test edebilir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/oauth-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=oauth-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=oauth-auditor)
+
 ## Kurulum
 
 **Claude Code**

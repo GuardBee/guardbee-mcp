@@ -8,6 +8,8 @@
 
 You approve an MCP server once, but it can change its tools afterwards without telling you. This is called a rug pull. This tool remembers what a server's tools looked like when you trusted it and shows you exactly what has changed since. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/rug-pull-detector?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=rug-pull-detector)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=rug-pull-detector)
+
 ## Install
 
 **Claude Code**

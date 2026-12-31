@@ -8,6 +8,8 @@
 
 MCP sunucularının bilgisayarınızda veya projenizde nasıl ayarlandığını kontrol eder: hangi paketleri çalıştırdıklarını, ayar dosyasında parola yazılı olup olmadığını ve bir sunucunun size sormadan iş yapıp yapamadığını. Claude, Cursor, VS Code ve diğer uygulamalar için kurulu bütün MCP sunucularını listeleyebilir, biri değiştiğinde de uyarabilir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/config-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=config-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=config-auditor)
+
 ## Kurulum
 
 **Claude Code**

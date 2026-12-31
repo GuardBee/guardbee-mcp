@@ -8,6 +8,8 @@
 
 Kodlama agent'ınızı GuardBee AI Security Engineer bulgularına bağlar. Agent bulguyu okur, deponuzdaki doğru ayar dosyasını bulur, düzeltmeyi onayınıza hazırlar ve siz yayına aldıktan sonra GuardBee'den canlı siteyi yeniden kontrol etmesini ister. GuardBee hesabı gerekir.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/security-engineer?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-engineer)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-engineer)
+
 ## Kurulum
 
 GuardBee'de **Developers → API keys** sayfasını açın ve `remediations.read` ile `remediations.write` yetkilerine sahip bir anahtar oluşturun.

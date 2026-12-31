@@ -8,6 +8,8 @@
 
 AI coding assistants sometimes suggest packages that do not exist. Attackers register those invented names and wait for someone to install them, which is called slopsquatting. This tool looks up every package in your project on npm or PyPI and reports names that do not exist or appeared only recently. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/slopsquat-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=slopsquat-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=slopsquat-scanner)
+
 ## Install
 
 **Claude Code**

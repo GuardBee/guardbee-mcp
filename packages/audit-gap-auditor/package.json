@@ -53,7 +53,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/audit-gap-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-audit-gap-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/audit-gap-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

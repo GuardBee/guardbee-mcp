@@ -54,7 +54,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/rug-pull-detector"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-rug-pull-detector/",
+  "homepage": "https://guardbee.ai/mcp-servers/rug-pull-detector",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

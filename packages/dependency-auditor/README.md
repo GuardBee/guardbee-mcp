@@ -8,6 +8,8 @@
 
 Checks the packages your project uses for known security holes and malicious releases, puts the ones attackers really use first, and tells you which single upgrade fixes each package. Covers npm, Python, Rust, Go, Ruby and PHP projects. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/dependency-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dependency-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dependency-auditor)
+
 ## Install
 
 **Claude Code**

@@ -8,6 +8,8 @@
 
 If an MCP server is misused, can you find out afterwards which tool ran, for whom, and what happened? This tool checks an MCP server's source code for missing tool logs, and for logs that record too much, such as full arguments with secrets in them. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/audit-gap-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=audit-gap-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=audit-gap-auditor)
+
 ## Install
 
 **Claude Code**

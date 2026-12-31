@@ -8,6 +8,8 @@
 
 Check a site's TLS setup from your AI assistant or your CI: is the certificate valid, when does it expire, and does the server still accept old protocols or weak ciphers? Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/ssl-inspector?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ssl-inspector)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=ssl-inspector)
+
 ## Install
 
 **Claude Code**

@@ -8,6 +8,8 @@
 
 Yayımladığınız uygulamadan birinin ne kadar kaynak kod, anahtar ve iç bilgi çıkarabileceğini gösterir. Kendi derlemenize yönlendirin: web sitesi, Android veya iOS uygulaması, Electron ya da masaüstü programı, oyun. A'dan F'ye bir not ve her sorun için düzeltme alırsınız. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/reverse-shield?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=reverse-shield)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=reverse-shield)
+
 ## Kurulum
 
 **Claude Code**
