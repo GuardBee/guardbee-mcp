@@ -1,5 +1,11 @@
 # @guardbee/mcp-compliance-checker
 
+## 0.6.0
+
+### Minor Changes
+
+- [#446](https://github.com/GuardBee/guardbee-mcp/pull/446) [`f51df5e`](https://github.com/GuardBee/guardbee-mcp/commit/f51df5eff4cbb74a50ddfdd8c8606e722fe4e2c2) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: `analyze_privacy_policy` no longer connects to loopback, private, link-local (cloud metadata), unspecified or reserved addresses (SSRF, CWE-918). The address you give, every redirect, and the privacy policy link found on the page are checked against the address the socket connects to, so DNS rebinding cannot slip a different one in. Pages over 5 MB are refused. To check an internal site, set `GUARDBEE_COMPLIANCE_ALLOW_PRIVATE=1`; link-local addresses stay refused. Thanks to [TianYu-0829](https://github.com/TianYu-0829) for the report ([#441](https://github.com/GuardBee/guardbee-mcp/issues/441), [#442](https://github.com/GuardBee/guardbee-mcp/issues/442)).
+
 ## 0.5.2
 
 ### Patch Changes

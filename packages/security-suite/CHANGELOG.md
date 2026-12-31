@@ -1,5 +1,12 @@
 # @guardbee/security-suite
 
+## 0.10.9
+
+### Patch Changes
+
+- Updated dependencies [[`f51df5e`](https://github.com/GuardBee/guardbee-mcp/commit/f51df5eff4cbb74a50ddfdd8c8606e722fe4e2c2)]:
+  - @guardbee/mcp-compliance-checker@0.6.0
+
 ## 0.10.8
 
 ### Patch Changes
