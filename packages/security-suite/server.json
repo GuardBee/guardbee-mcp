@@ -7,12 +7,12 @@
     "source": "github",
     "subfolder": "packages/security-suite"
   },
-  "version": "0.10.7",
+  "version": "0.10.8",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@guardbee/security-suite",
-      "version": "0.10.7",
+      "version": "0.10.8",
       "transport": {
         "type": "stdio"
       },
