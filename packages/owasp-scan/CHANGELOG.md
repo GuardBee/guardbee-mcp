@@ -1,5 +1,24 @@
 # @guardbee/mcp-owasp-scan
 
+## 0.8.8
+
+### Patch Changes
+
+- [#444](https://github.com/GuardBee/guardbee-mcp/pull/444) [`9e64f6c`](https://github.com/GuardBee/guardbee-mcp/commit/9e64f6c8cba7ec880ef00c32db78dcfa7d334044) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Link each package page to its guide on guardbee.ai, and point `homepage` at the current address.
+- Updated dependencies [[`9e64f6c`](https://github.com/GuardBee/guardbee-mcp/commit/9e64f6c8cba7ec880ef00c32db78dcfa7d334044)]:
+  - @guardbee/mcp-audit-gap-auditor@0.5.2
+  - @guardbee/mcp-context-oversharing-auditor@0.5.2
+  - @guardbee/mcp-dependency-auditor@0.9.2
+  - @guardbee/mcp-config-auditor@0.17.3
+  - @guardbee/mcp-server-auditor@0.7.1
+  - @guardbee/mcp-oauth-auditor@0.7.1
+  - @guardbee/mcp-prompt-injection-scanner@1.3.2
+  - @guardbee/mcp-rug-pull-detector@0.8.2
+  - @guardbee/mcp-secret-scanner@1.5.1
+  - @guardbee/mcp-slopsquat-scanner@0.4.2
+  - @guardbee/mcp-tool-poisoning-scanner@0.9.1
+  - @guardbee/mcp-toxic-flow-auditor@1.2.2
+
 ## 0.8.7
 
 ### Patch Changes

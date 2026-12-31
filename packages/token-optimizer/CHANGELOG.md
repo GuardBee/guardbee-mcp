@@ -1,5 +1,13 @@
 # @guardbee/mcp-token-optimizer
 
+## 0.4.2
+
+### Patch Changes
+
+- [#444](https://github.com/GuardBee/guardbee-mcp/pull/444) [`9e64f6c`](https://github.com/GuardBee/guardbee-mcp/commit/9e64f6c8cba7ec880ef00c32db78dcfa7d334044) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Link each package page to its guide on guardbee.ai, and point `homepage` at the current address.
+- Updated dependencies [[`9e64f6c`](https://github.com/GuardBee/guardbee-mcp/commit/9e64f6c8cba7ec880ef00c32db78dcfa7d334044)]:
+  - @guardbee/mcp-claude-usage-guard@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes
