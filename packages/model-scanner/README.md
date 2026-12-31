@@ -8,6 +8,8 @@
 
 Some AI model files can run code on your computer the moment you load them. This tool checks model files for that and other traps **without loading them**: files on your disk, or a whole Hugging Face repository before you use it. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/model-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=model-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=model-scanner)
+
 ## Install
 
 **Claude Code**

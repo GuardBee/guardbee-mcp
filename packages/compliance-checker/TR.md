@@ -8,6 +8,8 @@
 
 Bir web sitesini KVKK, GDPR (AB) ve CCPA (Kaliforniya) açısından kontrol etmenize yardım eder. Beş aracından üçü hesap olmadan ücretsizdir: gizlilik politikasını inceler, her yasanın ne istediğini listeler ve yasaları karşılaştırır. Diğer ikisi web sitesini tarar ve GuardBee API anahtarı ister.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/compliance-checker?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=compliance-checker)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=compliance-checker)
+
 ## Kurulum
 
 Yalnızca ücretsiz araçları kullanacaksanız anahtarı yazmayın. Tarama araçları için [app.guardbee.ai/developers](https://app.guardbee.ai/developers) adresinde bir anahtar oluşturun.

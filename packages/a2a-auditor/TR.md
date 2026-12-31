@@ -9,6 +9,8 @@
 
 Agent2Agent (A2A), AI agent'ların ağ üzerinden birbirini çağırmasını sağlar. Bu araç, TypeScript veya Python ile yazılmış bir A2A agent'ının kaynak kodunda onu savunmasız bırakan üç hatayı arar: kimlik doğrulamanın olmaması, kontrol edilmeden çağrılan webhook adresleri ve herkese açık Agent Card içindeki gizli bilgiler. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/a2a-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=a2a-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=a2a-auditor)
+
 ## Kurulum
 
 **Claude Code**

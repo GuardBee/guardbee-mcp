@@ -56,7 +56,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/dependency-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-dependency-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/dependency-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

@@ -8,6 +8,8 @@
 
 Bir alan adının DNS ayarlarını dışarıdan kontrol eder: Biri sizin adınıza e-posta gönderebilir mi, unutulmuş bir alt alan adı ele geçirilebilir mi, ad sunucuları doğru yanıt veriyor mu? A'dan F'ye bir not ve her sorun için düzeltme önerisi alırsınız. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/dns-intelligence?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dns-intelligence)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=dns-intelligence)
+
 ## Kurulum
 
 **Claude Code**

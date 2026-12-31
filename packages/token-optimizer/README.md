@@ -7,6 +7,8 @@
 
 Finds out why your Claude Code limit runs out so fast, and helps you fix it. The usual reason is a long conversation: Claude reads all of it again with every message. This tool points out sessions that have grown too large, unused MCP servers and forgotten sessions, and can put your usage in the status line. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/token-optimizer?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=token-optimizer)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=token-optimizer)
+
 ## Install
 
 **Claude Code**

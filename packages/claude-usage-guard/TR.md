@@ -7,6 +7,8 @@
 
 Claude planınızın limitinin nereye gittiğini gösterir ve onu bu bilgisayar dışında bir şey kullanıyorsa haber verir. 5 saatlik ve 7 günlük limitinizi, hesabınıza giriş yapmış bütün cihazlar ve uygulamalar paylaşır; unutulmuş bir script ya da paylaşılan bir hesap, siz fark etmeden limiti bitirebilir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/claude-usage-guard?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=claude-usage-guard)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=claude-usage-guard)
+
 ## Kurulum
 
 **Claude Code**

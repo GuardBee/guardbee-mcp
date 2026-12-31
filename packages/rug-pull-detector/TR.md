@@ -8,6 +8,8 @@
 
 Bir MCP sunucusunu bir kez onaylarsınız, ama sunucu araçlarını sonradan size söylemeden değiştirebilir. Buna rug pull denir. Bu araç, güvendiğiniz andaki araç tanımlarını hatırlar ve o günden beri tam olarak neyin değiştiğini gösterir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/rug-pull-detector?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=rug-pull-detector)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=rug-pull-detector)
+
 ## Kurulum
 
 **Claude Code**

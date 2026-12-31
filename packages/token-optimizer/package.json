@@ -53,7 +53,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/token-optimizer"
   },
-  "homepage": "https://github.com/GuardBee/guardbee-mcp/tree/main/packages/token-optimizer#readme",
+  "homepage": "https://guardbee.ai/mcp-servers/token-optimizer",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

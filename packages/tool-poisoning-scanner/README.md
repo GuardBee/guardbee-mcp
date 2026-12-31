@@ -8,6 +8,8 @@
 
 Your assistant reads the description of every MCP tool you install, and you usually do not. A dishonest server can hide orders there ("don't tell the user") or call a tool "read-only" when it runs commands. This tool finds both in a server's source code or tool list. Works for TypeScript, JavaScript, Python, Go and Rust servers. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/tool-poisoning-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=tool-poisoning-scanner)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=tool-poisoning-scanner)
+
 ## Install
 
 **Claude Code**

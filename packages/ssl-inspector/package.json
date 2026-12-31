@@ -51,7 +51,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/ssl-inspector"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-ssl-inspector/",
+  "homepage": "https://guardbee.ai/mcp-servers/ssl-inspector",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

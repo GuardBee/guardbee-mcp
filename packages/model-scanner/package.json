@@ -57,7 +57,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/model-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-model-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/model-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

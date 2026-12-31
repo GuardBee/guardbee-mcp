@@ -7,6 +7,8 @@
 
 Shows where your Claude plan limit goes, and tells you when something other than this computer is using it. Your 5-hour and 7-day limits are shared by every device and app signed in to your account, so a forgotten script or a shared login can use them up without you noticing. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/claude-usage-guard?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=claude-usage-guard)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=claude-usage-guard)
+
 ## Install
 
 **Claude Code**

@@ -8,6 +8,8 @@
 
 Parolaların, API anahtarlarının ve kişisel verilerin yanlışlıkla bir yapay zekâ sağlayıcısına gitmesini önler. Kayıtlı prompt'ları kontrol etmek için kullanın ya da uygulamanızla yapay zekâ servisi arasında küçük bir proxy olarak çalıştırın; bu tür verileri gönderilirken kaydeder, maskeler veya engeller. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/prompt-leak-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=prompt-leak-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=prompt-leak-scanner)
+
 ## Kurulum
 
 **Claude Code**

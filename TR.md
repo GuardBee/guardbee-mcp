@@ -186,6 +186,8 @@ Resmi MCP Registry'deki sunucular için bir [güvenlik notu listesi](https://gua
 
 ## Daha fazlası
 
+- guardbee.ai'de [her paketin rehberi](https://guardbee.ai/tr/mcp-servers?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=repo)
+- [30.282 MCP sunucu paketinde ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=repo) ve tarayıcımız ne sıklıkla yanıldı
 - [Örnekler](examples): hazır ayarlar, istemci ayarları ve CI dosyaları. Yukarıdaki proxy demosunu [examples/demo](examples/demo), ilk kontrolü [examples/check](examples/check) çalıştırır.
 - [Proxy belgeleri](docs/proxy/tr) ve bir MCP sunucusu değişince haber veren [kilit dosyası](docs/lockfile.md) (İngilizce)
 - Proje için [CHANGELOG.md](CHANGELOG.md), ayrıca her paketin kendi `CHANGELOG.md` dosyası

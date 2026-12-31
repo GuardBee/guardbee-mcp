@@ -56,7 +56,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/prompt-injection-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-prompt-injection-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/prompt-injection-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

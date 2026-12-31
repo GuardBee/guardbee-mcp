@@ -52,7 +52,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/compliance-checker"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-compliance-checker/",
+  "homepage": "https://guardbee.ai/mcp-servers/compliance-checker",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

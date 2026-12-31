@@ -8,6 +8,8 @@
 
 Bir agent, yabancı birinin yazdığını uzun süreli hafızasına kaydederse o metin sonraki bir konuşmada agent'ın doğru bildiği bir şey olarak geri dönebilir. Bu araç buna yol açan kodu bulur: hafızaya giren kontrolsüz girdi ve hafızadan modele güvenilir talimat gibi verilen içerik. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/memory-poisoning-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=memory-poisoning-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=memory-poisoning-scanner)
+
 ## Kurulum
 
 **Claude Code**

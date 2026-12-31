@@ -72,7 +72,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/owasp-scan"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-owasp-scan/",
+  "homepage": "https://guardbee.ai/mcp-servers/owasp-scan",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

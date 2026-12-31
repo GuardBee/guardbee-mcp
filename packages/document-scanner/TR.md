@@ -8,6 +8,8 @@
 
 PDF'lerdeki, taranmış sayfalardaki, ekran görüntülerindeki ve fotoğraflardaki kişisel verileri ve parolaları, bunları bir yapay zekâya vermeden önce bulur. PDF'teki metni doğrudan okur; görseller ve taranmış sayfalar için metin tanıma (OCR, Türkçe ve İngilizce) kullanır. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/document-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=document-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=document-scanner)
+
 ## Kurulum
 
 **Claude Code**

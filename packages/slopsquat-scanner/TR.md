@@ -8,6 +8,8 @@
 
 Yapay zekâ kodlama asistanları bazen var olmayan paketler önerir. Saldırganlar bu uydurma adları kaydedip birinin kurmasını bekler; buna slopsquatting denir. Bu araç projenizdeki her paketi npm veya PyPI üzerinde arar, var olmayan ya da çok yeni olan adları bildirir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/slopsquat-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=slopsquat-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=slopsquat-scanner)
+
 ## Kurulum
 
 **Claude Code**

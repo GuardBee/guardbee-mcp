@@ -50,7 +50,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/ai-code-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-ai-code-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/ai-code-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

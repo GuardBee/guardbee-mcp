@@ -8,6 +8,8 @@
 
 Bazı yapay zekâ model dosyaları, yüklendikleri anda bilgisayarınızda kod çalıştırabilir. Bu araç model dosyalarını bunun ve başka tuzakların bulunup bulunmadığını görmek için **yüklemeden** kontrol eder: diskinizdeki dosyaları ya da kullanmadan önce bütün bir Hugging Face deposunu. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/model-scanner?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=model-scanner)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=model-scanner)
+
 ## Kurulum
 
 **Claude Code**

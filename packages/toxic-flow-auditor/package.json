@@ -60,7 +60,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/toxic-flow-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-toxic-flow-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/toxic-flow-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

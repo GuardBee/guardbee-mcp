@@ -8,6 +8,8 @@
 
 Bir MCP sunucusunu, en yaygın MCP güvenlik risklerinin listesi olan [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/)'a göre kontrol eder ve A'dan F'ye not verir. Birkaç GuardBee tarayıcısını tek seferde çalıştırır. Kaynak kodu, çalışan bir sunucuyu veya bilgisayarınızda kurulu bütün MCP sunucularını kontrol edebilirsiniz. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/owasp-scan?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=owasp-scan)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=owasp-scan)
+
 ## Kurulum
 
 **Claude Code**

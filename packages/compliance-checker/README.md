@@ -8,6 +8,8 @@
 
 Helps you check a website against the privacy laws KVKK (Turkey), GDPR (EU) and CCPA (California). Three of its five tools are free to use without an account: they review a privacy policy, list what each law requires and compare the laws. The other two scan a website and need a GuardBee API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/compliance-checker?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=compliance-checker)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=compliance-checker)
+
 ## Install
 
 To use only the free tools, leave the key out. For the scanning tools, create one at [app.guardbee.ai/developers](https://app.guardbee.ai/developers).

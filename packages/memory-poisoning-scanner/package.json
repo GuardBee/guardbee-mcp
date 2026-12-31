@@ -52,7 +52,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/memory-poisoning-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-memory-poisoning-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/memory-poisoning-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

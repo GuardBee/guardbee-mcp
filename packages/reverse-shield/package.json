@@ -58,6 +58,7 @@
     "devtools"
   ],
   "license": "MIT",
+  "homepage": "https://guardbee.ai/mcp-servers/reverse-shield",
   "repository": {
     "type": "git",
     "url": "https://github.com/GuardBee/guardbee-mcp.git",

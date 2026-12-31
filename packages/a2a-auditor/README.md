@@ -9,6 +9,8 @@
 
 Agent2Agent (A2A) lets AI agents call each other over the network. This tool checks the source code of an A2A agent, in TypeScript or Python, for three mistakes that leave it open: no authentication, webhook addresses that are fetched without a check, and secrets in the public Agent Card. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/a2a-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=a2a-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=a2a-auditor)
+
 ## Install
 
 **Claude Code**

@@ -63,7 +63,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/secret-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-secret-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/secret-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

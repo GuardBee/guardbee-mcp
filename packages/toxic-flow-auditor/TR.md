@@ -9,6 +9,8 @@
 
 Tek başına güvenli olan araçlar birlikteyken tehlikeli olabilir. Bir agent web sayfalarını okuyabiliyor, gizli bilgilerinize ulaşabiliyor ve mesaj gönderebiliyorsa kötü niyetli tek bir sayfa ona bu bilgileri dışarı göndertebilir. Bu araç bir MCP araç listesini inceler, böyle birleşimleri bulur ve A'dan F'ye not verir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/toxic-flow-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=toxic-flow-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=toxic-flow-auditor)
+
 ## Kurulum
 
 **Claude Code**

@@ -8,6 +8,8 @@
 
 Çok agent'lı bir sistemde yalnızca zararsız araçları olan bir agent, kabuk aracı olan başka bir agent'a iş devredebiliyorsa yine de komut çalıştırabilir. Bu araç LangGraph, CrewAI veya AutoGen (Python) kodunuzu okur, hangi agent'ın hangi araca ulaşabildiğini çıkarır ve tehlikeli yolları bildirir. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/agent-graph-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=agent-graph-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=agent-graph-auditor)
+
 ## Kurulum
 
 **Claude Code**

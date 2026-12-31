@@ -18,6 +18,8 @@ AI app  ──►  GuardBee  ──►  your MCP servers
                 └─ keeps a log
 ```
 
+**[Product page](https://guardbee.ai/products/mcp-security-gateway?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-proxy)** · [Guide](https://guardbee.ai/mcp-servers/security-proxy?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-proxy) · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-proxy)
+
 ## Install
 
 Move the MCP servers you already use behind GuardBee with one command:

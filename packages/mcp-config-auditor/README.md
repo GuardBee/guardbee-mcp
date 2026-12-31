@@ -8,6 +8,8 @@
 
 Checks how MCP servers are set up on your computer or in your project: which packages they run, whether passwords are written in the config, and whether a server may act without asking you. It can also list every MCP server installed for Claude, Cursor, VS Code and other apps, and warn you when one changes. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/config-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=config-auditor)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=config-auditor)
+
 ## Install
 
 **Claude Code**

@@ -42,7 +42,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/security-engineer"
   },
-  "homepage": "https://guardbee.ai",
+  "homepage": "https://guardbee.ai/mcp-servers/security-engineer",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

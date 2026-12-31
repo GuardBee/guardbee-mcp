@@ -8,6 +8,8 @@
 
 Checks an MCP server against the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/), the list of the most common MCP security risks, and gives it a grade from A to F. It runs several GuardBee scanners in one go. You can check source code, a running server, or every MCP server installed on your computer. Runs on your machine, needs no account or API key.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/owasp-scan?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=owasp-scan)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=owasp-scan)
+
 ## Install
 
 **Claude Code**

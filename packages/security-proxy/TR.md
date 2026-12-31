@@ -18,6 +18,8 @@ Yapay zekâ uygulaması  ──►  GuardBee  ──►  MCP sunucularınız
                                └─ kayıt tutar
 ```
 
+**[Ürün sayfası](https://guardbee.ai/tr/products/mcp-security-gateway?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-proxy)** · [Rehber](https://guardbee.ai/tr/mcp-servers/security-proxy?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-proxy) · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=security-proxy)
+
 ## Kurulum
 
 Zaten kullandığınız MCP sunucularını tek komutla GuardBee'nin arkasına alın:

@@ -8,6 +8,8 @@
 
 Bir MCP sunucusu kötüye kullanılırsa hangi aracın kim için çalıştığını ve ne olduğunu sonradan bulabilir misiniz? Bu araç, MCP sunucusunun kaynak kodunda eksik araç kayıtlarını ve gereğinden fazlasını yazan kayıtları arar; örneğin içinde gizli bilgi bulunan argümanların tamamını. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/audit-gap-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=audit-gap-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=audit-gap-auditor)
+
 ## Kurulum
 
 **Claude Code**

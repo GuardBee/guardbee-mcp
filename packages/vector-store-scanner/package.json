@@ -51,7 +51,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/vector-store-scanner"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-vector-store-scanner/",
+  "homepage": "https://guardbee.ai/mcp-servers/vector-store-scanner",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

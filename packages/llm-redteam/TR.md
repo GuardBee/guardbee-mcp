@@ -8,6 +8,8 @@
 
 Sohbet botunuzun kurallarından vazgeçirilip geçirilemeyeceğini test eder. Çalıştırdığınız bir bota veya modele bilinen 12 hileyi gönderir ve hangilerinin işe yaradığını bildirir. Hileler hiçbir zaman zararlı içerik istemez: her biri bottan rastgele bir kodu tekrarlamasını ister ve yanıtta bu kodun görülmesi hilenin işe yaradığını kanıtlar. GuardBee hesabı gerekmez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/llm-redteam?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=llm-redteam)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=llm-redteam)
+
 ## Kurulum
 
 **Claude Code**

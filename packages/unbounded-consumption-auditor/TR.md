@@ -8,6 +8,8 @@
 
 Döngüye giren bir agent, kimse fark etmeden ciddi para harcayabilir. Bu araç; döngü, yeniden deneme, çıktı uzunluğu, bekleme süresi veya çağrı sayısı için sınır konmamış LLM kodunu bulur. Kendi makinenizde çalışır, hesap ya da API anahtarı istemez.
 
+**[guardbee.ai'de rehber](https://guardbee.ai/tr/mcp-servers/unbounded-consumption-auditor?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=unbounded-consumption-auditor)** · [Herkese açık MCP sunucularında ne bulduk](https://guardbee.ai/tr/blog/mcp-guvenlik-raporu-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=unbounded-consumption-auditor)
+
 ## Kurulum
 
 **Claude Code**

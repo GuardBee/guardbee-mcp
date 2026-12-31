@@ -10,7 +10,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/security-proxy"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-security-proxy/",
+  "homepage": "https://guardbee.ai/mcp-servers/security-proxy",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

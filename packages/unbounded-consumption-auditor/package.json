@@ -53,7 +53,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/unbounded-consumption-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-unbounded-consumption-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/unbounded-consumption-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

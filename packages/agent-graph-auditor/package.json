@@ -53,7 +53,7 @@
     "url": "https://github.com/GuardBee/guardbee-mcp.git",
     "directory": "packages/agent-graph-auditor"
   },
-  "homepage": "https://guardbee.ai/en/what-is-mcp-agent-graph-auditor/",
+  "homepage": "https://guardbee.ai/mcp-servers/agent-graph-auditor",
   "bugs": {
     "url": "https://github.com/GuardBee/guardbee-mcp/issues"
   },

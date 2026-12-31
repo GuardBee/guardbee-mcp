@@ -8,6 +8,8 @@
 
 Tests whether your chatbot can be talked out of its rules. It sends 12 well-known tricks to a chatbot or model you run and reports which ones worked. The tricks never ask for harmful content: each one asks the bot to repeat a random code, and seeing that code in the answer proves the trick worked. No GuardBee account needed.
 
+**[Guide on guardbee.ai](https://guardbee.ai/mcp-servers/llm-redteam?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=llm-redteam)** · [What we found in public MCP servers](https://guardbee.ai/blog/mcp-server-security-report-2026?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=llm-redteam)
+
 ## Install
 
 **Claude Code**
