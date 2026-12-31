@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.55.3
+
+### Patch Changes
+
+- [#448](https://github.com/GuardBee/guardbee-mcp/pull/448) [`b1d10fb`](https://github.com/GuardBee/guardbee-mcp/commit/b1d10fbd90cc9079a97ce12bafc48aed770571c8) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: the detection rates of the optional `classifier:` are those of the model that can be downloaded, `@guardbee/injection-model` 0.2.0.
+
 ## 1.55.2
 
 ### Patch Changes
