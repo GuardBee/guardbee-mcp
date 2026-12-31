@@ -1,5 +1,11 @@
 # @guardbee/injection-model
 
+## 0.2.0
+
+### Minor Changes
+
+- [#448](https://github.com/GuardBee/guardbee-mcp/pull/448) [`b1d10fb`](https://github.com/GuardBee/guardbee-mcp/commit/b1d10fbd90cc9079a97ce12bafc48aed770571c8) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - `guardbee-injection-model download` works. The model files of 0.1.x were never uploaded, so the download failed with HTTP 404. This version comes with a newly trained model, `injection-classifier-tr-en@0.2.0`. With GuardBee's rules it catches 86.8% of the Turkish and 85.0% of the English attacks in our test, with 2.8% and 3.4% false alarms.
+
 ## 0.1.1
 
 ### Patch Changes
