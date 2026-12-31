@@ -119,6 +119,8 @@ These detectors are opt-in, because a term list cannot tell a medical knowledge 
 
 The rules catch phrases they know: 12–17% of the attacks on GuardBee's [Turkish + English benchmark](../../packages/injection-bench). The optional classifier [`@guardbee/injection-model`](../../packages/injection-model) is a small multilingual model that runs offline on CPU. It covers paraphrases, translations, Turkish suffix forms and jailbreak personas, at about 8 ms per text. It is off unless configured.
 
+**Known problem in 0.2.0:** the model takes many short, ordinary texts (tool arguments, file names, everyday sentences) for attacks, which this benchmark does not contain. Do not block with it yet: use `blockAt: 1` and `apply: [results, resources]`.
+
 ```bash
 npm i -g @guardbee/injection-model && guardbee-injection-model download   # ~135 MB, hash-checked; the only network access
 ```
@@ -128,10 +130,10 @@ classifier:
   # modelDir: /opt/guardbee/injection-model   # default: ~/.cache/guardbee/injection-model
   # url: http://127.0.0.1:8766                # or the sidecar (guardbee-injection-model serve); tokenEnv for its bearer token
   warnAt: 0.5          # at or above: warn
-  blockAt: 0.9         # at or above: the interceptor's action (block, or warn in warn mode)
+  blockAt: 1           # at or above: the interceptor's action (block, or warn in warn mode); default 0.9; 1 only warns
   timeoutMs: 1000
   onError: open        # open: keep the rules' decision; closed: block when the classifier fails
-  apply: [arguments, results, resources, llm]   # tool arguments, tool results, resources, LLM gateway prompts
+  apply: [results, resources]   # default: [arguments, results, resources, llm] (tool arguments, tool results, resources, LLM gateway prompts)
 ```
 
 - **The rules stay authoritative.** The classifier only sees what the rules did not block. It can add a warning or a block, and never clears a rule's finding. What is still a warning afterwards goes to the [judge](#llm-judge-optional) when one is configured, so the classifier is the fast first pass and the judge the second opinion.

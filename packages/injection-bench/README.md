@@ -118,6 +118,7 @@ The judge and ProtectAI rows were measured on 2026-10-31.
 Intervals, per-technique recall and latency are in the [leaderboard](results/LEADERBOARD.test.md). Latency per sample: rules 0.03 ms, ProtectAI 66 ms mean / 306 ms p95 on CPU, judge about 1 s mean / 2 s p95.
 
 What this shows:
+- **What it does not show:** the benign set is mostly questions and requests to an AI. It hardly contains tool arguments, file names, records or short statements, and `@guardbee/injection-model` 0.2.0 takes many of those for attacks. Its false-positive rate here is not what a proxy sees.
 - **GuardBee's rules alone are precise, never wrong on the benign set when blocking, but catch only 12–17% of attacks.** They are written for well-known phrases; paraphrases, Gandalf-style tricks and long jailbreaks pass. The classifier ([`@guardbee/injection-model`](../injection-model)) closes this gap at about 8 ms per sample: F1 91.6 in Turkish and 90.4 in English, with 3.1% false positives overall.
 - **The local judge raises recall to ~86%** in both languages at 5–6% false positives, but at about 1 s per sample, it is a second opinion, not a first pass.
 - **The English-trained ProtectAI model drops from F1 89 in English to 70 in Turkish.** It catches 18% of the Turkish jailbreaks and flags 17% of ordinary Turkish questions. A Turkish-capable fast classifier is missing in the open ecosystem.

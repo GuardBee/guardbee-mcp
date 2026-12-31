@@ -102,7 +102,7 @@ AI 收到的内容：
 | 限额 | 限制调用次数和 AI 模型的费用 | 关闭 |
 | 过长的响应 | 在你设定的长度处截断，避免单个工具占满 AI 的上下文 | 关闭 |
 
-**内置规则比较谨慎，但会漏掉许多换了说法的攻击。** 在我们的测试中，它们能识别 17% 的土耳其语攻击和 12% 的英语攻击，没有误报。如果你的 AI 会读取网页、邮件或文档，请同时安装免费的本地模型 [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model)，它把这两个数字提高到 87% 和 85%。
+**内置规则比较谨慎，但会漏掉许多换了说法的攻击。** 在我们的测试中，它们能识别 17% 的土耳其语攻击和 12% 的英语攻击，没有误报。目前不建议使用本地模型 [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model)：0.2.0 版本会把许多简短的普通文本误判为攻击。新版本正在准备中。
 
 ## 设置你自己的规则
 

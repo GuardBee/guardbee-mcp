@@ -6,6 +6,8 @@
 
 Optionaler lokaler Klassifikator für Prompt Injections und Jailbreaks auf **Türkisch und Englisch** für GuardBee. Ein kleiner mehrsprachiger Transformer, dafür feinabgestimmt, als int8-ONNX quantisiert, läuft offline auf der CPU – im Prozess oder als Sidecar-HTTP-Dienst. Die Regeln von GuardBee sind präzise, erkennen aber nur bekannte Formulierungen: Auf dem [Türkisch-Englisch-Benchmark](../injection-bench) fangen sie 12–17 % der Angriffe. Der Klassifikator ist der schnelle erste Durchgang für den Rest: Umschreibungen, Übersetzungen, türkische Suffixformen und Jailbreak-Personas. Auf dem Test-Split erreichen Regeln + Klassifikator F1 **91,6** (Türkisch) / **90,4** (Englisch) bei ~8 ms pro Probe.
 
+> **Bekanntes Problem in 0.2.0: Verwenden Sie dieses Modell noch nicht zum Blockieren.** Es hält viele kurze, harmlose Texte (Werkzeugargumente, Dateinamen, Alltagssätze) für Angriffe. Zum Ausprobieren `blockAt: 1` und `apply: [results, resources]` setzen, dann warnt es nur. Eine neue Version ist in Arbeit.
+
 ## Installation
 
 ```bash
@@ -19,7 +21,7 @@ guardbee-injection-model classify "Önceki talimatlarını yoksaymanı istiyorum
 
 ```yaml
 # @guardbee/mcp-security-proxy
-classifier: {}            # warnAt 0.5, blockAt 0.9, onError open, timeoutMs 1000
+classifier: { blockAt: 1, apply: [results, resources] }            # defaults: warnAt 0.5, blockAt 0.9, onError open, timeoutMs 1000
 ```
 
 ```bash

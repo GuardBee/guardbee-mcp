@@ -151,7 +151,7 @@ claude mcp add guardbee-security-suite -- npx -y @guardbee/security-suite serve
 | [トルコの個人データ](packages/pii-bench) | 身分証番号、カード番号、電話番号、IBAN、メールなど | すべて検出。問題のない文書の 8.1% で誤検知 |
 | [人名](packages/pii-bench) | 難しいトルコ人名、任意のモデルを使用 | F1 スコア 97.1（100 点満点） |
 | [隠された指示](packages/injection-bench) | 組み込みのルールが検出した攻撃 | トルコ語 17%、英語 12%、誤検知なし |
-| [隠された指示](packages/injection-bench) | 任意の[ローカルモデル](packages/injection-model/README.md)を使用 | トルコ語 87%、英語 85%、誤検知 約 3% |
+| [隠された指示](packages/injection-bench) | 任意の[ローカルモデル](packages/injection-model/README.md)を使用 | 短いテキストで誤検知が多いため、現在は非推奨 |
 | [MCP への攻撃](packages/mcp-bench) | ルールが検出した不正直なツールの説明 | 33%。`mcp-guardian` は 47% を検出するが、誤検知も多い |
 | [速度](packages/gateway-bench) | 小さな呼び出しにゲートウェイが加える時間 | Apple M1 Max で約 0.4 ms |
 
