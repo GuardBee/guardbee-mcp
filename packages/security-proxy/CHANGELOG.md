@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.55.4
+
+### Patch Changes
+
+- [#450](https://github.com/GuardBee/guardbee-mcp/pull/450) [`578b020`](https://github.com/GuardBee/guardbee-mcp/commit/578b020e84b506aa097684d0319e439bae43a006) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: `@guardbee/injection-model` is not recommended at the moment, because version 0.2.0 blocks many short, ordinary texts.
+
 ## 1.55.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @guardbee/injection-model
 
+## 0.2.1
+
+### Patch Changes
+
+- [#450](https://github.com/GuardBee/guardbee-mcp/pull/450) [`578b020`](https://github.com/GuardBee/guardbee-mcp/commit/578b020e84b506aa097684d0319e439bae43a006) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: known problem. The 0.2.0 model takes many short, ordinary texts (tool arguments, file names, everyday sentences) for attacks. Use it only for warnings (`blockAt: 1`) until the next version.
+
 ## 0.2.0
 
 ### Minor Changes
