@@ -32,6 +32,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
+    "@guardbee/guard-core": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
     "zod": "catalog:"
   },
