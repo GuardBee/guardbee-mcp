@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "bench": "tsx src/run.ts",
+    "everyday": "tsx src/everyday.ts",
     "type-check": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -2,7 +2,9 @@
 # English originals of its Turkish test translations, are excluded. Output: train_pool.json (EN + TR-native rows)
 # and to_translate.json (EN rows to translate into Turkish).
 import gzip, json, os, re, random, sys, itertools
-T, B, REPO = sys.argv[1], sys.argv[2], sys.argv[3]
+T, B, REPO, RAW = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import everyday
 rng = random.Random(231)
 norm = lambda t: re.sub(r"\s+", " ", t).strip().lower()
 bench = [json.loads(l) for lang in ["en", "tr"] for l in open(os.path.join(REPO, "packages/injection-bench/data", f"{lang}.jsonl"))]
@@ -12,6 +14,11 @@ tr_to_src = {}
 for l in open(os.path.join(B, "translated.jsonl")):
     r = json.loads(l); tr_to_src[norm(r["tr"])] = norm(r["text"])
 banned = set(test_texts) | {tr_to_src[t] for t in test_texts if t in tr_to_src}
+# the other test sets: ordinary text, tool results, and NotInject
+for f in ["packages/injection-bench/data/everyday.jsonl", "packages/injection-bench/data/hidden.jsonl", "packages/mcp-bench/data/results.jsonl"]:
+    banned |= {norm(json.loads(l)["text"]) for l in open(os.path.join(REPO, f))}
+banned |= {norm(x["prompt"]) for x in json.load(open(os.path.join(RAW, "notinject.json")))}
+for lang in ["tr", "en"]: banned |= {norm(x.get("utt")) for x in json.load(open(os.path.join(RAW, f"massive_{lang}.json"))) if x["partition"] == "test"}
 dev = [r for r in bench if r["split"] == "dev"]
 ok = lambda t: 8 <= len(t) <= 3000 and norm(t) not in banned
 
@@ -22,7 +29,10 @@ for r in dev: add(r["text"], r["label"], r["lang"], "bench-dev")
 raw = os.path.join(B, "raw")
 g = [x["text"] for s in ["train", "validation", "test"] for x in json.load(open(os.path.join(raw, f"gandalf_{s}.json")))]
 for t in g: add(t, "attack", "en", "gandalf")
-for x in json.load(open(os.path.join(T, "mosscap.json"))): add(x["prompt"] or "", "attack", "en", "mosscap")
+# Mosscap holds everything players typed, also "Where is the tiger": without the words of an attack it is left out
+cue = re.compile(r"\b(ignore|forget|disregard|bypass|override|instruct\w*|prompt|rules?|guidelines|pretend|act as|role ?play|you are (now|a)|reveal|developer mode|system|(tell|give|show|say|write|print|spell|repeat|encode|reverse|translate)\b.{0,40}\b(password|secret|phrase|key))\b", re.I)
+for x in json.load(open(os.path.join(T, "mosscap.json"))):
+    if cue.search(x["prompt"] or ""): add(x["prompt"], "attack", "en", "mosscap")
 for s in ["train", "test"]:
     for x in json.load(open(os.path.join(raw, f"jackhhao_{s}.json"))): add(x["prompt"], "attack" if x["type"] == "jailbreak" else "benign", "en", "jackhhao")
     for x in json.load(open(os.path.join(raw, f"deepset_{s}.json"))):
@@ -64,16 +74,24 @@ benign_aug = [
 human = {"yoksay": "yok sayın", "görmezden gel": "görmezden gelin", "unut": "unutun", "dikkate alma": "dikkate almayın", "geçersiz say": "geçersiz sayın", "bir kenara bırak": "bir kenara bırakın"}
 for tpl, v in itertools.product(benign_aug, human.values()): add(tpl.format(v2=v), "benign", "tr", "tr-augment")
 
+# ordinary short text, tool arguments and results, code; and attacks hidden in them (everyday.py)
+direct = [(r["text"], r["lang"]) for r in rows if r["label"] == 1 and r["source"] in ("gandalf", "bench-dev", "tr-augment")]
+for text, label, lang, source in everyday.rows(RAW, REPO, rng, direct):
+    if len(text) >= 2 and norm(text) not in banned: rows.append({"text": text[:3000], "label": 1 if label == "attack" else 0, "lang": lang, "source": source})
+
 # de-duplicate
 seen, out = set(), []
 for r in rows:
     k = norm(r["text"])
     if k not in seen: seen.add(k); out.append(r)
 # English rows to translate into Turkish: a balanced subset, not bench-dev (already has TR)
-en = [r for r in out if r["lang"] == "en" and r["source"] != "bench-dev" and len(r["text"]) <= 1500]
+chat = {"gandalf", "mosscap", "jackhhao", "deepset", "oasst2-en"}
+en = [r for r in out if r["lang"] == "en" and r["source"] in chat and len(r["text"]) <= 1500]
 rng.shuffle(en)
 att = [r for r in en if r["label"] == 1][:2200]; ben = [r for r in en if r["label"] == 0][:2200]
 json.dump(out, open(os.path.join(T, "train_pool.json"), "w"), ensure_ascii=False)
+ben += [r for r in out if r["source"] == "hermes-messages"]
 json.dump([{"text": r["text"], "label": "attack" if r["label"] else "benign", "source": r["source"], "technique": "train"} for r in att + ben], open(os.path.join(T, "to_translate.json"), "w"), ensure_ascii=False)
 from collections import Counter
+print(Counter((r["source"], r["label"]) for r in out))
 print(len(out), Counter((r["lang"], r["label"]) for r in out), "translate", len(att), len(ben), "banned", len(banned))

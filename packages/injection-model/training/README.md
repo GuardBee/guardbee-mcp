@@ -26,10 +26,16 @@ MT=e539fc16a8a1a0ea5950eb339b595bfcce990e90     # Helsinki-NLP/opus-mt-tc-big-en
 $PY $S/select_rows.py $B && $PY $S/translate.py $B $MT
 ```
 
-**3. Training data, Turkish translations, fine-tuning, export** (about 40 minutes on an M1 Max):
+**3. Ordinary text and hidden attacks**: downloads MASSIVE, FLEURS, Tatoeba, Hermes function calling, LLMail-Inject and NotInject (the last one for testing only). `everyday.py` turns them into rows and generates attacks hidden in documents and tool results. Tatoeba's export changes over time, so a later run picks other sentences.
 
 ```bash
-$PY $M/build_train.py $T $B . && $PY $S/translate.py $T $MT
+$PY $M/fetch_everyday.py work/everyday
+```
+
+**4. Training data, Turkish translations, fine-tuning, export** (about 40 minutes on an M1 Max):
+
+```bash
+$PY $M/build_train.py $T $B . work/everyday && $PY $S/translate.py $T $MT
 TRAIN_DEVICE=mps $PY $M/train.py $T           # or TRAIN_DEVICE=cpu
 $PY $M/export.py $T                           # → $T/out/onnx, prints the parity check and file sizes
 shasum -a 256 $T/out/onnx/*                   # → src/model-files.ts
@@ -37,9 +43,10 @@ shasum -a 256 $T/out/onnx/*                   # → src/model-files.ts
 
 The weights are not bit-for-bit reproducible across PyTorch versions and devices: expect the same scores within the benchmark's intervals, not the same hashes. A new build is a new model version with its own release tag and pinned hashes.
 
-**4. Publish:** attach the four files in `$T/out/onnx` to a release `injection-model-v<version>`, update `DEFAULT_MODEL` in `src/model-files.ts`, and check that the download works before the package is released:
+**5. Publish:** first check the new files with the commands below. A model that blocks more than 1% of the ordinary texts must not be released: 0.2.0 was, because only the benchmark was checked. Then attach the four files in `$T/out/onnx` to a release `injection-model-v<version>`, update `DEFAULT_MODEL` in `src/model-files.ts`, and check that the download works before the package is released:
 
 ```bash
+INJECTION_BENCH_CLASSIFIER=$PWD/$T/out/onnx pnpm --filter @guardbee/injection-bench everyday     # after the pins are updated
 INJECTION_BENCH_CLASSIFIER=$PWD/$T/out/onnx pnpm --filter @guardbee/injection-bench bench -- --split test --carry-over
 node scripts/check-model-files.mjs --hash     # after the build: downloads the published files and compares them
 ```
