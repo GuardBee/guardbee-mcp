@@ -15,6 +15,7 @@ import {
   detectCookieBanner,
   formatPolicyAnalysis,
 } from "./policy-analyzer.js";
+import { allowPrivateFromEnv, fetchErrorMessage, fetchPage } from "./fetch-page.js";
 
 const FRAMEWORK_ENUM = ["KVKK", "GDPR", "CCPA"] as const;
 
@@ -122,11 +123,9 @@ export function registerTools(server: McpServer): void {
     },
     async ({ url }) => {
       try {
-        // Fetch the page
-        const res = await fetch(url, {
-          headers: { "User-Agent": "GuardBee-Compliance-Checker/0.1 (privacy policy analysis)" },
-          signal: AbortSignal.timeout(15_000),
-        });
+        // The address, and any link on the page, may point into the network this server runs in
+        const allowPrivate = allowPrivateFromEnv();
+        const res = await fetchPage(url, { allowPrivate });
 
         if (!res.ok) {
           return {
@@ -137,25 +136,26 @@ export function registerTools(server: McpServer): void {
           };
         }
 
-        const html = await res.text();
+        const html = res.html;
 
         // Try to find privacy policy link if this is a homepage
-        const detectedUrl = findPrivacyPolicyUrl(html, url);
+        const detectedUrl = findPrivacyPolicyUrl(html, res.url);
         let policyText = html;
         let analysisUrl = url;
+        let policyError: string | undefined;
 
-        if (detectedUrl && detectedUrl !== url) {
+        if (detectedUrl && detectedUrl !== url && detectedUrl !== res.url) {
           try {
-            const policyRes = await fetch(detectedUrl, {
-              headers: { "User-Agent": "GuardBee-Compliance-Checker/0.1" },
-              signal: AbortSignal.timeout(15_000),
-            });
+            const policyRes = await fetchPage(detectedUrl, { allowPrivate });
             if (policyRes.ok) {
-              policyText = await policyRes.text();
+              policyText = policyRes.html;
               analysisUrl = detectedUrl;
+            } else {
+              policyError = `HTTP ${policyRes.status}`;
             }
-          } catch {
+          } catch (err) {
             // fall through to analyzing original page
+            policyError = fetchErrorMessage(err);
           }
         }
 
@@ -181,7 +181,9 @@ export function registerTools(server: McpServer): void {
           lines.push("  ❌ Not detected — cookie consent banner may be missing");
         }
 
-        if (detectedUrl && detectedUrl !== url) {
+        if (policyError) {
+          lines.push(`\n(Found a privacy policy link, ${detectedUrl}, but could not read it: ${policyError}. The page you gave was scored instead.)`);
+        } else if (analysisUrl !== url) {
           lines.push(`\n(Privacy policy auto-detected at: ${detectedUrl})`);
         }
 
@@ -190,7 +192,7 @@ export function registerTools(server: McpServer): void {
         return {
           content: [{
             type: "text",
-            text: `Error analyzing ${url}: ${err instanceof Error ? err.message : String(err)}`,
+            text: `Error analyzing ${url}: ${fetchErrorMessage(err)}`,
           }],
         };
       }

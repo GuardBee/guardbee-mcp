@@ -61,12 +61,14 @@ Score : 72/100  Grade: C
 | | |
 |---|---|
 | **Connects to** | The website you name, to read its privacy policy; and `app.guardbee.ai`, only for the two scanning tools. Set `GUARDBEE_BASE_URL` to use another address. |
-| **Reads** | The `GUARDBEE_API_KEY` and `GUARDBEE_BASE_URL` variables. No files. |
+| **Reads** | The `GUARDBEE_API_KEY`, `GUARDBEE_BASE_URL` and `GUARDBEE_COMPLIANCE_ALLOW_PRIVATE` variables. No files. |
 | **Changes** | Nothing on your computer. `check_compliance` creates a scan in your GuardBee workspace. |
 | **Sends to GuardBee** | Only when you use a scanning tool: the address to scan and your filters. No usage telemetry. |
 | **On install** | Runs no install scripts. |
 
 Privacy policies are read directly from your computer and are not sent to GuardBee.
+
+`analyze_privacy_policy` refuses private addresses such as `localhost`, `10.0.0.0/8` and `192.168.0.0/16`, also when a public name, a redirect or a link on the page leads to one, so nobody can use it to reach into your network. To check an internal site, set `GUARDBEE_COMPLIANCE_ALLOW_PRIVATE=1`. Cloud metadata addresses are always refused.
 
 ## Tools
 

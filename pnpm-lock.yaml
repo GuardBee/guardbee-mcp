@@ -123,6 +123,9 @@ importers:
 
   packages/compliance-checker:
     dependencies:
+      '@guardbee/guard-core':
+        specifier: workspace:^
+        version: link:../guard-core
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.6.0

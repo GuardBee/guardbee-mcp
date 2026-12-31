@@ -61,12 +61,14 @@ Score : 72/100  Grade: C
 | | |
 |---|---|
 | **Bağlandığı yerler** | Gizlilik politikasını okumak için adını verdiğiniz site. Yalnızca iki tarama aracı için `app.guardbee.ai`; başka bir adres kullanmak için `GUARDBEE_BASE_URL` ayarlayın. |
-| **Okudukları** | `GUARDBEE_API_KEY` ve `GUARDBEE_BASE_URL` değişkenleri. Dosya okumaz. |
+| **Okudukları** | `GUARDBEE_API_KEY`, `GUARDBEE_BASE_URL` ve `GUARDBEE_COMPLIANCE_ALLOW_PRIVATE` değişkenleri. Dosya okumaz. |
 | **Değiştirdikleri** | Bilgisayarınızda hiçbir şey. `check_compliance`, GuardBee çalışma alanınızda bir tarama oluşturur. |
 | **GuardBee'ye gönderdikleri** | Yalnızca tarama araçlarını kullandığınızda: taranacak adres ve filtreleriniz. Kullanım telemetrisi yok. |
 | **Kurulum sırasında** | Hiçbir kurulum script'i çalıştırmaz. |
 
 Gizlilik politikaları doğrudan bilgisayarınızdan okunur, GuardBee'ye gönderilmez.
+
+`analyze_privacy_policy`; `localhost`, `10.0.0.0/8` ve `192.168.0.0/16` gibi özel adresleri reddeder. Herkese açık bir alan adı, bir yönlendirme ya da sayfadaki bir bağlantı böyle bir adrese götürse bile sonuç aynıdır. Böylece kimse onu ağınızın içine ulaşmak için kullanamaz. İç sitenizi kontrol etmek için `GUARDBEE_COMPLIANCE_ALLOW_PRIVATE=1` ayarlayın. Bulut metadata adresleri her zaman reddedilir.
 
 ## Araçlar
 
