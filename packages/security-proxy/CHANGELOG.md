@@ -1,5 +1,16 @@
 # @guardbee/mcp-security-proxy
 
+## 1.56.0
+
+### Minor Changes
+
+- [#458](https://github.com/GuardBee/guardbee-mcp/pull/458) [`02c5d62`](https://github.com/GuardBee/guardbee-mcp/commit/02c5d62b6ccd2141b7d87fcce9ff7fbedf4d09c0) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - IBANs of every country are now masked. Until now only Turkish ones were: a German or British IBAN passed through unchanged. Turkish IBANs still become `TR**[IBAN]`, the others become `[IBAN]`.
+
+### Patch Changes
+
+- Updated dependencies [[`02c5d62`](https://github.com/GuardBee/guardbee-mcp/commit/02c5d62b6ccd2141b7d87fcce9ff7fbedf4d09c0)]:
+  - @guardbee/guard-core@1.17.0
+
 ## 1.55.5
 
 ### Patch Changes
