@@ -79,7 +79,7 @@ Free and open source. Each one works on its own.
 |---|---|
 | [security-proxy](packages/security-proxy/README.md) | Stands between your AI app and its MCP servers: hides personal data, blocks attacks, keeps a log |
 | [db-gateway](packages/db-gateway/README.md) | Lets an AI work with your database without seeing everything in it |
-| [injection-model](packages/injection-model/README.md) | A small local model that recognises attacks on AI |
+| [injection-model](packages/injection-model/README.md) | A small local model that recognises attacks on AI ([try it in your browser](https://huggingface.co/spaces/Guardbee/prompt-injection-demo)) |
 | [ner](packages/ner/README.md) | Finds names in Turkish text, so they can be masked |
 
 ### Check many things at once
@@ -176,7 +176,7 @@ We publish our test data and results, including where other tools do better.
 | [Turkish personal data](packages/pii-bench) | ID, card and phone numbers, IBAN, email and more | Finds all of them; 8.1% of clean documents get a false alarm |
 | [Names](packages/pii-bench) | Difficult Turkish names, with the optional model | F1 score 97.1 of 100 |
 | [Hidden instructions](packages/injection-bench) | Attacks caught by the built-in rules | 17% in Turkish, 12% in English, no false alarms |
-| [Hidden instructions](packages/injection-bench) | With the optional [local model](packages/injection-model/README.md) | 88% in Turkish, 86% in English, at most 1% false alarms |
+| [Hidden instructions](packages/injection-bench) | With the optional [local model](packages/injection-model/README.md) | 88% in Turkish, 86% in English, at most 1% false alarms ([what it misses](https://guardbee.ai/blog/prompt-injection-in-turkish?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=main)) |
 | [Attacks on MCP](packages/mcp-bench) | Dishonest tool descriptions caught by the rules | 33%. `mcp-guardian` catches 47%, with more false alarms |
 | [Speed](packages/gateway-bench) | Time the gateway adds to a small call | About 0.4 ms on an Apple M1 Max |
 
