@@ -21,6 +21,35 @@ type HttpListen = Extract<ListenConfig, { transport: "http" }>;
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "::1"];
+
+/** The host name in a Host header or an origin, without port and brackets; null when there is none. */
+function hostName(authority: string | undefined): string | null {
+  if (!authority) return null;
+  try {
+    return new URL(authority.includes("://") ? authority : `http://${authority}`).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Without a key, being on this machine is the only credential, and a web page
+ * open in this machine's browser has it too: directly (its requests carry
+ * Origin) or after pointing its own name at 127.0.0.1 (DNS rebinding, seen in
+ * Host). Why the request is refused, or null.
+ */
+export function keylessRefusal(headers: http.IncomingHttpHeaders, allowed: ReadonlySet<string>): string | null {
+  const host = hostName(headers.host);
+  if (host === null || !allowed.has(host)) {
+    return "This Host is not served without a key: use localhost, or set listen.apiKeys, or name the host in listen.allowedHosts";
+  }
+  if (headers.origin === undefined) return null;
+  const origin = hostName(headers.origin);
+  if (origin === null || !allowed.has(origin)) return "Requests from other web origins need a key: set listen.apiKeys, or name the origin's host in listen.allowedHosts";
+  return null;
+}
+
 export interface HttpGateway {
   /** Base URL of the MCP endpoint, e.g. http://127.0.0.1:8787/mcp */
   url: string;
@@ -142,6 +171,8 @@ export async function startHttpGateway(
     const identity = await tokenAuth(authorization);
     return identity ? { ...identity, groups: await groupsFor(identity.user, identity.groups) } : null;
   };
+  const keyless = listen.apiKeys.length === 0 && !listen.oidc && !options.authenticate;
+  const keylessHosts = new Set([...LOOPBACK_HOSTS, ...(listen.allowedHosts ?? [])].map((host) => host.toLowerCase()));
   const metadataPath = `/.well-known/oauth-protected-resource${listen.path}`;
   const llm: LlmHandler | null = config.llm
     ? createLlmHandler({
@@ -284,6 +315,12 @@ export async function startHttpGateway(
     if (req.method === "GET" && path === "/healthz") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true, sessions: sessions.size, contexts: contexts.size }));
+      return;
+    }
+    const refusal = keyless ? keylessRefusal(req.headers, keylessHosts) : null;
+    if (refusal) {
+      audit.log({ ts: new Date().toISOString(), type: "blocked", ruleId: "http:origin", reason: refusal });
+      jsonRpcError(res, 403, refusal);
       return;
     }
     if (listen.oidc && req.method === "GET" && (path === metadataPath || path === "/.well-known/oauth-protected-resource")) {

@@ -35,6 +35,8 @@ export type ListenConfig =
       path: string;
       /** Accepted Bearer keys; beyond loopback, keys or `oidc` are required. */
       apiKeys: string[];
+      /** Host names, besides localhost, that a listener without a key answers to. */
+      allowedHosts?: string[];
       /** Accept JWTs from this OpenID Connect issuer; the user and groups feed rules and audit. */
       oidc?: OidcConfig;
       /** Add the user's LDAP / Active Directory groups to the token's. */
@@ -501,6 +503,7 @@ const listenSchema = z
     port: z.number().int().min(1).max(65535).default(8787),
     path: z.string().startsWith("/").default("/mcp"),
     apiKeys: z.array(z.string()).default([]),
+    allowedHosts: z.array(z.string().regex(/^[A-Za-z0-9.-]+$/, "a host name without scheme or port")).optional(),
     oidc: z
       .object({
         issuer: z.string().regex(/^https?:\/\//, "issuer must start with http:// or https://"),

@@ -66,6 +66,45 @@ function coerceDates(input: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+function isScalar(value: unknown): boolean {
+  return value === null || value instanceof Date || ["string", "number", "bigint", "boolean"].includes(typeof value);
+}
+
+/**
+ * Prisma reads an object in `where` as an operator ({ startsWith: … }) or a
+ * relation filter. Either one answers questions about a masked field or a
+ * denied table, one guess at a time, so a filter takes plain values only.
+ */
+function assertScalarFilter(filter: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(filter)) {
+    if (!isScalar(value)) {
+      throw new Error(`[guardbee-gateway] Invalid filter value for "${key}": only exact scalar values are allowed (no operators or relation filters).`);
+    }
+  }
+}
+
+/** The generated client's own model description, where it has one: field kinds by model. */
+function fieldKind(p: Record<string, unknown>, modelKey: string, field: string): string | undefined {
+  const models = (p["_runtimeDataModel"] as { models?: Record<string, { fields?: { name: string; kind: string }[] }> } | undefined)?.models;
+  if (!models) return undefined;
+  const name = Object.keys(models).find((m) => m.charAt(0).toLowerCase() + m.slice(1) === modelKey);
+  return name === undefined ? undefined : models[name]?.fields?.find((f) => f.name === field)?.kind;
+}
+
+/**
+ * An object in `data` can be a nested write ({ user: { create: … } }), which
+ * reaches a table and fields the policy never checked. It passes only for a
+ * field the client describes as a column (Json, a scalar list).
+ */
+function assertNoNestedWrite(p: Record<string, unknown>, modelKey: string, data: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(data)) {
+    if (isScalar(value) || (Array.isArray(value) && value.every(isScalar))) continue;
+    const kind = fieldKind(p, modelKey, key);
+    if (kind === "scalar" || kind === "enum") continue;
+    throw new Error(`[guardbee-gateway] Invalid value for "${key}": nested writes are not allowed.`);
+  }
+}
+
 /** resolveModelKey'i çağırır, bulunamazsa açıklayıcı hata fırlatır. */
 function resolveModelKeyOrThrow(p: Record<string, unknown>, table: string): string {
   const key = resolveModelKey(p, table);
@@ -101,8 +140,13 @@ export function createPrismaAdapter(
   const p = prisma as Record<string, unknown>;
 
   return {
+    canonicalTable(table) {
+      return resolveModelKey(p, table) ?? table;
+    },
+
     async query(table, filter, limit) {
       const key = resolveModelKeyOrThrow(p, table);
+      assertScalarFilter(filter);
       const delegate = p[key] as {
         findMany(args: { where: Record<string, unknown>; take: number }): Promise<unknown[]>;
       };
@@ -122,6 +166,7 @@ export function createPrismaAdapter(
       const delegate = p[key] as {
         create(args: { data: Record<string, unknown> }): Promise<Record<string, unknown>>;
       };
+      assertNoNestedWrite(p, key, data);
       return await delegate.create({ data: coerceDates(data) });
     },
 
@@ -130,6 +175,8 @@ export function createPrismaAdapter(
       const delegate = p[key] as {
         updateMany(args: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
       };
+      assertScalarFilter(filter);
+      assertNoNestedWrite(p, key, data);
       const result = await delegate.updateMany({ where: coerceDates(filter), data: coerceDates(data) });
       return result.count;
     },
@@ -139,6 +186,7 @@ export function createPrismaAdapter(
       const delegate = p[key] as {
         deleteMany(args: { where: Record<string, unknown> }): Promise<{ count: number }>;
       };
+      assertScalarFilter(filter);
       const result = await delegate.deleteMany({ where: coerceDates(filter) });
       return result.count;
     },
