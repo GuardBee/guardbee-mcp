@@ -24,7 +24,8 @@ function sync(file, pattern, update) {
 const bumpChart = (text) => text.replace(/^(version: \d+\.\d+\.)(\d+)$/m, (_, start, patch) => start + (Number(patch) + 1));
 
 sync("charts/guardbee-gateway/Chart.yaml", /^(appVersion: ")([^"]+)(")$/m, bumpChart);
-sync("deploy/gcp/deploy.sh", /^(VERSION="\$\{VERSION:-)([^}]+)(\}")/m, (text) => text);
+// A file of its own: changesets/action commits through the GitHub API, which refuses an executable file
+sync("deploy/gcp/VERSION", /^()(\S+)(\s*)$/, (text) => text);
 
 if (check && stale.length > 0) {
   console.error(`Not at mcp-security-proxy ${version}: ${stale.join(", ")}\nRun: node scripts/sync-deploy-version.mjs`);
