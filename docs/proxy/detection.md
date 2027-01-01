@@ -119,10 +119,10 @@ These detectors are opt-in, because a term list cannot tell a medical knowledge 
 
 ## Prompt-Injection Classifier (optional)
 
-The rules catch phrases they know: 12–17% of the attacks on GuardBee's [Turkish + English benchmark](../../packages/injection-bench). The optional classifier [`@guardbee/injection-model`](../../packages/injection-model) is a small multilingual model that runs offline on CPU. It covers paraphrases, translations, Turkish suffix forms and jailbreak personas, at about 8 ms per text. It is off unless configured.
+The rules catch phrases they know: 12–17% of the attacks on GuardBee's [Turkish + English benchmark](../../packages/injection-bench). The optional classifier [`@guardbee/injection-model`](../../packages/injection-model) is a small multilingual model that runs offline on CPU. It covers paraphrases, translations, Turkish suffix forms and jailbreak personas, at about 10 ms per text. It is off unless configured.
 
 ```bash
-npm i -g @guardbee/injection-model && guardbee-injection-model download   # ~135 MB, hash-checked; the only network access
+npm i -g @guardbee/injection-model && guardbee-injection-model download   # ~157 MB, hash-checked; the only network access
 ```
 
 ```yaml
@@ -138,8 +138,8 @@ classifier:
 
 - **The rules stay authoritative.** The classifier only sees what the rules did not block. It can add a warning or a block, and never clears a rule's finding. What is still a warning afterwards goes to the [judge](#llm-judge-optional) when one is configured, so the classifier is the fast first pass and the judge the second opinion.
 - **On record.** Every audit event the classifier touched carries `classifier: { model, score, latencyMs }`, or `error` when it failed. Its blocks have `ruleId: classifier:injection` (`llm:injection-classifier` in the LLM gateway). The CLI scanner takes `--classifier` and reports `classifierModel` and `classifierScore` in SARIF.
-- **Numbers.** On the benchmark's held-out split, rules + classifier score F1 93.7 in Turkish and 91.8 in English, with 0.5% false positives overall, at 8 ms mean / 29 ms p95 per text on a laptop CPU. The rules alone score 28.6 and 20.9; the [model card](../../packages/injection-model/README.md) has the full table, the training data and the limits.
-- **Limits.** It still misses about half of the attacks hidden in documents and tool results (it caught 21 of 40 in our test), so keep approval on for risky tools.
+- **Numbers.** On the benchmark's held-out split, rules + classifier score F1 94.5 in Turkish and 93.2 in English, with 1.4% false positives overall, at 10 ms mean / 35 ms p95 per text on a laptop CPU. The rules alone score 28.6 and 20.9; the [model card](../../packages/injection-model/README.md) has the full table, the training data and the limits.
+- **Limits.** It still misses about a third of the attacks hidden in documents and tool results (it caught 40 of 60 in our test), so keep approval on for risky tools.
 - **Rolling out.** Start with `blockAt: 1` (warnings only) and read the warnings on your own traffic before blocking.
 
 ## LLM Judge (optional)

@@ -151,7 +151,7 @@ claude mcp add guardbee-security-suite -- npx -y @guardbee/security-suite serve
 | [터키 개인정보](packages/pii-bench) | 신분증, 카드, 전화번호, IBAN, 이메일 등 | 모두 찾아냄. 문제없는 문서의 8.1%에서 오탐 |
 | [이름](packages/pii-bench) | 어려운 터키 이름, 선택 모델 사용 | F1 점수 100점 만점에 97.1 |
 | [숨은 지시](packages/injection-bench) | 내장 규칙이 잡은 공격 | 터키어 17%, 영어 12%, 오탐 없음 |
-| [숨은 지시](packages/injection-bench) | 선택 사항인 [로컬 모델](packages/injection-model/README.md) 사용 | 터키어 88%, 영어 86%, 오탐 1% 이하 |
+| [숨은 지시](packages/injection-bench) | 선택 사항인 [로컬 모델](packages/injection-model/README.md) 사용 | 터키어 90%, 영어 89%, 오탐 2% 이하 |
 | [MCP 공격](packages/mcp-bench) | 규칙이 잡은 정직하지 않은 도구 설명 | 33%. `mcp-guardian`은 47%를 잡지만 오탐이 더 많음 |
 | [속도](packages/gateway-bench) | 작은 호출에 게이트웨이가 더하는 시간 | Apple M1 Max에서 약 0.4 ms |
 

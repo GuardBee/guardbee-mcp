@@ -24,5 +24,7 @@ made with Helsinki-NLP/opus-mt-tc-big-en-tr (CC BY 4.0, https://huggingface.co/H
 remain under the license of their source. Changes from the originals: whitespace normalized, the English text
 translated, de-duplicated, and labels mapped to attack/benign as described in the README.
 
+everyday.jsonl, hidden.jsonl and documents.jsonl were written by the GuardBee team and are CC BY 4.0.
+
 The compilation (selection, labels, splits, technique tags) is CC BY 4.0. No row is meant to contain real
 credentials or personal data; the tests check that none passes the identifier checksums.

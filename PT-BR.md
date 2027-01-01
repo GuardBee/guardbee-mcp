@@ -151,7 +151,7 @@ Publicamos nossos dados de teste e resultados, inclusive onde outras ferramentas
 | [Dados pessoais em turco](packages/pii-bench) | Números de documento, cartão e telefone, IBAN, e-mail e mais | Encontra todos; 8.1% dos documentos limpos geram um alarme falso |
 | [Nomes](packages/pii-bench) | Nomes turcos difíceis, com o modelo opcional | Pontuação F1 de 97.1 em 100 |
 | [Instruções escondidas](packages/injection-bench) | Ataques detectados pelas regras embutidas | 17% em turco, 12% em inglês, sem alarmes falsos |
-| [Instruções escondidas](packages/injection-bench) | Com o [modelo local](packages/injection-model/README.md) opcional | 88% em turco, 86% em inglês, no máximo 1% de alarmes falsos |
+| [Instruções escondidas](packages/injection-bench) | Com o [modelo local](packages/injection-model/README.md) opcional | 90% em turco, 89% em inglês, no máximo 2% de alarmes falsos |
 | [Ataques ao MCP](packages/mcp-bench) | Descrições de ferramentas desonestas detectadas pelas regras | 33%. O `mcp-guardian` detecta 47%, com mais alarmes falsos |
 | [Velocidade](packages/gateway-bench) | Tempo que o gateway acrescenta a uma chamada pequena | Cerca de 0.4 ms em um Apple M1 Max |
 

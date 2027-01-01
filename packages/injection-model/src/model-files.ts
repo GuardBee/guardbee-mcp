@@ -25,13 +25,13 @@ export interface ModelSpec {
  * int8-quantized ONNX. Training data and numbers: packages/injection-model/README.md.
  */
 export const DEFAULT_MODEL: ModelSpec = {
-  id: "guardbee/injection-classifier-tr-en@0.3.0",
-  baseUrl: "https://github.com/GuardBee/guardbee-mcp/releases/download/injection-model-v0.3.0",
+  id: "guardbee/injection-classifier-tr-en@0.4.0",
+  baseUrl: "https://github.com/GuardBee/guardbee-mcp/releases/download/injection-model-v0.4.0",
   files: [
     { path: "config.json", sha256: "094c8f4d49c99a522706fb1bf77f808a0811634d4fbeebf476e08cf1c7158fe4", size: 890 },
     { path: "tokenizer.json", sha256: "41621bfd5ef0f4b2914cb0224f08a63a208ff71283fee803bfd251e2e2b7388d", size: 17_082_890 },
     { path: "tokenizer_config.json", sha256: "f6d356fe7682af6408f2b37dea63ce584d3f4c35f27e0e410dc268cbe333120a", size: 598 },
-    { path: "model_quantized.onnx", sha256: "2f19d1c1c587964dca6f970dab57a0fc6f91ce3096a027f157952592cb2253f3", size: 118_296_952 },
+    { path: "model_quantized.onnx", sha256: "20b54a6dd6f21ee9758b286a8410ecd882ed3a7684308bd86270f37522ef0708", size: 139_700_242 },
   ],
 };
 

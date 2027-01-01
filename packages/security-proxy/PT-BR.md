@@ -102,7 +102,7 @@ Por padrão, o registro guarda um hash dos argumentos de cada chamada, não os a
 | Limites | Limites de chamadas e do custo dos modelos de IA | Desligado |
 | Respostas muito longas | São cortadas no tamanho que você definir, para que uma única ferramenta não encha o contexto da IA | Desligado |
 
-**As regras embutidas são cautelosas, mas deixam passar muitos ataques escritos de outra forma.** Em nosso teste, elas detectam 17% dos ataques em turco e 12% dos ataques em inglês, sem alarmes falsos. Se a sua IA lê páginas web, e-mails ou documentos, instale também o modelo local gratuito [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model), que eleva esses números para 88% e 86%. Dos ataques escondidos em documentos e resultados de ferramentas, ele detecta só cerca da metade (21 de 40 em nosso teste); mantenha as regras de aprovação para ferramentas de risco.
+**As regras embutidas são cautelosas, mas deixam passar muitos ataques escritos de outra forma.** Em nosso teste, elas detectam 17% dos ataques em turco e 12% dos ataques em inglês, sem alarmes falsos. Se a sua IA lê páginas web, e-mails ou documentos, instale também o modelo local gratuito [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model), que eleva esses números para 90% e 89%. Dos ataques escondidos em documentos e resultados de ferramentas, ele deixa passar cerca de um terço (detectou 40 de 60 em nosso teste); mantenha as regras de aprovação para ferramentas de risco.
 
 ## Defina suas próprias regras
 

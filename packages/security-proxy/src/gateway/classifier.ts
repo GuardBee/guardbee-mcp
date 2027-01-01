@@ -119,9 +119,18 @@ export interface ClassifierReading {
   audit: NonNullable<AuditEvent["classifier"]>;
 }
 
+/** The `type` of an MCP content block: a label of the protocol, not text from the tool. */
+const CONTENT_TYPES: ReadonlySet<unknown> = new Set(["text", "image", "audio", "resource", "resource_link"]);
+
+function withoutContentTypes(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutContentTypes);
+  if (!value || typeof value !== "object") return value;
+  return Object.entries(value).map(([key, item]) => (key === "type" && CONTENT_TYPES.has(item) ? null : withoutContentTypes(item)));
+}
+
 /** The text the classifier scores in a value; empty when there is nothing to score. */
 export function classifierText(value: unknown): string {
-  return stringsIn(value).join("\n").trim();
+  return stringsIn(withoutContentTypes(value)).join("\n").trim();
 }
 
 /** Ask the classifier for a score within `timeoutMs`. Never throws: a failure is a reading with its error. */

@@ -22,7 +22,7 @@ Varsayılanlar, kuralların emin olduğu şeyi engeller ve bir bağımlılık ç
 | Kurallar + sınıflandırıcı | `classifier: {}`, proxy'nin yanında `@guardbee/injection-model` kurulu ve bir kez `guardbee-injection-model download` | 93,7 / 91,8 | %0,0 / %1,0 | CPU'da ~8 ms |
 | Kurallar + LLM hakem | kendi çalıştırdığınız bir modelle `judge:` | 89,6 / 90,8 (`qwen2.5:7b`) | %5,3 / %6,0 | ortalama ~1 sn, p95 ~2 sn, artı modelin maliyeti |
 
-Kurallar tek başına isabetlidir ama başka kelimelerle yazılmış saldırıların çoğunu kaçırır: güvenilmeyen içerik okuyan her kurulumda sınıflandırıcıyı açın. Belgelere ve araç yanıtlarına gizlenmiş saldırıların yaklaşık yarısını yine de kaçırır (testimizde 40'ta 21'ini yakaladı); riskli araçlarda onayı kapatmayın.
+Kurallar tek başına isabetlidir ama başka kelimelerle yazılmış saldırıların çoğunu kaçırır: güvenilmeyen içerik okuyan her kurulumda sınıflandırıcıyı açın. Belgelere ve araç yanıtlarına gizlenmiş saldırıların yaklaşık üçte birini yine de kaçırır (testimizde 60'ta 40'ını yakaladı); riskli araçlarda onayı kapatmayın.
 
 **Güvenlik açısından kritik varsayılanlar** ve her birinin sertleştirilmesi:
 
