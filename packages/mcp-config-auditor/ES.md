@@ -246,7 +246,7 @@ mcp-config-auditor:
 ## Limitaciones
 
 - Revisa la configuración, no el código del servidor. Para el código usa [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor).
-- El análisis de una carpeta solo abre `mcp.json`, `mcp_config.json`, `claude_desktop_config.json` y `SKILL.md`. Para otros nombres, indica el archivo.
+- El análisis de una carpeta solo abre `mcp.json`, `.mcp.json`, `mcp_config.json`, `claude_desktop_config.json` y `SKILL.md`. Para otros nombres, indica el archivo.
 - Las configuraciones no enumeran herramientas, así que los nombres solo se comparan en una lista de herramientas que tú proporciones.
 
 ## Ayuda y licencia

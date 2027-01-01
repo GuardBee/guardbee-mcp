@@ -230,7 +230,7 @@ jobs:
 |---|---|---|
 | `--fail-on=<level>` | `any` | Fail on findings at this severity or above: `critical`, `high`, `medium`, `low`. `any` fails on every finding, `none` never fails |
 | `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
-| `--max-files=<n>` | `5000` | Stop after this many files |
+| `--max-files=<n>` | `5000` | Stop after this many configs and skills |
 
 Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
 
@@ -248,7 +248,7 @@ mcp-config-auditor:
 ## Limits
 
 - It checks the setup, not the server's code. Use [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor) for the code.
-- A folder scan opens only `mcp.json`, `mcp_config.json`, `claude_desktop_config.json` and `SKILL.md`. For other names, give the file itself.
+- A folder scan opens only `mcp.json`, `.mcp.json`, `mcp_config.json`, `claude_desktop_config.json` and `SKILL.md`. For other names, give the file itself.
 - Configs do not list tools, so names are compared only for a tool list you provide.
 
 ## Help and license

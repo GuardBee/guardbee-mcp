@@ -352,7 +352,7 @@ Usage (CLI):
   guardbee-mcp-config-auditor lock                 Write guardbee-lock.json for the project's MCP servers
   guardbee-mcp-config-auditor lock verify          Check the project against guardbee-lock.json (CI gate)
 
-A directory scan reads mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md.
+A directory scan reads mcp.json, .mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md.
 An explicit file path is scanned even when the name differs. A file named SKILL.md is audited as an agent skill.
 Skill name collisions are reported on a directory scan.
 
@@ -366,7 +366,7 @@ Options:
   --registry=<url>, --pypi-index=<url>  Ask your own registry for versions (fix, lock)
   --fail-on=<level>   any (default) | critical | high | medium | low | none
   --format=<fmt>      text (default) | json | sarif
-  --max-files=<n>     Max files to scan (default: 5000)
+  --max-files=<n>     Max configs and skills to scan (default: 5000)
   --allowlist=<file>  Allowlist JSON or line file (discover)
   --home=<dir>        Override home for well-known paths (discover)
   --upload            Send the inventory to the GuardBee dashboard (GUARDBEE_API_KEY, or GUARDBEE_API_KEY_FILE

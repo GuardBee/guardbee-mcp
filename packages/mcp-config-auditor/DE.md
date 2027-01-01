@@ -246,7 +246,7 @@ mcp-config-auditor:
 ## Grenzen
 
 - Es prüft die Einrichtung, nicht den Code des Servers. Für den Code verwenden Sie [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor).
-- Ein Ordner-Scan öffnet nur `mcp.json`, `mcp_config.json`, `claude_desktop_config.json` und `SKILL.md`. Bei anderen Namen geben Sie die Datei selbst an.
+- Ein Ordner-Scan öffnet nur `mcp.json`, `.mcp.json`, `mcp_config.json`, `claude_desktop_config.json` und `SKILL.md`. Bei anderen Namen geben Sie die Datei selbst an.
 - Konfigurationen führen keine Tools auf, daher werden Namen nur für eine von Ihnen gelieferte Tool-Liste verglichen.
 
 ## Hilfe und Lizenz
