@@ -29,6 +29,7 @@ Neyin maskelendiği, neyin engellendiği ve isteğe bağlı modellerin nasıl ek
 |-----------|---------|-------------|-------|
 | TC Kimlik | resmi checksum | `10000000146` | `[TC-KİMLİK]` |
 | IBAN (TR) | mod-97 | `TR330006100519786457841326` | `TR**[IBAN]` |
+| IBAN (diğer ülkeler) | mod-97, ülkeye göre tam uzunluk | `DE89 3704 0044 0532 0130 00` | `[IBAN]` |
 | Kart numarası | Luhn | `4111 1111 1111 1111` | `****-****-****-[KART]` |
 | E-posta | — | `ahmet@example.com` | `***@[EMAIL]` |
 | Telefon (TR) | cep / sabit hat / 850 öneki; `(0532) …` da; öneksiz `5xx` numara yalnızca `numaram`, `tel`, `cep` gibi bir sözcükten sonra | `0532 123 45 67` | `+90-***-***-**[TELEFON]` |

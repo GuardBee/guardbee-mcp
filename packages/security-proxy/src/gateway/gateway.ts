@@ -43,7 +43,7 @@ import { DEFAULT_MAX_RESULT_CHARS, resultChars, truncateResult } from "./result-
 import { labelTool, type Label } from "./labels.js";
 import { DataFingerprints } from "./fingerprints.js";
 import { evaluateTopicRules } from "./policy.js";
-import { credentialsIn, decideCall, isHidden, PERSONAL_DATA, PII_PLACEHOLDERS, topicsIn, type CallTopics, type DecisionStep, type DriftReading, type StepAnswer } from "./decide.js";
+import { credentialsIn, decideCall, isHidden, PERSONAL_DATA, piiPlaceholder, topicsIn, type CallTopics, type DecisionStep, type DriftReading, type StepAnswer } from "./decide.js";
 import { QuotaStore } from "./quota.js";
 import { TaintTracker } from "./taint.js";
 import { NerError, nerDetectorFor, scanNames } from "./ner.js";
@@ -526,7 +526,7 @@ export class Gateway {
           const category = custom ? name : PERSONAL_DATA.has(name) ? name : "secret";
           hits[category] = (hits[category] ?? 0) + 1;
           if (custom) return undefined;
-          return scopes.mask.has(name) ? (PII_PLACEHOLDERS.get(name) ?? "[REDACTED]") : match;
+          return scopes.mask.has(name) ? piiPlaceholder(name, match) : match;
         }, scopes.detect, org, names),
       ) as T;
       const piiFound = Object.keys(hits).length > 0;

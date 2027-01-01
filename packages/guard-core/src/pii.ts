@@ -3,6 +3,7 @@ import { NormalizedText, needsNormalization } from "./normalize.js";
 import type { OrgPatterns } from "./org-patterns.js";
 import { SECRET_RULES } from "./secrets.js";
 import { findHighEntropy } from "./entropy.js";
+import { FOREIGN_IBAN } from "./iban.js";
 import { SPECIAL_CATEGORY_REPLACEMENT, findSpecialTerms, mentionsPerson } from "./special.js";
 import { isValidIban, isValidLuhn, isValidTcKimlik, isValidTrPhone, isValidVkn } from "./validators.js";
 
@@ -223,6 +224,13 @@ export const PII_PATTERNS: PiiPattern[] = [
     name: "iban",
     pattern: /\bTR\d{2}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{2}\b/gi,
     replacement: "TR**[IBAN]",
+    validate: isValidIban,
+  },
+  {
+    // Every other country in the IBAN registry, by its exact length
+    name: "iban",
+    pattern: FOREIGN_IBAN,
+    replacement: "[IBAN]",
     validate: isValidIban,
   },
   {
