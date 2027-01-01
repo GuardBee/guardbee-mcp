@@ -13,6 +13,19 @@ describe("maskPiiInText — Turkish identifiers", () => {
     expect(maskPiiInText("Sipariş 1234567890 hazır")).toBe("Sipariş 1234567890 hazır");
   });
 
+  it.each([
+    "+1 415 555 2671", "+1 (415) 555-2671", "+14155552671", "+1-415-555-2671", "+44 20 7946 0958", "+44 (0)20 7946 0958", "+49 151 12345678",
+    "+33 6 12 34 56 78", "+33.6.12.34.56.78", "+31 6 12345678", "+47 412 34 567", "+971 50 123 4567", "+994 50 123 45 67", "+86 138 0013 8000", "+7 912 345 67 89",
+  ])("masks a phone number of another country whole: %s", (phone) => {
+    expect(maskPiiInText(`Call ${phone}, room 42.`)).toBe("Call [TELEFON], room 42.");
+  });
+
+  it("leaves numbers with a plus sign that are not phone numbers", () => {
+    for (const text of ["+1234567890", "+100 200 300 400", "+1 155 555 2671", "a+14155552671", "+2026-10-01 12:00", "12:00:00.123456+03:00", "+999999999999999999"]) {
+      expect(maskPiiInText(text), text).toBe(text);
+    }
+  });
+
   it("masks Turkish phone numbers but not other 10-digit runs", () => {
     expect(maskPiiInText("Tel: 0532 123 45 67")).toBe("Tel: +90-***-***-**[TELEFON]");
     expect(maskPiiInText("Tel: +90 532 123 45 67")).toBe("Tel: +90-***-***-**[TELEFON]");
