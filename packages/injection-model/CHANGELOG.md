@@ -1,5 +1,15 @@
 # @guardbee/injection-model
 
+## 0.4.0
+
+### Minor Changes
+
+- [#465](https://github.com/GuardBee/guardbee-mcp/pull/465) [`64b342c`](https://github.com/GuardBee/guardbee-mcp/commit/64b342c31975d0726a47e5944ea496fb8d35f6ad) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - New model, `injection-classifier-tr-en@0.4.0`: it catches twice as many of the attacks hidden in documents and tool results, 40 of 60 in a new test (0.3.0: 19). With GuardBee's rules it catches 90.3% of the direct attacks in Turkish and 89.0% in English (0.3.0: 88.2% and 85.6%). False alarms in that test rise to 0.7% and 2.0% (0.0% and 1.0%). The download grows to about 157 MB. Run `guardbee-injection-model download` again after the update.
+
+### Patch Changes
+
+- [#462](https://github.com/GuardBee/guardbee-mcp/pull/462) [`3c53cf7`](https://github.com/GuardBee/guardbee-mcp/commit/3c53cf7d853261314a9a99816479c673f549b63c) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: links to the browser demo of the injection model and to our post on what it catches and misses.
+
 ## 0.3.0
 
 ### Minor Changes
