@@ -23,7 +23,7 @@ set -euo pipefail
 OIDC_USER_CLAIM="${OIDC_USER_CLAIM:-email}"
 MODE="${MODE:-single}"
 MAX_INSTANCES="${MAX_INSTANCES:-3}"
-VERSION="${VERSION:-1.49.0}"   # audit.sink: stdout needs 1.49.0 or later
+VERSION="${VERSION:-1.57.0}"   # audit.sink: stdout needs 1.49.0 or later
 SERVICE="${SERVICE:-guardbee-gateway}"
 NETWORK="${NETWORK:-default}"
 SUBNET="${SUBNET:-default}"
