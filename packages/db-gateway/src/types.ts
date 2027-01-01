@@ -12,6 +12,12 @@ export type DbAdapter = {
   query(table: string, filter: Record<string, unknown>, limit: number): Promise<Record<string, unknown>[]>;
   /** Kullanılabilir tablo/model adlarını döner. */
   tables(): Promise<string[]>;
+  /**
+   * The name the adapter really opens for `table`, when it accepts more than
+   * one (Prisma: "users" → "user"). Policy rules are compared by this name.
+   * An adapter that opens a table under another name must implement it.
+   */
+  canonicalTable?(table: string): string;
   /** Tek satır ekler, eklenen satırı (varsa üretilen id/default'larla) döner. */
   insert?(table: string, data: Record<string, unknown>): Promise<Record<string, unknown>>;
   /** filter'a uyan satırları günceller, etkilenen satır sayısını döner. */

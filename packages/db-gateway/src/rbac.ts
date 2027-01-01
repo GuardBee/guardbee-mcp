@@ -1,4 +1,5 @@
 import type { FieldRule, GatewayConfig, Role, TableRule } from "./config";
+import { TableNames } from "./table-names";
 
 export type WriteOperation = "insert" | "update" | "delete";
 
@@ -22,7 +23,10 @@ export type TableAccessResult =
 export class RoleResolver {
   private readonly activeRole: Role | null;
 
-  constructor(private readonly config: GatewayConfig) {
+  constructor(
+    private readonly config: GatewayConfig,
+    private readonly names: TableNames = new TableNames()
+  ) {
     this.activeRole = config.activeRole
       ? (config.roles.find((r) => r.name === config.activeRole) ?? null)
       : null;
@@ -48,14 +52,14 @@ export class RoleResolver {
     const role = this.activeRole;
     if (!role) return { allowed: true };
 
-    if (role.denyTables?.includes(table)) {
+    if (role.denyTables?.some((t) => this.names.maybeSame(t, table))) {
       return {
         allowed: false,
         reason: `Table '${table}' is denied for role '${role.name}'.`,
       };
     }
 
-    if (role.allowTables && !role.allowTables.includes(table)) {
+    if (role.allowTables && !role.allowTables.some((t) => this.names.same(t, table))) {
       return {
         allowed: false,
         reason: `Table '${table}' is not in the allowed table list for role '${role.name}'.`,
@@ -70,14 +74,7 @@ export class RoleResolver {
    * list_tables tool'u tarafından kullanılır.
    */
   filterTables(tables: string[]): string[] {
-    const role = this.activeRole;
-    if (!role) return tables;
-
-    return tables.filter((t) => {
-      if (role.denyTables?.includes(t)) return false;
-      if (role.allowTables && !role.allowTables.includes(t)) return false;
-      return true;
-    });
+    return tables.filter((t) => this.checkTableAccess(t).allowed);
   }
 
   /**

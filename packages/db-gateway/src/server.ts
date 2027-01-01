@@ -3,6 +3,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { loadConfig, type GatewayConfig } from "./config";
 import { registerDbTools, registerWriteTools } from "./tools/db-tools";
 import { GatewayPipeline } from "./gateway/pipeline";
+import { TableNames } from "./table-names";
 import type { DbAdapter } from "./types";
 
 export function createServer(
@@ -22,7 +23,7 @@ export function createServer(
   // Tek pipeline örneği read ve write tool'ları arasında paylaşılır —
   // aksi halde her biri kendi AuditLogger'ını oluşturur ve query_audit_log
   // sadece kendi tool grubunun event'lerini görebilir.
-  const pipeline = new GatewayPipeline(config);
+  const pipeline = new GatewayPipeline(config, new TableNames(db));
   registerDbTools(server, config, db, pipeline);
   registerWriteTools(server, config, db, pipeline);
 
