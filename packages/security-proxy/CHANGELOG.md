@@ -1,5 +1,16 @@
 # @guardbee/mcp-security-proxy
 
+## 1.57.0
+
+### Minor Changes
+
+- [#460](https://github.com/GuardBee/guardbee-mcp/pull/460) [`c4f3039`](https://github.com/GuardBee/guardbee-mcp/commit/c4f3039d11f44c866100ed035e364d45d62c61cc) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Phone numbers of other countries are now masked whole when written with `+` and the country code. Until now a US number became `+1 +90-***-***-**[TELEFON]` and most others were not masked. They become `[TELEFON]`, under the same `phone_tr` detector.
+
+### Patch Changes
+
+- Updated dependencies [[`c4f3039`](https://github.com/GuardBee/guardbee-mcp/commit/c4f3039d11f44c866100ed035e364d45d62c61cc)]:
+  - @guardbee/guard-core@1.18.0
+
 ## 1.56.0
 
 ### Minor Changes
