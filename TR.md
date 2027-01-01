@@ -79,7 +79,7 @@ Container, Helm, IDE'ler, kodlama agent'ı hook'ları ve CI için: [INSTALL.md](
 |---|---|
 | [security-proxy](packages/security-proxy/TR.md) | Yapay zekâ uygulamanız ile MCP sunucularının arasında durur: kişisel verileri gizler, saldırıları engeller, kayıt tutar |
 | [db-gateway](packages/db-gateway/TR.md) | Yapay zekânın, içindeki her şeyi görmeden veritabanınızla çalışmasını sağlar |
-| [injection-model](packages/injection-model/TR.md) | Yapay zekâya yönelik saldırıları tanıyan küçük bir yerel model |
+| [injection-model](packages/injection-model/TR.md) | Yapay zekâya yönelik saldırıları tanıyan küçük bir yerel model ([tarayıcınızda deneyin](https://huggingface.co/spaces/Guardbee/prompt-injection-demo)) |
 | [ner](packages/ner/TR.md) | Türkçe metinlerdeki adları bulur; böylece maskelenebilirler |
 
 ### Birçok şeyi birden kontrol edin
@@ -176,7 +176,7 @@ Test verilerimizi ve sonuçlarımızı, başka araçların daha iyi olduğu yerl
 | [Türkçe kişisel veriler](packages/pii-bench) | Kimlik, kart ve telefon numaraları, IBAN, e-posta ve diğerleri | Hepsini bulur; temiz belgelerin %8,1'inde yanlış alarm verir |
 | [Adlar](packages/pii-bench) | İsteğe bağlı modelle, zor Türkçe adlar | F1 puanı 100 üzerinden 97,1 |
 | [Gizli talimatlar](packages/injection-bench) | Yerleşik kuralların yakaladığı saldırılar | Türkçede %17, İngilizcede %12; yanlış alarm yok |
-| [Gizli talimatlar](packages/injection-bench) | İsteğe bağlı [yerel modelle](packages/injection-model/TR.md) | Türkçede %88, İngilizcede %86; en çok %1 yanlış alarm |
+| [Gizli talimatlar](packages/injection-bench) | İsteğe bağlı [yerel modelle](packages/injection-model/TR.md) | Türkçede %88, İngilizcede %86; en çok %1 yanlış alarm ([neyi kaçırıyor?](https://guardbee.ai/tr/blog/turkce-prompt-injection-testi?utm_source=guardbee-mcp&utm_medium=readme&utm_campaign=main)) |
 | [MCP'ye yönelik saldırılar](packages/mcp-bench) | Kuralların yakaladığı dürüst olmayan araç açıklamaları | %33. `mcp-guardian` %47'sini yakalar ama daha çok yanlış alarm verir |
 | [Hız](packages/gateway-bench) | Gateway'in küçük bir çağrıya eklediği süre | Apple M1 Max'te yaklaşık 0,4 ms |
 
