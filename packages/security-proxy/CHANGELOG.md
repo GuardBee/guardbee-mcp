@@ -1,5 +1,19 @@
 # @guardbee/mcp-security-proxy
 
+## 1.58.0
+
+### Minor Changes
+
+- [#466](https://github.com/GuardBee/guardbee-mcp/pull/466) [`cab6695`](https://github.com/GuardBee/guardbee-mcp/commit/cab6695c12f2f19b691acf317aa73a112417500f) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: the toxic-flow check now counts tools that contact an address the caller chooses (`fetch`, `open_url`, any tool with a URL parameter) and tools that write where others read (`create_issue`, `add_issue_comment`, `create_event`) as `egress`. With `taint.mode: strict`, such a call is now blocked once the session has read both untrusted content and sensitive data. To block only calls that carry data the session saw, set `taint.basis: data`; to exempt one tool, relabel it, e.g. `labels: { web__fetch: [untrusted] }`.
+
+- [#466](https://github.com/GuardBee/guardbee-mcp/pull/466) [`13efe6b`](https://github.com/GuardBee/guardbee-mcp/commit/13efe6b977eb5b33d8cd6bb2a9d710a6bb068923) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: an HTTP listener on loopback without `listen.apiKeys` or `listen.oidc` now refuses requests whose `Host` or `Origin` is not this machine, so a web page open in the browser cannot drive the gateway. If you reach such a gateway under another name (a reverse proxy, `host.docker.internal`), list it in the new `listen.allowedHosts`, or set a key. Listeners with a key and stdio are unchanged.
+
+### Patch Changes
+
+- [#465](https://github.com/GuardBee/guardbee-mcp/pull/465) [`64b342c`](https://github.com/GuardBee/guardbee-mcp/commit/64b342c31975d0726a47e5944ea496fb8d35f6ad) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - The classifier no longer scores the `type` label of MCP content blocks together with a tool's text. The label shifted the score and caused a few false alarms.
+
+- [#462](https://github.com/GuardBee/guardbee-mcp/pull/462) [`3c53cf7`](https://github.com/GuardBee/guardbee-mcp/commit/3c53cf7d853261314a9a99816479c673f549b63c) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: links to the browser demo of the injection model and to our post on what it catches and misses.
+
 ## 1.57.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @guardbee/mcp-db-gateway
 
+## 0.9.0
+
+### Minor Changes
+
+- [#466](https://github.com/GuardBee/guardbee-mcp/pull/466) [`8beab07`](https://github.com/GuardBee/guardbee-mcp/commit/8beab0768493ee1146a94cd6a664648bbfa25652) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: table rules, role limits, field masking and rate limits now apply to every name that opens the same table (another letter case, or the plural and snake_case names the Prisma adapter accepts), and a denied table is no longer queried before the check. The Prisma adapter takes only plain values in a filter, like the MongoDB adapter: operator objects (`{ startsWith: … }`), relation filters and nested writes are refused; Json columns still take objects. A custom adapter that opens a table under more than one name should implement the new optional `canonicalTable`.
+
 ## 0.8.2
 
 ### Patch Changes

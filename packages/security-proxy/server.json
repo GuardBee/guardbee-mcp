@@ -7,12 +7,12 @@
     "source": "github",
     "subfolder": "packages/security-proxy"
   },
-  "version": "1.57.0",
+  "version": "1.58.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@guardbee/mcp-security-proxy",
-      "version": "1.57.0",
+      "version": "1.58.0",
       "transport": {
         "type": "stdio"
       }
