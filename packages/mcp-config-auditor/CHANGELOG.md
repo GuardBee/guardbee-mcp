@@ -1,5 +1,11 @@
 # @guardbee/mcp-config-auditor
 
+## 0.17.4
+
+### Patch Changes
+
+- [#454](https://github.com/GuardBee/guardbee-mcp/pull/454) [`c54cb22`](https://github.com/GuardBee/guardbee-mcp/commit/c54cb2294bd1b350bb03d6d40d004eb7900d8ef4) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - A directory scan now reads `.mcp.json`, the project config of Claude Code. It was skipped, so its findings were missing. Files that are not MCP configs no longer count toward `--max-files`: in a repository with more than 5,000 files the scan could stop before it reached a config and report nothing.
+
 ## 0.17.3
 
 ### Patch Changes
