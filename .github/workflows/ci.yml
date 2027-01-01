@@ -29,6 +29,8 @@ jobs:
       - run: pnpm turbo run test
       - name: server.json matches package.json
         run: node scripts/sync-server-json.mjs --check
+      - name: The Helm chart and deploy script install the current proxy
+        run: node scripts/sync-deploy-version.mjs --check
       - name: npx has a default bin for every package
         run: node scripts/check-npx-bin.mjs
       - name: Local models can be downloaded
