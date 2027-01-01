@@ -2,11 +2,8 @@ import type http from "http";
 import { createHash, timingSafeEqual } from "crypto";
 import {
   MODEL_PII,
-  MODEL_PII_REPLACEMENT,
   SPECIAL_CATEGORIES,
-  SPECIAL_CATEGORY_REPLACEMENT,
   PERSONAL_DATA_CATEGORIES,
-  PII_PATTERNS,
   PiiPatternTimeoutError,
   detectTopics,
   maskPiiInText,
@@ -20,6 +17,7 @@ import { z } from "zod";
 import type { AuditLogger } from "../audit/logger.js";
 import type { Authenticate } from "../auth.js";
 import type { GatewayConfig } from "../gateway/config.js";
+import { piiPlaceholder } from "../gateway/decide.js";
 import { evaluateTopicRules, globToRegExp } from "../gateway/policy.js";
 import { NerError, nerDetectorFor, scanNames } from "../gateway/ner.js";
 import { orgPatternsFor, piiScopesFor } from "../gateway/pii-scope.js";
@@ -40,7 +38,6 @@ type Json = Record<string, unknown>;
 /** `guardbee` in a request body: the request's own block patterns (allow patterns are refused later, by name). */
 const requestPatternsSchema = z.object(orgPatternShape).strict();
 const PERSONAL_DATA = new Set<string>([...PERSONAL_DATA_CATEGORIES, ...MODEL_PII, ...SPECIAL_CATEGORIES]);
-const PLACEHOLDER = new Map<string, string>([...PII_PATTERNS.map((p) => [p.name, p.replacement] as const), ...Object.entries(MODEL_PII_REPLACEMENT), ...Object.entries(SPECIAL_CATEGORY_REPLACEMENT)]);
 /** Text from these roles is scanned for injection; the app's own system prompt and the model's turns are not. */
 const UNTRUSTED_ROLES = new Set(["user", "tool", "function"]);
 const ALL_ROLES = new Set(["system", "developer", "user", "assistant", "tool", "function"]);
@@ -632,7 +629,7 @@ export function createLlmHandler(options: LlmGatewayOptions): LlmHandler {
             const category = custom ? name : PERSONAL_DATA.has(name) ? name : "secret";
             hits[category] = (hits[category] ?? 0) + 1;
             if (custom) return numbered(name, match);
-            return scopes.mask.has(name) ? (PLACEHOLDER.get(name) ?? "[REDACTED]") : match;
+            return scopes.mask.has(name) ? piiPlaceholder(name, match) : match;
           }, scopes.detect, org, spans),
         );
         if (!masking || redacted === text) return text;
@@ -700,7 +697,7 @@ export function createLlmHandler(options: LlmGatewayOptions): LlmHandler {
               const category = custom ? name : PERSONAL_DATA.has(name) ? name : "secret";
               hits[category] = (hits[category] ?? 0) + 1;
               if (custom) return numbered(name, match);
-              return scopes.mask.has(name) ? (PLACEHOLDER.get(name) ?? "[REDACTED]") : match;
+              return scopes.mask.has(name) ? piiPlaceholder(name, match) : match;
             },
             scopes.detect,
             org,

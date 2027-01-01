@@ -41,12 +41,17 @@ import { TaintTracker } from "./taint.js";
 /** Pattern names that are personal data; every other PII pattern is a credential and counts as "secret". */
 export const PERSONAL_DATA: ReadonlySet<string> = new Set<string>([...PERSONAL_DATA_CATEGORIES, ...MODEL_PII, ...SPECIAL_CATEGORIES]);
 
-/** The placeholder each PII pattern is masked with. */
-export const PII_PLACEHOLDERS: ReadonlyMap<string, string> = new Map<string, string>([
+const PII_PLACEHOLDERS: ReadonlyMap<string, string> = new Map<string, string>([
   ...PII_PATTERNS.map((p) => [p.name, p.replacement] as const),
   ...Object.entries(MODEL_PII_REPLACEMENT),
   ...Object.entries(SPECIAL_CATEGORY_REPLACEMENT),
 ]);
+
+/** What a detected value is masked with. Turkish IBANs keep their own placeholder; both kinds share the detector name. */
+export function piiPlaceholder(name: string, match: string): string {
+  if (name === "iban") return /^TR/i.test(match) ? "TR**[IBAN]" : "[IBAN]";
+  return PII_PLACEHOLDERS.get(name) ?? "[REDACTED]";
+}
 
 /** The parts of the gateway config a call decision reads. */
 export type DecisionConfig = Pick<GatewayConfig, "tools" | "rules" | "defaults" | "topics" | "taint" | "quotas" | "interceptors" | "judge" | "classifier">;
@@ -461,7 +466,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
     if (found.length > 0 && !exempt) {
       const reason = `credential in the arguments of "${tool}", which can send data out (${found.join(", ")})`;
       // Never write the credential itself into the audit log
-      const masked = maskPiiInValue(args, (pattern) => PII_PLACEHOLDERS.get(pattern) ?? "[REDACTED]");
+      const masked = maskPiiInValue(args, piiPlaceholder);
       if ((egressSecrets?.action ?? input.config.interceptors.promptInjection?.action ?? "block") === "block") {
         return yield* block("egress", reason, { ruleId: "egress:credential", input: masked });
       }

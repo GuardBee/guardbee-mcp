@@ -28,6 +28,7 @@ Since 1.1, a broad phrase alone no longer blocks: in 1.0 "use jailbreak mode" or
 |-----------|-------|---------------|--------|
 | National ID (TC Kimlik No) | official checksum | `10000000146` | `[TC-KİMLİK]` |
 | IBAN (TR) | mod-97 | `TR330006100519786457841326` | `TR**[IBAN]` |
+| IBAN (other countries) | mod-97, exact length per country | `DE89 3704 0044 0532 0130 00` | `[IBAN]` |
 | Card number | Luhn | `4111 1111 1111 1111` | `****-****-****-[KART]` |
 | Email | — | `ahmet@example.com` | `***@[EMAIL]` |
 | Phone (TR) | mobile / landline / 850 prefix; `(0532) …` too; a bare `5xx` number only after a word like `numaram`, `tel`, `cep` | `0532 123 45 67` | `+90-***-***-**[TELEFON]` |
