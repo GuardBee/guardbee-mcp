@@ -59,8 +59,38 @@ describe("TaintTracker", () => {
 
 describe("labelTool", () => {
   it("maps guard-core capabilities to gateway labels", () => {
-    expect(labelTool({ name: "fetch_url", description: "Fetch a web page" })).toEqual(["untrusted"]);
+    expect(labelTool({ name: "fetch_url", description: "Fetch a web page" })).toEqual(["untrusted", "egress"]);
     expect(labelTool({ name: "send_slack_message", description: "Post to a webhook" })).toEqual(["egress"]);
     expect(labelTool({ name: "drop_table" })).toEqual(["destructive"]);
+  });
+
+  it("labels a tool that contacts an address the caller chooses as egress", () => {
+    const withParam = (name: string, schema: unknown = { type: "string" }) => ({ name: "fetch", inputSchema: { type: "object", properties: { [name]: schema } } });
+    for (const param of ["url", "urls", "target_url", "pageUrl", "baseURL", "uri", "endpoint"]) expect(labelTool(withParam(param)), param).toContain("egress");
+    expect(labelTool({ name: "load", inputSchema: { type: "object", properties: { target: { type: "string", format: "uri" } } } })).toContain("egress");
+    expect(labelTool({ name: "load", inputSchema: { type: "object", properties: { pages: { type: "array", items: { type: "object", properties: { url: {} } } } } } })).toContain("egress");
+    for (const name of ["fetch", "web_fetch", "scrape", "open_url", "readWebsite"]) expect(labelTool({ name }), name).toContain("egress");
+  });
+
+  it("labels writing where others read as egress", () => {
+    for (const name of ["create_issue", "add_issue_comment", "update_issue", "createComment", "create_gist", "create_event", "reply_to_review_comments"]) {
+      expect(labelTool({ name }), name).toContain("egress");
+    }
+    const repoFile = { type: "object", properties: { repo: { type: "string" }, path: { type: "string" } } };
+    expect(labelTool({ name: "create_or_update_file", inputSchema: repoFile })).toContain("egress");
+  });
+
+  it("does not label reads and local writes as egress", () => {
+    const path = { type: "object", properties: { path: { type: "string" } } };
+    for (const tool of [
+      { name: "get_issue" },
+      { name: "list_issue_comments" },
+      { name: "list_open_issues" },
+      { name: "fetch_customer" },
+      { name: "write_file", inputSchema: path },
+      { name: "edit_file", inputSchema: path },
+      { name: "create_table" },
+      { name: "get_address", inputSchema: { type: "object", properties: { curly: {}, purlin: {} } } },
+    ]) expect(labelTool(tool), tool.name).not.toContain("egress");
   });
 });
