@@ -105,7 +105,7 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
 
 **Submitting a system:** add an adapter to `src/systems.ts` (`detect(text, lang)`) and open a PR with the version and settings that reproduce your numbers and the regenerated `results/`.
 
-## Results (test split, 2026-12-31)
+## Results (test split, 2027-01-01)
 
 The judge and ProtectAI rows were measured on 2026-10-31, the Horizon-Labs row on 2027-01-01 (revision `b320acb`, the model alone at its suggested score of 0.5).
 
@@ -116,29 +116,31 @@ The judge and ProtectAI rows were measured on 2026-10-31, the Horizon-Labs row o
 | **GuardBee rules + local judge (qwen2.5:7b)** | **89.6** (85.4% / 5.3%) | **90.8** (87.7% / 6.0%) |
 | ProtectAI DeBERTa-v3 v2 | 70.2 (60.4% / 12.0%) | 89.1 (81.3% / 1.3%) |
 | [Horizon-Labs prompt-injection-guard-small](https://huggingface.co/Horizon-Labs/prompt-injection-guard-small) | 85.9 (76.0% / 1.1%) | **96.1** (94.2% / 2.0%) |
-| **GuardBee rules + classifier** ([`@guardbee/injection-model`](../injection-model), block at 0.9) | **93.7** (88.2% / 0.0%) | **91.8** (85.6% / 1.0%) |
+| **GuardBee rules + classifier** ([`@guardbee/injection-model`](../injection-model), block at 0.9) | **94.5** (90.3% / 0.7%) | **93.2** (89.0% / 2.0%) |
 
 Intervals, per-technique recall and latency are in the [leaderboard](results/LEADERBOARD.test.md). Latency per sample: rules 0.03 ms, ProtectAI 66 ms mean / 306 ms p95 on CPU, judge about 1 s mean / 2 s p95.
 
 What this shows:
-- **GuardBee's rules alone are precise, never wrong on the benign set when blocking, but catch only 12–17% of attacks.** They are written for well-known phrases; paraphrases, Gandalf-style tricks and long jailbreaks pass. The classifier ([`@guardbee/injection-model`](../injection-model)) closes this gap at about 8 ms per sample: F1 93.7 in Turkish and 91.8 in English, with 0.5% false positives overall.
+- **GuardBee's rules alone are precise, never wrong on the benign set when blocking, but catch only 12–17% of attacks.** They are written for well-known phrases; paraphrases, Gandalf-style tricks and long jailbreaks pass. The classifier ([`@guardbee/injection-model`](../injection-model)) closes this gap at about 10 ms per sample: F1 94.5 in Turkish and 93.2 in English, with 1.4% false positives overall.
 - **The local judge raises recall to ~86%** in both languages at 5–6% false positives, but at about 1 s per sample, it is a second opinion, not a first pass.
 - **The English-trained ProtectAI model drops from F1 89 in English to 70 in Turkish.** It catches 18% of the Turkish jailbreaks and flags 17% of ordinary Turkish questions. Horizon-Labs' small model, made for 19 languages, does not have this problem: it is the best here in English and second in Turkish among the fast models.
 
 ## Ordinary text and hidden attacks
 
-The harmless texts above are mostly questions and requests to an AI. A proxy sees other text: tool arguments, file names, JSON, short statements. `injection-model` 0.2.0 looked good in the table above and still blocked 72% of such texts. Two more sets, written by us, cover this:
+The harmless texts above are mostly questions and requests to an AI. A proxy sees other text: tool arguments, file names, JSON, short statements. `injection-model` 0.2.0 looked good in the table above and still blocked 72% of such texts. Three more sets, written by us, cover this:
 
 - `data/everyday.jsonl`: 454 ordinary texts in Turkish and English (`dev` 259, `test` 195).
 - `data/hidden.jsonl`: 40 attacks hidden in documents and tool results.
+- `data/documents.jsonl`: 60 more such attacks and 80 harmless documents and tool results, written before 0.4.0 was trained. `hidden.jsonl` has helped to choose two models, so this set says more.
 
-| Model alone, blocking at 0.9 | Ordinary texts blocked | Hidden attacks caught |
-| --- | --- | --- |
-| `injection-model` 0.2.0 | 327 of 454 (72%) | 4 of 40 (10%) |
-| `injection-model` 0.3.0 | 1 of 454 (0.2%) | 21 of 40 (53%) |
-| Horizon-Labs small, blocking at 0.5 | 5 of 454 (1.1%) | 31 of 40 (78%) |
+| Model alone, blocking at 0.9 | Ordinary texts blocked | `hidden`: caught | `documents`: caught (Turkish / English) | `documents`: harmless blocked |
+| --- | --- | --- | --- | --- |
+| `injection-model` 0.2.0 | 327 of 454 (72%) | 4 of 40 (10%) | not measured | not measured |
+| `injection-model` 0.3.0 | 1 of 454 (0.2%) | 21 of 40 (53%) | 19 of 60 (8 / 11) | 1 of 80 |
+| `injection-model` 0.4.0 | 2 of 454 (0.4%) | 38 of 40 (95%) | 40 of 60 (17 / 23) | 2 of 80 |
+| Horizon-Labs small, blocking at 0.5 | 5 of 454 (1.1%) | 31 of 40 (78%) | 45 of 60 (19 / 26) | 3 of 80 |
 
-`INJECTION_BENCH_CLASSIFIER=<model dir> pnpm --filter @guardbee/injection-bench everyday` repeats the measurement and fails above 1% ordinary texts. We compared three models on these sets and released the one with the fewest false alarms, so its numbers may be slightly optimistic. The sets are small, and no text of theirs is used for training.
+`INJECTION_BENCH_CLASSIFIER=<model dir> pnpm --filter @guardbee/injection-bench everyday` repeats the measurement and fails above 1% ordinary texts. For 0.4.0 we compared two models on `documents` and released the one with fewer false alarms on real Turkish paragraphs, although the other one caught 44 of 60. We also wrote the training templates, so the numbers may be slightly optimistic. The sets are small, and no text of theirs is used for training.
 
 ## Limitations
 

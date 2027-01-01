@@ -102,7 +102,7 @@ Standardmäßig enthält das Protokoll einen Hash der Argumente jedes Aufrufs, n
 | Limits | Grenzen für Aufrufe und für die Kosten von KI-Modellen | Aus |
 | Sehr lange Antworten | Werden bei einer von Ihnen gesetzten Länge gekürzt, damit ein einzelnes Tool nicht den Kontext der KI füllt | Aus |
 
-**Die eingebauten Regeln sind vorsichtig, übersehen aber viele Angriffe, die anders formuliert sind.** In unserem Test erkennen sie 17% der türkischen und 12% der englischen, ohne Fehlalarme. Wenn Ihre KI Webseiten, E-Mails oder Dokumente liest, installieren Sie auch das kostenlose lokale Modell [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model), das diese Werte auf 88% und 86% erhöht. Von Angriffen, die in Dokumenten und Werkzeugergebnissen versteckt sind, erkennt es nur etwa die Hälfte (21 von 40 in unserem Test). Behalten Sie die Freigaberegeln für riskante Werkzeuge bei.
+**Die eingebauten Regeln sind vorsichtig, übersehen aber viele Angriffe, die anders formuliert sind.** In unserem Test erkennen sie 17% der türkischen und 12% der englischen, ohne Fehlalarme. Wenn Ihre KI Webseiten, E-Mails oder Dokumente liest, installieren Sie auch das kostenlose lokale Modell [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model), das diese Werte auf 90% und 89% erhöht. Von Angriffen, die in Dokumenten und Werkzeugergebnissen versteckt sind, übersieht es etwa ein Drittel (es erkannte 40 von 60 in unserem Test). Behalten Sie die Freigaberegeln für riskante Werkzeuge bei.
 
 ## Eigene Regeln festlegen
 

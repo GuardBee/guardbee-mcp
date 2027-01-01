@@ -26,7 +26,7 @@ MT=e539fc16a8a1a0ea5950eb339b595bfcce990e90     # Helsinki-NLP/opus-mt-tc-big-en
 $PY $S/select_rows.py $B && $PY $S/translate.py $B $MT
 ```
 
-**3. Ordinary text and hidden attacks**: downloads MASSIVE, FLEURS, Tatoeba, Hermes function calling, LLMail-Inject and NotInject (the last one for testing only). `everyday.py` turns them into rows and generates attacks hidden in documents and tool results. Tatoeba's export changes over time, so a later run picks other sentences.
+**3. Ordinary text and hidden attacks**: downloads MASSIVE, FLEURS, Tatoeba, Hermes function calling, LLMail-Inject and NotInject (the last one for testing only). `everyday.py` turns them into rows and generates attacks hidden in documents and tool results. Tatoeba's export changes over time, so a later run picks other sentences. `build_train.py` also adds this repository's Turkish documentation as harmless text; the packages that `held_out` names stay out of training, to measure false alarms.
 
 ```bash
 $PY $M/fetch_everyday.py work/everyday

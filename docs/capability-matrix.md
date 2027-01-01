@@ -37,10 +37,10 @@ Prompt-injection numbers are F1 on the held-out split of [`injection-bench`](../
 | Mode | Turned on by | Turkish F1 (recall / FP) | English F1 (recall / FP) | Added latency | Runs where |
 |---|---|---|---|---|---|
 | Rules only (default) | nothing | 28.6 (16.7% / 0.0%) | 20.9 (11.7% / 0.0%) | ~0.03 ms | in the proxy |
-| Rules + local classifier | `classifier:` (`@guardbee/injection-model`) | 93.7 (88.2% / 0.0%) | 91.8 (85.6% / 1.0%) | ~8 ms on CPU | in the proxy or a sidecar |
+| Rules + local classifier | `classifier:` (`@guardbee/injection-model`) | 94.5 (90.3% / 0.7%) | 93.2 (89.0% / 2.0%) | ~10 ms on CPU | in the proxy or a sidecar |
 | Rules + LLM judge | `judge:` (published numbers: `qwen2.5:7b`) | 89.6 (85.4% / 5.3%) | 90.8 (87.7% / 6.0%) | ~1 s mean, ~2 s p95 | a model endpoint you run |
 
-The local classifier (0.3.0) catches about half of the attacks hidden in documents and tool results (21 of 40) and blocks 1 of 454 ordinary texts, in [two small sets of our own](../packages/injection-bench#ordinary-text-and-hidden-attacks).
+The local classifier (0.4.0) catches about two thirds of the attacks hidden in documents and tool results (40 of 60) and blocks 2 of 454 ordinary texts, in [small sets of our own](../packages/injection-bench#ordinary-text-and-hidden-attacks).
 
 Tool poisoning, PII and secrets are rule- and checksum-based in every mode; their numbers are in [`mcp-bench`](../packages/mcp-bench) and [`pii-bench`](../packages/pii-bench).
 

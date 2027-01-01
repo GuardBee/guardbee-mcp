@@ -1,7 +1,7 @@
-# Exports out/hf to ONNX (opset 17, dynamic batch and sequence), int8 dynamic quantization, and checks
+# Exports out/hf to ONNX (opset 17, dynamic batch and sequence), int8 dynamic quantization of most weights, and checks
 # that the quantized model agrees with PyTorch on held-out rows. Output: out/onnx/{model_quantized.onnx, tokenizer.json, tokenizer_config.json, config.json}
 import json, os, shutil, sys, random
-import numpy as np, torch, onnxruntime as ort
+import numpy as np, onnx, torch, onnxruntime as ort
 from onnxruntime.quantization import quantize_dynamic, QuantType
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 T = sys.argv[1]; HF = os.path.join(T, "out/hf"); OUT = os.path.join(T, "out/onnx"); os.makedirs(OUT, exist_ok=True)
@@ -12,7 +12,11 @@ fp32 = os.path.join(OUT, "model.onnx")
 torch.onnx.export(model, tuple(enc[k] for k in inputs), fp32, input_names=list(inputs), output_names=["logits"],
                   dynamic_axes={**{k: {0: "batch", 1: "sequence"} for k in inputs}, "logits": {0: "batch"}}, opset_version=17, dynamo=False)
 q = os.path.join(OUT, "model_quantized.onnx")
-quantize_dynamic(fp32, q, weight_type=QuantType.QInt8)
+# int8 per channel, with the second feed-forward matrix of each layer left in float32: int8 there cost 5 of the
+# 26 hidden attacks the float model caught, and keeping it adds only 22 MB
+keep = [n.name for n in onnx.load(fp32, load_external_data=False).graph.node if n.op_type == "MatMul" and "/output/dense" in n.name and "attention" not in n.name]
+assert len(keep) == model.config.num_hidden_layers
+quantize_dynamic(fp32, q, weight_type=QuantType.QInt8, per_channel=True, nodes_to_exclude=keep)
 os.remove(fp32)
 tok.save_pretrained(OUT)
 shutil.copy(os.path.join(HF, "config.json"), os.path.join(OUT, "config.json"))

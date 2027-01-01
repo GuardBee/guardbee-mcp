@@ -10,3 +10,4 @@ dist/
 
 # The workspace has one lockfile (pnpm-lock.yaml); per-package npm lockfiles are stale copies
 packages/*/package-lock.json
+__pycache__/

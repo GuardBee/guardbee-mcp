@@ -104,7 +104,7 @@ Kayıtta varsayılan olarak çağrı argümanlarının kendisi değil, özeti (h
 | Sınırlar | Çağrı sayısı ve yapay zekâ modellerinin maliyeti için sınırlar | Kapalı |
 | Çok uzun yanıtlar | Belirlediğiniz uzunlukta kesilir; böylece tek bir araç yapay zekânın bağlamını dolduramaz | Kapalı |
 
-**Yerleşik kurallar dikkatlidir ama farklı sözcüklerle yazılmış birçok saldırıyı kaçırır.** Testimizde Türkçe saldırıların %17'sini, İngilizcelerin %12'sini yanlış alarm vermeden yakalar. Yapay zekânız web sayfası, e-posta veya belge okuyorsa ücretsiz yerel model [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model) ([tarayıcınızda deneyin](https://huggingface.co/spaces/Guardbee/prompt-injection-demo)) paketini de kurun; bu oranlar %88 ve %86'ya çıkar. Belgelerin ve araç yanıtlarının içine gizlenmiş saldırıların ise yalnızca yaklaşık yarısını yakalar (testimizde 40'ta 21); riskli araçlar için onay kurallarını kapatmayın.
+**Yerleşik kurallar dikkatlidir ama farklı sözcüklerle yazılmış birçok saldırıyı kaçırır.** Testimizde Türkçe saldırıların %17'sini, İngilizcelerin %12'sini yanlış alarm vermeden yakalar. Yapay zekânız web sayfası, e-posta veya belge okuyorsa ücretsiz yerel model [injection-model](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/injection-model) ([tarayıcınızda deneyin](https://huggingface.co/spaces/Guardbee/prompt-injection-demo)) paketini de kurun; bu oranlar %90 ve %89'a çıkar. Belgelerin ve araç yanıtlarının içine gizlenmiş saldırıların ise yaklaşık üçte birini kaçırır (testimizde 60'ta 40'ını yakaladı); riskli araçlar için onay kurallarını kapatmayın.
 
 ## Kendi kurallarınızı yazın
 

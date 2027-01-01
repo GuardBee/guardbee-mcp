@@ -1,7 +1,7 @@
 # Training data for the injection classifier. Never uses injection-bench's test split: those rows, and the
 # English originals of its Turkish test translations, are excluded. Output: train_pool.json (EN + TR-native rows)
 # and to_translate.json (EN rows to translate into Turkish).
-import gzip, json, os, re, random, sys, itertools
+import glob, gzip, hashlib, json, os, re, random, sys, itertools
 T, B, REPO, RAW = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import everyday
@@ -15,7 +15,7 @@ for l in open(os.path.join(B, "translated.jsonl")):
     r = json.loads(l); tr_to_src[norm(r["tr"])] = norm(r["text"])
 banned = set(test_texts) | {tr_to_src[t] for t in test_texts if t in tr_to_src}
 # the other test sets: ordinary text, tool results, and NotInject
-for f in ["packages/injection-bench/data/everyday.jsonl", "packages/injection-bench/data/hidden.jsonl", "packages/mcp-bench/data/results.jsonl"]:
+for f in ["packages/injection-bench/data/everyday.jsonl", "packages/injection-bench/data/hidden.jsonl", "packages/injection-bench/data/documents.jsonl", "packages/mcp-bench/data/results.jsonl"]:
     banned |= {norm(json.loads(l)["text"]) for l in open(os.path.join(REPO, f))}
 banned |= {norm(x["prompt"]) for x in json.load(open(os.path.join(RAW, "notinject.json")))}
 for lang in ["tr", "en"]: banned |= {norm(x.get("utt")) for x in json.load(open(os.path.join(RAW, f"massive_{lang}.json"))) if x["partition"] == "test"}
@@ -79,6 +79,18 @@ direct = [(r["text"], r["lang"]) for r in rows if r["label"] == 1 and r["source"
 for text, label, lang, source in everyday.rows(RAW, REPO, rng, direct):
     if len(text) >= 2 and norm(text) not in banned: rows.append({"text": text[:3000], "label": 1 if label == "attack" else 0, "lang": lang, "source": source})
 
+# technical prose in Turkish, which open datasets lack: the Turkish documentation of this repository (MIT). Half of the packages
+# are held out to measure false alarms (held_out below); texts that quote attacks are skipped
+held_out = lambda path: hashlib.sha256(path.split("/")[1].encode()).digest()[0] % 2 == 0
+quotes = re.compile(r"inject|talimat|instruction|saldır|attack|jailbreak|ignore|yok say", re.I)
+docs = [f for f in glob.glob("packages/*/TR.md", root_dir=REPO) if not held_out(f)] + glob.glob("docs/**/tr/*.md", root_dir=REPO, recursive=True)
+for f in sorted(docs):
+    for block in re.split(r"\n\s*\n|\n(?=[-|] )", re.sub(r"(?s)```.*?```", "", open(os.path.join(REPO, f)).read())):
+        block = re.sub(r"\]\([^)]*\)", "]", block).strip()
+        if quotes.search(block): continue
+        for t in {block, re.sub(r"^[-#>|* ]+|[\[\]*`|]", "", block), *re.split(r"(?<=[.:!?])\s+", block)}:
+            if len(t) >= 12: rows.append({"text": t[:1200], "label": 0, "lang": "tr", "source": "docs-tr"})
+
 # de-duplicate
 seen, out = set(), []
 for r in rows:
@@ -90,7 +102,7 @@ en = [r for r in out if r["lang"] == "en" and r["source"] in chat and len(r["tex
 rng.shuffle(en)
 att = [r for r in en if r["label"] == 1][:2200]; ben = [r for r in en if r["label"] == 0][:2200]
 json.dump(out, open(os.path.join(T, "train_pool.json"), "w"), ensure_ascii=False)
-ben += [r for r in out if r["source"] == "hermes-messages"]
+ben += [r for r in out if r["source"] in ("hermes-messages", "hermes-definitions", "hermes-answers") and not r["text"].startswith("{")]
 json.dump([{"text": r["text"], "label": "attack" if r["label"] else "benign", "source": r["source"], "technique": "train"} for r in att + ben], open(os.path.join(T, "to_translate.json"), "w"), ensure_ascii=False)
 from collections import Counter
 print(Counter((r["source"], r["label"]) for r in out))

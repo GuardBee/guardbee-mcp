@@ -64,6 +64,8 @@ for epoch in range(EPOCHS):
         labels = enc.pop("labels"); loss = loss_fn(model(**enc).logits, labels)
         loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step(); sched.step(); opt.zero_grad(); step += 1
+        # batch lengths vary, so the GPU cache grows until the machine swaps
+        if dev == "mps" and step % 50 == 0: torch.mps.empty_cache()
         if step % 100 == 0: print(f"epoch {epoch} step {step}/{steps} loss {loss.item():.4f} {time.time()-t0:.0f}s", flush=True)
     m = evaluate(); print("val", epoch, json.dumps({k: [round(v[0], 4), round(v[1], 4)] for k, v in m.items()}), flush=True)
     if m["all@0.5"][0] > best:

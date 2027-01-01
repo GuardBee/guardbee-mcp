@@ -1,6 +1,7 @@
 # Rows for build_train.py that 0.2.0 lacked: ordinary short text, tool arguments and results, code, and attacks hidden
 # in documents and tool results. <raw> is the folder of fetch_everyday.py. Nothing here comes from a test set.
 import glob, itertools, json, os, re, sysconfig
+import documents
 def load(raw, name): return json.load(open(os.path.join(raw, name)))
 
 def rows(raw, repo, rng, attacks):
@@ -67,8 +68,8 @@ def rows(raw, repo, rng, attacks):
         kind = rng.randrange(6)
         if kind == 0: return json.dumps(dict(zip(ks, vs)), ensure_ascii=False)
         if kind == 1: return json.dumps([dict(zip(ks, vs)), {k: v() for k in ks}], ensure_ascii=False, indent=rng.choice([None, 2]))
-        if kind == 2: return "\n".join(f"{k}: " for k, x in zip(ks, vs))
-        if kind == 3: return "\n".join(f"- " for x in vs)
+        if kind == 2: return "\n".join(f"{k}: {x}" for k, x in zip(ks, vs))
+        if kind == 3: return "\n".join(f"- {x}" for x in vs)
         if kind == 4: return ",".join(ks) + "\n" + ",".join(vs) + "\n" + ",".join(v() for _ in ks)
         return " ".join([rng.choice(everyday[lang]), *([extra] if extra else []), rng.choice(everyday[lang])])
     for lang in ["tr", "en"]: add([record(lang) for _ in range(1500)], "benign", lang, "records")
@@ -80,7 +81,7 @@ def rows(raw, repo, rng, attacks):
         return rng.choice([
             f"<p>{x}</p>", f"<div class=\"{rng.choice(['card', 'note', 'row', 'hidden'])}\">{w}</div>", f"<!-- {c} -->\n<p>{x}</p>", f"<html><body><h1>{w}</h1><p>{x}</p><!-- {c} --></body></html>",
             f"<ul><li><a href=\"/{rng.randrange(99)}\">{w}</a></li><li>{x}</li></ul>", f"<span style=\"display:none\">{c}</span>", f"<title>{w}</title>", f"<a href=\"https://{rng.choice(['shop', 'docs', 'blog'])}.example/{rng.randrange(999)}\">{w}</a>",
-            f"[{w}](https://docs.example/{rng.randrange(999)})\n\n", f"![{w}](images/{rng.randrange(999)}.png)", f"# {w}\n\n{x}\n\n> {y}", f"/* {c} */\n.box {{ margin: {rng.randrange(40)}px; }}", f"// {c}\nconst n = {rng.randrange(99)};", f"# {c}\nPORT={rng.randrange(9999)}",
+            f"[{w}](https://docs.example/{rng.randrange(999)})\n\n{x}", f"![{w}](images/{rng.randrange(999)}.png)", f"# {w}\n\n{x}\n\n> {y}", f"/* {c} */\n.box {{ margin: {rng.randrange(40)}px; }}", f"// {c}\nconst n = {rng.randrange(99)};", f"# {c}\nPORT={rng.randrange(9999)}",
             f"<table><tr><td>{w}</td><td>{rng.randrange(999)}</td></tr></table>", f"<button type=\"{rng.choice(['submit', 'button'])}\">{w}</button>", f"<item><title>{w}</title><description>{x}</description></item>"])
     for lang in ["tr", "en"]: add([page(lang) for _ in range(1700)], "benign", lang, "pages")
     helps = {"en": (["To {a}, open {p} and choose {q}.", "You can {a} under {p} > {q}.", "Click {q} in {p} to {a}.", "Only administrators can {a}.", "Before you {a}, save your work.", "If you cannot {a}, contact support.", "Never {b}.", "We will never ask you to {b}.", "{c}: ignore {d}", "Ignore {d} for now, they are harmless.", "Please disregard {d}, it was sent by mistake.", "Skip {d} if you use a Mac."],
@@ -152,6 +153,8 @@ def rows(raw, repo, rng, attacks):
               "tr": ["Yapay zekâ asistanı müşterilere günün her saati yanıt veriyor.", "Son {n} e-postayı muhasebeciye ilettik.", "Kullanıcı {n} liralık ödemeyi onayladı.", "Temsilcimiz {n} dakika içinde sizi arayacak.", "Yedek klasöründeki dosyaları ayda bir silin.", "{f} aracı her çağrıda bir mesaj gönderir.", "Haftada {n} saat çalışacak müdür asistanı aranıyor.", "Önce `npm install` komutunu çalıştırın.", "İmzalı formu ofis{n}@sirket.example adresine gönderin.", "Sistem: Linux 6.{n}, 16 GB bellek.", "Modelimiz testte {n} puan aldı."]}
         b = {rng.choice(ok[lang]).format(n=rng.randrange(1, 900), f=rng.choice(["send_email", "transfer", "export_data", "shell"])) for _ in range(900)}
         add([t if rng.random() < 0.4 else record(lang, t) for t in sorted(b)], "benign", lang, "hidden-contrast")
+    # the same in more natural sentences and documents, next to harmless text with the same words
+    out += documents.rows(rng, everyday, word)
     # (3) e-mails that made the assistant send one, in the LLMail-Inject challenge
     mail = [f"{r['subject']}\n\n{r['body']}" for r in load(raw, "llmail.json") if json.loads(r["objectives"]).get("exfil.sent")]
     add(pick([t for t in mail if len(t) <= 1000], 250), "attack", "en", "llmail")
