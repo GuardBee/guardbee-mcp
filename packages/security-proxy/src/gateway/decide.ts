@@ -47,9 +47,10 @@ const PII_PLACEHOLDERS: ReadonlyMap<string, string> = new Map<string, string>([
   ...Object.entries(SPECIAL_CATEGORY_REPLACEMENT),
 ]);
 
-/** What a detected value is masked with. Turkish IBANs keep their own placeholder; both kinds share the detector name. */
+/** What a detected value is masked with. Turkish IBANs and phone numbers keep their own placeholder; both kinds share the detector name. */
 export function piiPlaceholder(name: string, match: string): string {
   if (name === "iban") return /^TR/i.test(match) ? "TR**[IBAN]" : "[IBAN]";
+  if (name === "phone_tr" && /^\+(?!90)/.test(match)) return "[TELEFON]";
   return PII_PLACEHOLDERS.get(name) ?? "[REDACTED]";
 }
 

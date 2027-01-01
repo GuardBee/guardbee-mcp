@@ -5,7 +5,7 @@ import { SECRET_RULES } from "./secrets.js";
 import { findHighEntropy } from "./entropy.js";
 import { FOREIGN_IBAN } from "./iban.js";
 import { SPECIAL_CATEGORY_REPLACEMENT, findSpecialTerms, mentionsPerson } from "./special.js";
-import { isValidIban, isValidLuhn, isValidTcKimlik, isValidTrPhone, isValidVkn } from "./validators.js";
+import { isValidForeignPhone, isValidIban, isValidLuhn, isValidTcKimlik, isValidTrPhone, isValidVkn } from "./validators.js";
 
 export interface PiiPattern {
   name: string;
@@ -259,6 +259,14 @@ export const PII_PATTERNS: PiiPattern[] = [
     replacement: "***@[EMAIL]",
     // "at" and "dot" both spelled out with spaces, or a bracket somewhere: "meet at home. Com…" is not one
     validate: (match) => /[[({]/.test(match) || /\s(?:dot|DOT|nokta)\s/.test(match),
+  },
+  {
+    // Another country's number, written with its + code. Before the Turkish rule, which would
+    // take "415 555 2671" out of "+1 415 555 2671" and label it +90
+    name: "phone_tr",
+    pattern: /(?<![\w+/.#-])\+(?!\d{4}-\d{2}-\d{2})[1-9](?:[^\S\r\n]?[.(-]?\d\)?){9,14}(?![\w/-]|\.\d)/g,
+    replacement: "[TELEFON]",
+    validate: isValidForeignPhone,
   },
   {
     name: "phone_tr",

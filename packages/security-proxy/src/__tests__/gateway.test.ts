@@ -203,6 +203,12 @@ describe("Gateway — existing interceptors per upstream", () => {
     expect(result.contents[0]).toMatchObject({ text: "IBAN TR**[IBAN]" });
   });
 
+  it("masks phone numbers of other countries without a Turkish label", async () => {
+    const up = fakeUpstream("a", [], [{ uri: "file:///x", name: "x", text: "+1 415 555 2671, +90 532 123 45 67" }]);
+    const result = await gateway([up]).readResource("file:///x");
+    expect(result.contents[0]).toMatchObject({ text: "[TELEFON], +90-***-***-**[TELEFON]" });
+  });
+
   it("masks IBANs of other countries", async () => {
     const up = fakeUpstream("a", [], [{ uri: "file:///x", name: "x", text: "IBAN DE89 3704 0044 0532 0130 00, GB29NWBK60161331926819" }]);
     const result = await gateway([up]).readResource("file:///x");

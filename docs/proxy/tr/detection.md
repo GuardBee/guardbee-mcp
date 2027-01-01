@@ -33,6 +33,7 @@ Neyin maskelendiği, neyin engellendiği ve isteğe bağlı modellerin nasıl ek
 | Kart numarası | Luhn | `4111 1111 1111 1111` | `****-****-****-[KART]` |
 | E-posta | — | `ahmet@example.com` | `***@[EMAIL]` |
 | Telefon (TR) | cep / sabit hat / 850 öneki; `(0532) …` da; öneksiz `5xx` numara yalnızca `numaram`, `tel`, `cep` gibi bir sözcükten sonra | `0532 123 45 67` | `+90-***-***-**[TELEFON]` |
+| Telefon (diğer ülkeler) | `+` ve geçerli bir ülke koduyla yazılmış | `+44 20 7946 0958` | `[TELEFON]` |
 | Vergi no (VKN) | kontrol hanesi, `VKN` / `Vergi No` etiketi gerekir | `VKN: 1234567890` | `VKN: [VKN]` |
 | Sağlayıcı anahtarları | secret-scanner'dan 22 anahtar ve token formatı (AWS, GitHub, Stripe, OpenAI, Anthropic, Slack, …) | `ghp_…`, `AKIA…` | `[API-KEY]` |
 | Diğer API key'ler | `sk_`/`api_`/`token_`… öneki, harf ve rakam | `api_k3y9x8…` | `[API-KEY]` |

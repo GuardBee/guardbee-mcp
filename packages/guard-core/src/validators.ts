@@ -69,3 +69,12 @@ export function isValidTrPhone(raw: string): boolean {
   else if (d.startsWith("0") && d.length === 11) d = d.slice(1);
   return d.length === 10 && /^(?:5\d|[234][1-9]|850)/.test(d);
 }
+
+/** A number in international form (+ and a country code in use), from any country but Turkey. */
+export function isValidForeignPhone(raw: string): boolean {
+  const digits = raw.replace(/\D/g, "");
+  if (!raw.startsWith("+") || digits.length < 10 || digits.length > 15 || digits.startsWith("90")) return false;
+  if (digits.startsWith("1")) return /^1[2-9]\d{2}[2-9]\d{6}$/.test(digits);
+  if (digits.startsWith("7")) return digits.length === 11;
+  return /^(?:2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[1-58]|2[1-689]\d|3[578]\d|42\d|5[09]\d|6[7-9]\d|8[0578]\d|9[679]\d)/.test(digits);
+}
