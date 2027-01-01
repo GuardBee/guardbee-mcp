@@ -1,3 +1,4 @@
+import { TableNames } from "../table-names";
 import { createHash } from "crypto";
 import { maskPiiInText, type OrgPatterns, type PiiInclude } from "@guardbee/guard-core";
 import type { FieldRule, MaskingStrategy } from "../config";
@@ -69,6 +70,13 @@ function matchesPattern(fieldName: string, pattern: string): boolean {
   return new RegExp(`^${regexStr}$`, "i").test(fieldName);
 }
 
+/** A masking rule covers every spelling of its table; an "allow" rule only the table it certainly names. */
+function ruleCoversTable(rule: FieldRule, tableName: string | undefined, names: TableNames): boolean {
+  if (!rule.table) return true;
+  if (tableName === undefined) return false;
+  return rule.strategy === "allow" ? names.same(rule.table, tableName) : names.maybeSame(rule.table, tableName);
+}
+
 /**
  * Bir row objesini verilen field kurallarına göre maskeler.
  * İç içe objeler için recursive çalışır. `piiScan` verilirse, hiçbir kurala
@@ -80,21 +88,18 @@ export function maskRow(
   fieldRules: FieldRule[],
   tableName?: string,
   piiScan?: PiiInclude,
-  org?: OrgPatterns
+  org?: OrgPatterns,
+  names: TableNames = new TableNames()
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(row)) {
-    const rule = fieldRules.find(
-      (r) =>
-        matchesPattern(key, r.field) &&
-        (!r.table || r.table === tableName)
-    );
+    const rule = fieldRules.find((r) => matchesPattern(key, r.field) && ruleCoversTable(r, tableName, names));
 
     if (rule) {
       result[key] = applyStrategy(value, rule.strategy);
     } else {
-      result[key] = maskUnruled(value, fieldRules, tableName, piiScan, org);
+      result[key] = maskUnruled(value, fieldRules, tableName, piiScan, org, names);
     }
   }
 
@@ -107,16 +112,17 @@ function maskUnruled(
   fieldRules: FieldRule[],
   tableName: string | undefined,
   piiScan: PiiInclude | undefined,
-  org: OrgPatterns | undefined
+  org: OrgPatterns | undefined,
+  names: TableNames
 ): unknown {
   if (typeof value === "string") {
     return piiScan ? maskPiiInText(value, undefined, piiScan, org) : value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => maskUnruled(item, fieldRules, tableName, piiScan, org));
+    return value.map((item) => maskUnruled(item, fieldRules, tableName, piiScan, org, names));
   }
   if (value !== null && typeof value === "object" && !(value instanceof Date)) {
-    return maskRow(value as Record<string, unknown>, fieldRules, tableName, piiScan, org);
+    return maskRow(value as Record<string, unknown>, fieldRules, tableName, piiScan, org, names);
   }
   return value;
 }
@@ -135,14 +141,13 @@ function maskUnruled(
 export function findProtectedWriteFields(
   data: Record<string, unknown>,
   fieldRules: FieldRule[],
-  tableName?: string
+  tableName?: string,
+  names: TableNames = new TableNames()
 ): string[] {
   const protectedFields: string[] = [];
 
   for (const key of Object.keys(data)) {
-    const rule = fieldRules.find(
-      (r) => matchesPattern(key, r.field) && (!r.table || r.table === tableName)
-    );
+    const rule = fieldRules.find((r) => matchesPattern(key, r.field) && ruleCoversTable(r, tableName, names));
     if (rule && rule.strategy !== "allow") {
       protectedFields.push(key);
     }
@@ -160,12 +165,13 @@ export function maskRows(
   tableName: string,
   maxRows: number,
   piiScan?: PiiInclude,
-  org?: OrgPatterns
+  org?: OrgPatterns,
+  names: TableNames = new TableNames()
 ): { rows: Record<string, unknown>[]; truncated: boolean } {
   const truncated = rows.length > maxRows;
   const limited = truncated ? rows.slice(0, maxRows) : rows;
   return {
-    rows: limited.map((row) => maskRow(row, fieldRules, tableName, piiScan, org)),
+    rows: limited.map((row) => maskRow(row, fieldRules, tableName, piiScan, org, names)),
     truncated,
   };
 }

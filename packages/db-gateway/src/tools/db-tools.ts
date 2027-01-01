@@ -40,11 +40,11 @@ function formatResult(result: Awaited<ReturnType<GatewayPipeline["process"]>>): 
 
 /** Global deny and role allow/deny, matching list_tables. Null when the table may be described. */
 export function describeTableAccessError(
-  config: GatewayConfig,
+  _config: GatewayConfig,
   pipeline: GatewayPipeline,
   table: string,
 ): string | null {
-  const tableRule = config.tableRules.find((r) => r.table === table);
+  const tableRule = pipeline.tableRuleFor(table);
   if (tableRule?.access === "deny") return `Table '${table}' is not accessible.`;
   if (!pipeline.filterTables([table]).includes(table)) return `Table '${table}' is not accessible.`;
   return null;
@@ -77,8 +77,8 @@ export function registerDbTools(
       }),
     },
     async ({ table, filter = {}, limit = 50 }) => {
-      const rawRows = await db.query(table, filter, limit);
-      const result = await pipeline.process("query_table", table, { filter, limit }, rawRows);
+      // The query runs only once the policy has allowed it
+      const result = await pipeline.process("query_table", table, { filter, limit }, () => db.query(table, filter, limit));
       return { content: [{ type: "text", text: formatResult(result) }] };
     }
   );
@@ -92,10 +92,7 @@ export function registerDbTools(
     async () => {
       const allTables = await db.tables();
       // Global deny kuralları
-      const globalDenied = new Set(
-        config.tableRules.filter((r) => r.access === "deny").map((r) => r.table)
-      );
-      const afterGlobal = allTables.filter((t) => !globalDenied.has(t));
+      const afterGlobal = allTables.filter((t) => pipeline.tableRuleFor(t)?.access !== "deny");
       // RBAC rol filtresi
       const visible = pipeline.filterTables(afterGlobal);
       return {
@@ -127,7 +124,7 @@ export function registerDbTools(
           content: [{ type: "text", text: JSON.stringify({ error: denied }) }],
         };
       }
-      const tableRule = config.tableRules.find((r) => r.table === table);
+      const tableRule = pipeline.tableRuleFor(table);
 
       // Sample 1 row to infer schema + show masking policy
       const sampleRows = await db.query(table, {}, 1);

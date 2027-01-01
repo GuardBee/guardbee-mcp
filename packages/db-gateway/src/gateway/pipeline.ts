@@ -4,6 +4,7 @@ import { maskRows, maskRow, findProtectedWriteFields } from "./masker";
 import { AuditLogger, createAuditEvent, type AuditEvent, type AuditQueryFilter } from "../audit/logger";
 import { RateLimiter } from "../rate-limiter";
 import { RoleResolver, type WriteOperation } from "../rbac";
+import { TableNames } from "../table-names";
 
 export type { AuditEvent, AuditQueryFilter };
 
@@ -41,10 +42,14 @@ export class GatewayPipeline {
   /** piiScan's block / allow patterns; a block pattern over its time budget fails the query. */
   private readonly orgPatterns: OrgPatterns | undefined;
 
-  constructor(private readonly config: GatewayConfig) {
+  constructor(
+    private readonly config: GatewayConfig,
+    /** Knows which names open the same table; pass one built from the adapter. */
+    private readonly names: TableNames = new TableNames()
+  ) {
     this.audit = new AuditLogger(config.audit);
     this.rateLimiter = new RateLimiter(config.rateLimit);
-    this.roleResolver = new RoleResolver(config);
+    this.roleResolver = new RoleResolver(config, names);
     const scan = config.piiScan;
     this.piiScan = scan?.enabled
       ? piiScope({
@@ -62,6 +67,11 @@ export class GatewayPipeline {
   /** list_tables için tablo listesini rol kısıtlamalarına göre filtreler. */
   filterTables(tables: string[]): string[] {
     return this.roleResolver.filterTables(tables);
+  }
+
+  /** The table rule for a name, whichever spelling the call used. */
+  tableRuleFor(table: string): TableRule | undefined {
+    return this.names.find(this.config.tableRules, table);
   }
 
   /** Aktif rol adını döner (gateway_status için). */
@@ -82,17 +92,20 @@ export class GatewayPipeline {
    *   4. PII / field maskeleme (rol + global kurallar)
    *   5. Row sayısı limiti (rol override dâhil)
    *   6. Audit log
+   *
+   * `rowSource` may be a function: it then runs only after steps 1-3 allowed the
+   * call, so a denied table is never queried.
    */
   async process(
     tool: string,
     table: string,
     params: Record<string, unknown>,
-    rawRows: Record<string, unknown>[]
+    rowSource: Record<string, unknown>[] | (() => Promise<Record<string, unknown>[]>)
   ): Promise<QueryResult | DeniedResult> {
     const started = Date.now();
 
     // 1. Global tablo erişim kontrolü
-    const tableRule = this.config.tableRules.find((r) => r.table === table);
+    const tableRule = this.tableRuleFor(table);
     if (tableRule?.access === "deny") {
       const auditId = await this.logDenied(tool, table, params, started, "Table access denied by policy");
       return { denied: true, reason: `Access to table '${table}' is denied by gateway policy.`, auditId };
@@ -117,7 +130,7 @@ export class GatewayPipeline {
       };
     }
 
-    const tableCheck = this.rateLimiter.check(`table:${table}`);
+    const tableCheck = this.rateLimiter.check(`table:${this.names.key(table)}`);
     if (!tableCheck.allowed) {
       const auditId = await this.logDenied(tool, table, params, started, `Per-table rate limit exceeded: ${table}`);
       return {
@@ -128,6 +141,8 @@ export class GatewayPipeline {
       };
     }
 
+    const rawRows = typeof rowSource === "function" ? await rowSource() : rowSource;
+
     // 4 & 5. Maskeleme + row limiti (rol kuralları dahil)
     const maxRows = this.roleResolver.effectiveMaxRows(tableRule?.maxRows);
     const { rows, truncated } = maskRows(
@@ -136,7 +151,8 @@ export class GatewayPipeline {
       table,
       maxRows,
       this.piiScan,
-      this.orgPatterns
+      this.orgPatterns,
+      this.names
     );
 
     // 6a. Hangi field'lar maskelendi?
@@ -204,7 +220,7 @@ export class GatewayPipeline {
       return deny("Writes are disabled by gateway policy (writesEnabled=false).");
     }
 
-    const tableRule = this.config.tableRules.find((r) => r.table === table);
+    const tableRule = this.tableRuleFor(table);
     if (tableRule?.access === "deny") {
       return deny(`Access to table '${table}' is denied by gateway policy.`);
     }
@@ -214,7 +230,9 @@ export class GatewayPipeline {
       return deny(roleAccess.reason);
     }
 
-    const writeAccess = this.roleResolver.checkWriteAccess(tableRule, operation);
+    // Only a rule that certainly names this table may grant a write
+    const granting = tableRule && this.names.same(tableRule.table, table) ? tableRule : undefined;
+    const writeAccess = this.roleResolver.checkWriteAccess(granting, operation);
     if (!writeAccess.allowed) {
       return deny(writeAccess.reason);
     }
@@ -224,13 +242,13 @@ export class GatewayPipeline {
       return deny("Global write rate limit exceeded.", globalCheck.retryAfterMs);
     }
 
-    const tableCheck = this.rateLimiter.check(`write-table:${table}`);
+    const tableCheck = this.rateLimiter.check(`write-table:${this.names.key(table)}`);
     if (!tableCheck.allowed) {
       return deny(`Write rate limit exceeded for table '${table}'.`, tableCheck.retryAfterMs);
     }
 
     if (data) {
-      const protectedFields = findProtectedWriteFields(data, this.roleResolver.mergedFieldRules, table);
+      const protectedFields = findProtectedWriteFields(data, this.roleResolver.mergedFieldRules, table, this.names);
       if (protectedFields.length > 0) {
         return deny(`Cannot write to protected field(s): ${protectedFields.join(", ")}.`);
       }
@@ -305,7 +323,7 @@ export class GatewayPipeline {
 
     return {
       rowsAffected,
-      row: insertedRow ? maskRow(insertedRow, this.roleResolver.mergedFieldRules, table, this.piiScan, this.orgPatterns) : undefined,
+      row: insertedRow ? maskRow(insertedRow, this.roleResolver.mergedFieldRules, table, this.piiScan, this.orgPatterns, this.names) : undefined,
       auditId: event.id,
     };
   }
