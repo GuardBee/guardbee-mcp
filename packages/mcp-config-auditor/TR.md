@@ -248,7 +248,7 @@ mcp-config-auditor:
 ## Sınırlar
 
 - Ayarları kontrol eder, sunucunun kodunu etmez. Kod için [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor) kullanın.
-- Klasör taraması yalnızca `mcp.json`, `mcp_config.json`, `claude_desktop_config.json` ve `SKILL.md` dosyalarını açar. Başka adlar için dosyanın kendisini verin.
+- Klasör taraması yalnızca `mcp.json`, `.mcp.json`, `mcp_config.json`, `claude_desktop_config.json` ve `SKILL.md` dosyalarını açar. Başka adlar için dosyanın kendisini verin.
 - Ayar dosyaları araçları listelemez; bu yüzden adlar yalnızca sizin verdiğiniz araç listesinde karşılaştırılır.
 
 ## Yardım ve lisans

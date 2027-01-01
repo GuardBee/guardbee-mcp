@@ -101,10 +101,10 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     "scan_directory",
     {
-      description: "Find mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md under a directory and audit each one. A directory scan also compares skill names. Does not start any MCP server.",
+      description: "Find mcp.json, .mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md under a directory and audit each one. A directory scan also compares skill names. Does not start any MCP server.",
       inputSchema: z.object({
         path: z.string().describe("Directory to search"),
-        maxFiles: z.number().int().positive().optional().describe("Maximum files to consider (default: 5000)"),
+        maxFiles: z.number().int().positive().optional().describe("Maximum configs and skills to scan (default: 5000)"),
         exclude: z.array(z.string()).optional().describe("Skip paths containing one of these strings"),
       }),
     },

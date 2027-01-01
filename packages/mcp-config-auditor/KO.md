@@ -246,7 +246,7 @@ mcp-config-auditor:
 ## 한계
 
 - 서버의 코드가 아니라 설정을 검사합니다. 코드에는 [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor)를 사용하세요.
-- 폴더 검사는 `mcp.json`, `mcp_config.json`, `claude_desktop_config.json`, `SKILL.md`만 엽니다. 다른 이름이면 파일 자체를 지정하세요.
+- 폴더 검사는 `mcp.json`, `.mcp.json`, `mcp_config.json`, `claude_desktop_config.json`, `SKILL.md`만 엽니다. 다른 이름이면 파일 자체를 지정하세요.
 - 설정에는 도구 목록이 없으므로, 도구 목록을 직접 제공한 경우에만 이름을 비교합니다.
 
 ## 도움말과 라이선스

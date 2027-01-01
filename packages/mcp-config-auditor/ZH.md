@@ -246,7 +246,7 @@ mcp-config-auditor:
 ## 局限
 
 - 它检查的是设置，不是服务器的代码。检查代码请使用 [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor)。
-- 扫描文件夹时只打开 `mcp.json`、`mcp_config.json`、`claude_desktop_config.json` 和 `SKILL.md`。其他名称请直接指定文件。
+- 扫描文件夹时只打开 `mcp.json`、`.mcp.json`、`mcp_config.json`、`claude_desktop_config.json` 和 `SKILL.md`。其他名称请直接指定文件。
 - 配置中不列出工具，因此只有在你提供工具列表时才会比较名称。
 
 ## 帮助与许可证

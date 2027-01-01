@@ -246,7 +246,7 @@ mcp-config-auditor:
 ## 制限事項
 
 - 確認するのは設定で、サーバーのコードではありません。コードには [mcp-server-auditor](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-server-auditor) を使ってください。
-- フォルダーのスキャンで開くのは `mcp.json`、`mcp_config.json`、`claude_desktop_config.json`、`SKILL.md` だけです。別の名前の場合は、ファイル自体を指定してください。
+- フォルダーのスキャンで開くのは `mcp.json`、`.mcp.json`、`mcp_config.json`、`claude_desktop_config.json`、`SKILL.md` だけです。別の名前の場合は、ファイル自体を指定してください。
 - 設定にはツールの一覧がないため、名前を比較できるのは、ツールの一覧を渡した場合だけです。
 
 ## ヘルプとライセンス

@@ -182,6 +182,35 @@ describe("scanDirectory", () => {
   });
 });
 
+describe("scanDirectory in a project", () => {
+  const unpinned = JSON.stringify({ mcpServers: { a: { command: "npx", args: ["foo-mcp@latest"] } } });
+
+  it("reads .mcp.json, the project config of Claude Code", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gb-mcp-dot-"));
+    try {
+      writeFileSync(join(dir, ".mcp.json"), unpinned);
+      const result = scanDirectory(dir);
+      expect(result.scannedFiles).toBe(1);
+      expect(result.findings.some((f) => f.patternId === "unpinned_package")).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not spend maxFiles on files that are not configs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gb-mcp-many-"));
+    try {
+      for (let i = 0; i < 10; i++) writeFileSync(join(dir, `a${i}.txt`), "x");
+      writeFileSync(join(dir, "mcp.json"), unpinned);
+      const result = scanDirectory(dir, { maxFiles: 2 });
+      expect(result.scannedFiles).toBe(1);
+      expect(result.findings.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("scanInventory", () => {
   it("iki sunucudaki aynı tool adını gölgeleme sayar", () => {
     const findings = scanInventory([

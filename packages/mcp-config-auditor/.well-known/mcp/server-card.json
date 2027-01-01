@@ -42,7 +42,7 @@
     },
     {
       "name": "scan_directory",
-      "description": "Find mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md under a directory and audit each one.",
+      "description": "Find mcp.json, .mcp.json, mcp_config.json, claude_desktop_config.json, and SKILL.md under a directory and audit each one.",
       "inputSchema": {
         "type": "object",
         "properties": {

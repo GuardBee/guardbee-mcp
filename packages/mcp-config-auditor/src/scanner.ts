@@ -17,7 +17,8 @@ import type { ConfigFinding, InventoryServer } from "./types.js";
 export type { Allowlist, DiscoverResult, HostConfigPath };
 export { defaultHostConfigPaths, discoverShadowMcp, loadAllowlistFile, parseAllowlist };
 
-const CONFIG_NAMES = new Set(["mcp.json", "mcp_config.json", "claude_desktop_config.json"]);
+/** `.mcp.json` is the project config of Claude Code. */
+const CONFIG_NAMES = new Set(["mcp.json", ".mcp.json", "mcp_config.json", "claude_desktop_config.json"]);
 const SKILL_FILE = "SKILL.md";
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 const MAX_FILE_SIZE = 1024 * 1024;
@@ -101,7 +102,7 @@ export function scanDirectory(
   let skippedFiles = 0;
 
   function walk(dir: string) {
-    if (scannedFiles + skippedFiles >= maxFiles) return;
+    if (scannedFiles >= maxFiles) return;
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -109,7 +110,7 @@ export function scanDirectory(
       return;
     }
     for (const entry of entries) {
-      if (scannedFiles + skippedFiles >= maxFiles) return;
+      if (scannedFiles >= maxFiles) return;
       const fullPath = join(dir, entry.name);
       if (entry.isDirectory()) {
         if (SKIP_DIRS.has(entry.name)) continue;
