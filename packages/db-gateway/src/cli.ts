@@ -10,7 +10,7 @@ Usage:
   guardbee-gateway --help | --version
 
 Environment:
-  GATEWAY_ROLE          Active role for role-based access rules
+  GATEWAY_ROLE          Active role, for a server that defines roles in code (ignored with the demo data)
   GATEWAY_SERVER_NAME   Server name shown to the client
   GATEWAY_PII_SCAN      1/true, or a preset (KVKK, SECRETS, ...): also mask PII in text fields no rule covers
 
@@ -31,6 +31,8 @@ if (arg === "--help" || arg === "-h" || arg === "help") {
   process.stderr.write(`[guardbee-gateway] Unknown argument: ${arg}\n\n${HELP}`);
   process.exit(2);
 } else {
+  if (process.env.GATEWAY_ROLE) console.error("[guardbee-gateway] GATEWAY_ROLE is ignored: the demo data has no roles. Define roles in createServer().");
+  delete process.env.GATEWAY_ROLE;
   startStdioServer().catch((err) => {
     console.error("[guardbee-gateway] Fatal error:", err);
     process.exit(1);

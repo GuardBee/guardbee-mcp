@@ -1,4 +1,4 @@
-import type { FieldRule, GatewayConfig, Role, TableRule } from "./config";
+import { assertKnownRole, type FieldRule, type GatewayConfig, type Role, type TableRule } from "./config";
 import { TableNames } from "./table-names";
 
 export type WriteOperation = "insert" | "update" | "delete";
@@ -11,7 +11,7 @@ export type TableAccessResult =
  * Rol tabanlı erişim kontrol katmanı.
  *
  * Rol belirleme: config.activeRole → config.roles listesinde eşleştirme.
- * Aktif rol yoksa tüm kısıtlamalar atlanır.
+ * Aktif rol yoksa rol kısıtlamaları atlanır; listede olmayan bir rol hatadır.
  *
  * Kural önceliği (yüksekten düşüğe):
  *   1. Global tableRules (deny)        ← pipeline zaten kontrol eder
@@ -27,15 +27,10 @@ export class RoleResolver {
     private readonly config: GatewayConfig,
     private readonly names: TableNames = new TableNames()
   ) {
+    assertKnownRole(config);
     this.activeRole = config.activeRole
       ? (config.roles.find((r) => r.name === config.activeRole) ?? null)
       : null;
-
-    if (config.activeRole && !this.activeRole) {
-      console.error(
-        `[guardbee-gateway] Warning: activeRole "${config.activeRole}" not found in roles config.`
-      );
-    }
   }
 
   /** Aktif rol bilgisi (monitoring / gateway_status için). */

@@ -114,7 +114,7 @@ createServer({
 }, adapter);
 ```
 
-**Tablolar.** `deny` ile işaretlenen tablo herkese kapalıdır. Rolde `allowTables` varsa yalnızca o tabloları kullanabilir. Rol, `activeRole` ya da `GATEWAY_ROLE` değişkeniyle seçilir.
+**Tablolar.** `deny` ile işaretlenen tablo herkese kapalıdır. Rolde `allowTables` varsa yalnızca o tabloları kullanabilir. Rol, `activeRole` ya da `GATEWAY_ROLE` değişkeniyle seçilir. Bu ad `roles` içinde yoksa sunucu başlamaz.
 
 **Sütunlar.** Kimlik numarası, IBAN, e-posta, telefon ve parola özeti gibi yaygın hassas sütunlar baştan maskelenir. Sütunla eşleşen ilk kural uygulanır:
 

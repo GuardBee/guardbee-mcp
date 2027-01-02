@@ -199,7 +199,8 @@ export const GatewayConfigSchema = z.object({
 
   /**
    * Aktif rol adı. GATEWAY_ROLE env var'ından veya config'den okunur.
-   * Eşleşen rol bulunamazsa ya da tanımlanmamışsa kısıtlama uygulanmaz.
+   * Tanımlanmamışsa rol kısıtlaması uygulanmaz; `roles` içinde olmayan bir ad
+   * hatadır (yazım hatası tüm rol kısıtlamalarını kaldırmasın diye).
    */
   activeRole: z.string().optional(),
 
@@ -214,11 +215,27 @@ export function loadConfig(overrides?: Partial<GatewayConfig>): GatewayConfig {
   const raw = {
     databaseUrl: process.env.DATABASE_URL ?? "",
     serverName: process.env.GATEWAY_SERVER_NAME,
-    activeRole: process.env.GATEWAY_ROLE,
     ...piiScanFromEnv(process.env.GATEWAY_PII_SCAN),
     ...overrides,
+    // `activeRole: undefined` in the overrides must not drop the role set in the environment
+    activeRole: overrides?.activeRole ?? process.env.GATEWAY_ROLE,
   };
-  return GatewayConfigSchema.parse(raw);
+  const config = GatewayConfigSchema.parse(raw);
+  assertKnownRole(config);
+  return config;
+}
+
+/**
+ * The active role must be one of `roles`. Starting without it would lift every
+ * restriction of the role that was meant, so a typo is an error, and so is an
+ * empty name (an unset variable in a deployment file) once roles exist.
+ */
+export function assertKnownRole(config: Pick<GatewayConfig, "activeRole" | "roles">): void {
+  const { activeRole, roles } = config;
+  if (activeRole === undefined || (activeRole === "" && roles.length === 0)) return;
+  if (roles.some((role) => role.name === activeRole)) return;
+  const known = roles.length > 0 ? `Defined roles: ${roles.map((role) => role.name).join(", ")}.` : "No roles are defined.";
+  throw new Error(`[guardbee-gateway] activeRole "${activeRole}" is not in roles. ${known} Fix the name (activeRole or GATEWAY_ROLE), or unset it to run without a role.`);
 }
 
 /** GATEWAY_PII_SCAN: "1" / "true" scans with every default detector, a preset name (KVKK, SECRETS, …) with that preset. */
