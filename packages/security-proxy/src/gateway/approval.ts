@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import type { ElicitRequestFormParams, Server } from "@modelcontextprotocol/server";
 import { maskPiiInValue } from "@guardbee/guard-core";
 import type { DashboardSinkConfig } from "../types.js";
+import { describeArgs } from "./approval-args.js";
 
 export interface ApprovalRequest {
   tool: string;
@@ -59,12 +60,7 @@ export class ApprovalRequired extends Error {
 
 export type Approver = (request: ApprovalRequest) => Promise<ApprovalOutcome>;
 
-const MAX_ARGS_SHOWN = 600;
-
-function describeArgs(args: Record<string, unknown>): string {
-  const json = JSON.stringify(args, null, 2);
-  return json.length > MAX_ARGS_SHOWN ? `${json.slice(0, MAX_ARGS_SHOWN)}\n… (${json.length - MAX_ARGS_SHOWN} more characters)` : json;
-}
+const MAX_ARGS_SHOWN = 4000;
 
 /** The form the client shows; the same one for a 2025-11-25 elicitation request and a 2026-07-28 input request. */
 export function approvalForm(request: ApprovalRequest): ElicitRequestFormParams {
@@ -72,7 +68,7 @@ export function approvalForm(request: ApprovalRequest): ElicitRequestFormParams 
     mode: "form",
     message:
       `GuardBee: approve this tool call?\n\n` +
-      `Tool: ${request.tool}\nWhy approval is needed: ${request.reason}\n\nArguments:\n${describeArgs(request.args)}`,
+      `Tool: ${request.tool}\nWhy approval is needed: ${request.reason}\n\nArguments:\n${describeArgs(request.args, MAX_ARGS_SHOWN)}`,
     requestedSchema: {
       type: "object",
       properties: {
@@ -110,7 +106,8 @@ export function elicitationApprover(server: Server | undefined, timeoutSeconds: 
   };
 }
 
-const MAX_PREVIEW = 2000;
+/** The dashboard accepts 5000. */
+const MAX_PREVIEW = 4000;
 type Fetch = typeof fetch;
 
 /**
@@ -130,7 +127,7 @@ export function dashboardApprover(
   const headers = { authorization: `Bearer ${dashboard.apiKey}`, "content-type": "application/json" };
 
   return async (request) => {
-    const preview = JSON.stringify(maskPiiInValue(request.args), null, 2);
+    const preview = describeArgs(maskPiiInValue(request.args), MAX_PREVIEW);
     let id: string | undefined;
     try {
       const created = await fetchImpl(endpoint, {
@@ -142,7 +139,7 @@ export function dashboardApprover(
           tool: request.tool,
           upstream: request.upstream,
           reason: request.reason,
-          argsPreview: preview.length > MAX_PREVIEW ? `${preview.slice(0, MAX_PREVIEW)}\n…` : preview,
+          argsPreview: preview,
           timeoutSeconds,
         }),
         signal: AbortSignal.timeout(10_000),
