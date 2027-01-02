@@ -12,6 +12,7 @@ import { gateExitCode } from "./gate.js";
 import { auditDependencies } from "./audit.js";
 import { parseOtherEcosystems } from "./parsers/other-locks.js";
 import { planUpgrade } from "./fix.js";
+import { explainEmptyAudit, pathPrefix, type DirectoryCommand } from "./empty.js";
 import { readFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -101,12 +102,17 @@ function fail(message: string): never {
   process.exit(2);
 }
 
-async function collect(cmd: string, dir: string, cfg: DependencyAuditorConfig, format: string): Promise<AuditResult[]> {
+async function collect(cmd: string, dir: string, cfg: DependencyAuditorConfig, format: string): Promise<{ results: AuditResult[]; skippedDev: boolean }> {
   const results: AuditResult[] = [];
+  let skippedDev = false;
+  const select = (found: Dependency[]): Dependency[] => {
+    const deps = cfg.includeDev ? found : found.filter((d) => !d.isDev);
+    if (deps.length < found.length) skippedDev = true;
+    return deps;
+  };
 
   if (cmd !== "audit-pip") {
-    let deps = parseNpmManifest(dir);
-    if (!cfg.includeDev) deps = deps.filter((d) => !d.isDev);
+    const deps = select(parseNpmManifest(dir));
     reportSource("npm", deps, format);
     if (deps.length > 0) {
       results.push(...(await auditDependencies(deps, "npm")));
@@ -114,8 +120,7 @@ async function collect(cmd: string, dir: string, cfg: DependencyAuditorConfig, f
   }
 
   if (cmd !== "audit-npm") {
-    let deps = parsePipRequirements(dir);
-    if (!cfg.includeDev) deps = deps.filter((d) => !d.isDev);
+    const deps = select(parsePipRequirements(dir));
     reportSource("pip", deps, format);
     if (deps.length > 0) {
       results.push(...(await auditDependencies(deps, "PyPI")));
@@ -124,13 +129,13 @@ async function collect(cmd: string, dir: string, cfg: DependencyAuditorConfig, f
 
   if (cmd === "audit") {
     for (const { ecosystem, label, deps: found } of parseOtherEcosystems(dir)) {
-      const deps = cfg.includeDev ? found : found.filter((d) => !d.isDev);
+      const deps = select(found);
       reportSource(label, deps, format);
       if (deps.length > 0) results.push(...(await auditDependencies(deps, ecosystem)));
     }
   }
 
-  return results;
+  return { results, skippedDev };
 }
 
 async function runCli(cmd: string, rawArgs: string[]): Promise<void> {
@@ -141,6 +146,7 @@ async function runCli(cmd: string, rawArgs: string[]): Promise<void> {
   let results: AuditResult[];
   let cfg: DependencyAuditorConfig;
   let label: string;
+  let sarifPrefix = "";
 
   if (cmd === "audit-pkg") {
     const [name, version, ecosystem] = positionals;
@@ -160,8 +166,16 @@ async function runCli(cmd: string, rawArgs: string[]): Promise<void> {
     const cfgPath = configFilePath(dir);
     if (cfgPath && format === "text") process.stderr.write(`[guardbee] Using config: ${cfgPath}\n`);
 
-    results = await collect(cmd, dir, cfg, format);
-    if (results.length === 0) fail(`No supported manifest files found in: ${dir}`);
+    sarifPrefix = pathPrefix(dir);
+    const collected = await collect(cmd, dir, cfg, format);
+    results = collected.results;
+    if (results.length === 0) {
+      const empty = explainEmptyAudit(cmd as DirectoryCommand, dir, collected.skippedDev);
+      if (!empty.ok) fail(empty.message);
+      process.stderr.write(`[guardbee] ${empty.message}\n`);
+      // No "no vulnerabilities found" line: nothing was checked. JSON and SARIF stay valid, with no results.
+      if (format === "text") return;
+    }
     label = cmd === "audit-npm" ? "npm" : cmd === "audit-pip" ? "pip" : "total";
 
     if (cfg.ignore.length > 0) {
@@ -188,7 +202,7 @@ async function runCli(cmd: string, rawArgs: string[]): Promise<void> {
   if (format === "json") {
     console.log(JSON.stringify({ results: annotate(results), durationMs: Date.now() - start }, null, 2));
   } else if (format === "sarif") {
-    console.log(JSON.stringify(buildSarif(getVersion(), results), null, 2));
+    console.log(JSON.stringify(buildSarif(getVersion(), results, sarifPrefix), null, 2));
   } else {
     console.log(formatReport(results, label, Date.now() - start, notes));
   }
@@ -219,9 +233,9 @@ Options:
   --format=<fmt>      Output format: text (default) | json | sarif
 
 Exit codes:
-  0  No findings at or above --fail-on threshold
+  0  No findings at or above --fail-on threshold, or no dependencies to check
   1  Findings found at or above threshold
-  2  Error / bad arguments
+  2  Error / bad arguments / a manifest that could not be read
 `);
 }
 

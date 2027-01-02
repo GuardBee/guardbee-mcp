@@ -45,7 +45,8 @@ const DEFAULT_MANIFEST: Record<string, string> = {
   Maven: "pom.xml",
 };
 
-export function buildSarif(toolVersion: string, results: AuditResult[]): object {
+/** `pathPrefix` is the audited directory relative to the repository root, so findings point at the right file. */
+export function buildSarif(toolVersion: string, results: AuditResult[], pathPrefix = ""): object {
   const rulesMap = new Map<string, SarifRule>();
   const sarifResults: SarifResult[] = [];
 
@@ -96,7 +97,7 @@ export function buildSarif(toolVersion: string, results: AuditResult[]): object 
           {
             physicalLocation: {
               artifactLocation: {
-                uri: pkg.file ?? DEFAULT_MANIFEST[pkg.ecosystem] ?? "pom.xml",
+                uri: `${pathPrefix ? `${pathPrefix}/` : ""}${pkg.file ?? DEFAULT_MANIFEST[pkg.ecosystem] ?? "pom.xml"}`,
                 uriBaseId: "%SRCROOT%",
               },
             },
