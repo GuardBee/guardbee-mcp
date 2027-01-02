@@ -301,11 +301,11 @@ createServer({
 
 ## 基于角色的访问控制（RBAC）
 
-角色在服务器启动时通过 `GATEWAY_ROLE` 环境变量或 `config.activeRole` 设置。
+角色在服务器启动时通过 `GATEWAY_ROLE` 环境变量或 `config.activeRole` 设置。如果该名称不在 `roles` 中，服务器将不会启动。
 每个 Claude Desktop 配置或部署可以以不同角色运行。
 
 ```bash
-GATEWAY_ROLE=analyst node dist/cli.js
+GATEWAY_ROLE=analyst node my-gateway.js
 ```
 
 **规则优先级（从高到低）：**

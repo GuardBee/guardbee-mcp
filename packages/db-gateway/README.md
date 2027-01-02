@@ -114,7 +114,7 @@ createServer({
 }, adapter);
 ```
 
-**Tables.** A table marked `deny` is closed to everyone. If a role has `allowTables`, it can use only those. The role is set with `activeRole` or the `GATEWAY_ROLE` variable.
+**Tables.** A table marked `deny` is closed to everyone. If a role has `allowTables`, it can use only those. The role is set with `activeRole` or the `GATEWAY_ROLE` variable. If that name is not in `roles`, the server does not start.
 
 **Columns.** Common sensitive columns, such as national ID, IBAN, email, phone and password hashes, are masked from the start. The first rule that matches a column applies:
 

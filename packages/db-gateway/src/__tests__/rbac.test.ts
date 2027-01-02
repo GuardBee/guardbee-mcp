@@ -52,10 +52,8 @@ describe("RoleResolver — tablo erişimi", () => {
     expect(r.checkTableAccess("audit_logs").allowed).toBe(true);
   });
 
-  it("bulunamayan rol: uyarı verir ama engelleme yapmaz", () => {
-    const r = makeResolver("unknown-role");
-    expect(r.role).toBeNull();
-    expect(r.checkTableAccess("users").allowed).toBe(true);
+  it("bulunamayan rol hatadır: kısıtlamasız çalışmaz", () => {
+    expect(() => makeResolver("unknown-role")).toThrow(/is not in roles/);
   });
 });
 

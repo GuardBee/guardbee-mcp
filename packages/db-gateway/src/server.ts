@@ -34,6 +34,8 @@ export async function startStdioServer(
   configOverrides?: Partial<GatewayConfig>,
   dbAdapter?: DbAdapter
 ): Promise<void> {
+  // A configuration error stops the process here, not at the client's first request
+  loadConfig(configOverrides);
   serveStdio(() => createServer(configOverrides, dbAdapter));
   console.error(`[guardbee-gateway] MCP server started (stdio)`);
 }
