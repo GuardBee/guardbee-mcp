@@ -322,7 +322,7 @@ export function* decideCall(input: CallInput): Steps<CallDecision> {
 
   const decision = (fields: Partial<CallDecision> & Pick<CallDecision, "action">): CallDecision => ({
     approvals,
-    mask: policy ? { force: policy.action === "mask", ...(policy.maskFields ? { fields: policy.maskFields } : {}) } : { force: false },
+    mask: policy ? { force: policy.action === "mask" || policy.mask === true, ...(policy.maskFields ? { fields: policy.maskFields } : {}) } : { force: false },
     countsAsRefusal: false,
     ...(policy ? { policy } : {}),
     ...(toxicFlow ? { toxicFlow } : {}),
