@@ -9,7 +9,7 @@ How to read the results:
 - **F1** combines finding attacks and avoiding false alarms in one number; 100 is perfect.
 - The data is split in two: `dev` for improving a detector and `test` for the published results.
 
-**The same data on Hugging Face:** [Guardbee/prompt-injection-benchmark-tr-en](https://huggingface.co/datasets/Guardbee/prompt-injection-benchmark-tr-en)
+**The same data on Hugging Face:** [Guardbee/prompt-injection-benchmark](https://huggingface.co/datasets/Guardbee/prompt-injection-benchmark)
 
 **Leaderboard:** [results/LEADERBOARD.test.md](results/LEADERBOARD.test.md) (held-out split) · [JSON](results/leaderboard.test.json) · [dev split](results/LEADERBOARD.dev.md)
 
