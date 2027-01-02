@@ -2,8 +2,8 @@ apiVersion: v2
 name: guardbee-gateway
 description: GuardBee MCP security gateway (remote / HTTP mode) on Kubernetes
 type: application
-version: 0.1.2
-appVersion: "1.58.0"
+version: 0.1.3
+appVersion: "1.59.0"
 home: https://github.com/GuardBee/guardbee-mcp/tree/main/packages/security-proxy
 sources:
   - https://github.com/GuardBee/guardbee-mcp

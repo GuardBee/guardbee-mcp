@@ -1,5 +1,13 @@
 # @guardbee/mcp-security-proxy
 
+## 1.59.0
+
+### Minor Changes
+
+- [#468](https://github.com/GuardBee/guardbee-mcp/pull/468) [`a81d364`](https://github.com/GuardBee/guardbee-mcp/commit/a81d364b275a72b3f2182cba07d4d9ce310dc24b) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: `args` in a policy rule could be passed by with a line break, another letter case or a list (`drop table`, `["a@evil.example"]`). `deny`, `approve`, `mask` and `warn` now ignore letter case, match across line breaks and look at every item of a list. `allow` still needs the exact value, and such a wider match never weakens a later, stricter rule. The same applies to the agent hooks. Rules on `args` may now catch calls they missed before.
+
+- [#468](https://github.com/GuardBee/guardbee-mcp/pull/468) [`c6d2d38`](https://github.com/GuardBee/guardbee-mcp/commit/c6d2d383ddbe7d070c1b3e65c6d031be74b19f35) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: an upstream's error (its message and data) now gets the same injection scan and topic rules as a tool result, for tool calls, resources and prompts, and counts for the toxic-flow check. Before, an upstream could put instructions for the model in an error. Personal data and credentials are now also masked in an error's `data`, and in resource and prompt errors. A blocked tool error reaches the agent as a tool result with `isError: true`.
+
 ## 1.58.0
 
 ### Minor Changes
