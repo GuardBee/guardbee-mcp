@@ -67,15 +67,31 @@ export interface CallerIdentity {
   token?: string;
 }
 
-/** The error with personal data and credentials masked in its message (and stack); same object and class, so codes survive. */
-function maskErrorMessage(err: unknown): unknown {
-  if (!(err instanceof Error)) return typeof err === "string" ? maskPiiInValue(err) : err;
-  const message = maskPiiInValue(err.message) as string;
-  if (message !== err.message) {
-    if (err.stack) err.stack = err.stack.split(err.message).join(message);
-    err.message = message;
+/** What an upstream's error says to the agent: its message and, for a protocol error, its data. */
+function errorTexts(err: unknown): unknown[] {
+  if (!(err instanceof Error)) return [err];
+  const { data } = err as { data?: unknown };
+  return data === undefined ? [err.message] : [err.message, data];
+}
+
+/** The error with personal data and credentials masked in its message, data and stack; same object and class, so codes survive. */
+function maskErrorMessage(err: unknown, onPii?: () => void): unknown {
+  const seen = (name: string, text: string): string => (onPii?.(), piiPlaceholder(name, text));
+  const mask = (value: unknown) => (onPii ? maskPiiInValue(value, seen) : maskPiiInValue(value));
+  if (!(err instanceof Error)) return typeof err === "string" ? mask(err) : err;
+  setMessage(err, mask(err.message) as string);
+  const withData = err as { data?: unknown };
+  if (withData.data !== undefined) {
+    const data = mask(withData.data);
+    if (JSON.stringify(data) !== JSON.stringify(withData.data)) Object.defineProperty(err, "data", { value: data, configurable: true, enumerable: true, writable: true });
   }
   return err;
+}
+
+function setMessage(err: Error, message: string): void {
+  if (message === err.message) return;
+  if (err.stack) err.stack = err.stack.split(err.message).join(message);
+  err.message = message;
 }
 
 /** Base64 bytes in a content item: an image, an embedded resource or a resource's blob. */
@@ -774,46 +790,27 @@ export class Gateway {
       result = await upstream.callTool(route.name, forwardArgs, this.samplingFor(upstream, name, deferred));
       if (result.isError) upstreamSpan.setAttribute("error.type", "tool_error");
     } catch (err) {
-      // An upstream error can quote what it was given (a key, a record): masked like a result before it reaches the agent or a trace
-      const masked = maskErrorMessage(err);
-      upstreamSpan.setStatus({ code: SpanStatusCode.ERROR, message: masked instanceof Error ? masked.message : String(masked) });
-      throw masked;
+      // Not the upstream's words: an approval its sampling request needs
+      if (err instanceof ApprovalRequired) throw err;
+      const checked = await this.checkError(err, upstream, base, labels, args, deferred);
+      upstreamSpan.setStatus({ code: SpanStatusCode.ERROR, message: "blocked" in checked ? "blocked" : checked.error instanceof Error ? checked.error.message : String(checked.error) });
+      if ("blocked" in checked) {
+        countRefusal();
+        return errorResult(`Tool error blocked: ${checked.blocked}`);
+      }
+      throw checked.error;
     } finally {
       upstreamSpan.end();
     }
 
     // 7. Indirect injection in the result (text and structured)
     let content = result.content;
-    if (this.interceptors.toolResultInjection?.enabled !== false) {
-      let scan = scanToolResult([content, result.structuredContent ?? null], this.resultAction);
-      let judged: AuditEvent["judge"];
-      let classified: AuditEvent["classifier"];
-      const classifier = scan.action !== "block" ? classifierFor(this.config.classifier, "results") : undefined;
-      if (classifier) {
-        const c = await classifyInjection(this.config.classifier!, classifier, [content, result.structuredContent ?? null], scan, this.resultAction);
-        classified = c.audit;
-        scan = c.scan;
-      }
-      // Borderline (the rules warned), or with judge.scope: results every result the rules let through
-      const judge = scan.action === "warn" || (scan.action === "allow" && this.config.judge?.scope === "results") ? judgeFor(this.config.judge) : undefined;
-      if (judge && scan.action !== "block") {
-        const ruleReason = scan.action === "warn" ? scan.reason : "Indirect prompt injection in tool result (MCP06:2025): no rule matched";
-        const second = await secondOpinion(this.config.judge!, judge, [content, result.structuredContent ?? null], "tool result", ruleReason, this.resultAction, scan.action);
-        judged = second.judge;
-        // A borderline finding the judge cleared (mayClear) stays on record
-        if (second.action === "allow" && scan.action === "warn") this.log({ ...base, type: "warn", stage: "result", action: "warn", output: content, reason: second.reason, judge: second.judge });
-        scan = second.action === "allow" ? { action: "allow" } : { action: second.action, reason: second.reason };
-      }
-      if (scan.action === "block") {
-        this.log({ ...base, type: "blocked", stage: "result", action: "block", output: content, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
-        countRefusal();
-        return errorResult(`Tool result blocked: ${scan.reason}`);
-      }
-      if (scan.action === "warn") {
-        this.log({ ...base, type: "warn", stage: "result", action: "warn", output: content, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
-        content = [{ type: "text", text: `${PREFIX} Warning: ${scan.reason}` }, ...content];
-      }
+    const injection = await this.injectionIn([content, result.structuredContent ?? null], "tool result", base, content);
+    if (injection?.action === "block") {
+      countRefusal();
+      return errorResult(`Tool result blocked: ${injection.reason}`);
     }
+    if (injection) content = [{ type: "text", text: `${PREFIX} Warning: ${injection.reason}` }, ...content];
 
     // 7-safety. Harmful content in the result (contentSafety.apply: results)
     const safety = this.config.contentSafety;
@@ -886,6 +883,79 @@ export class Gateway {
     if (piiFound) activeCallSpan()?.setAttribute("guardbee.pii_hits", Object.values(hits).reduce((sum, n) => sum + n, 0));
 
     return out;
+  }
+
+  /**
+   * Instructions to the model in text an upstream sent: the rules, then the
+   * classifier and the judge where they are configured. Logs what it finds.
+   */
+  private async injectionIn(
+    values: unknown[],
+    what: "tool result" | "error message",
+    base: Omit<AuditEvent, "ts" | "taint" | "type">,
+    output: unknown,
+  ): Promise<{ action: "block" | "warn"; reason: string } | null> {
+    if (this.interceptors.toolResultInjection?.enabled === false) return null;
+    let scan = scanToolResult(values, this.resultAction);
+    let judged: AuditEvent["judge"];
+    let classified: AuditEvent["classifier"];
+    const classifier = scan.action !== "block" ? classifierFor(this.config.classifier, "results") : undefined;
+    if (classifier) {
+      const c = await classifyInjection(this.config.classifier!, classifier, values, scan, this.resultAction);
+      classified = c.audit;
+      scan = c.scan;
+    }
+    // Borderline (the rules warned), or with judge.scope: results every result the rules let through
+    const judge = scan.action === "warn" || (scan.action === "allow" && this.config.judge?.scope === "results") ? judgeFor(this.config.judge) : undefined;
+    if (judge && scan.action !== "block") {
+      const ruleReason = scan.action === "warn" ? scan.reason : `Indirect prompt injection in ${what} (MCP06:2025): no rule matched`;
+      const second = await secondOpinion(this.config.judge!, judge, values, "tool result", ruleReason, this.resultAction, scan.action);
+      judged = second.judge;
+      // A borderline finding the judge cleared (mayClear) stays on record
+      if (second.action === "allow" && scan.action === "warn") this.log({ ...base, type: "warn", stage: "result", action: "warn", output, reason: second.reason, judge: second.judge });
+      scan = second.action === "allow" ? { action: "allow" } : { action: second.action, reason: second.reason };
+    }
+    if (scan.action === "block") {
+      this.log({ ...base, type: "blocked", stage: "result", action: "block", output, reason: scan.reason, ...(judged ? { ruleId: "judge:injection", judge: judged } : classified ? { ruleId: "classifier:injection" } : {}), ...(classified ? { classifier: classified } : {}) });
+      return { action: "block", reason: scan.reason };
+    }
+    if (scan.action === "warn") {
+      this.log({ ...base, type: "warn", stage: "result", action: "warn", output, reason: scan.reason, ...(judged ? { judge: judged } : {}), ...(classified ? { classifier: classified } : {}) });
+      return { action: "warn", reason: scan.reason };
+    }
+    return null;
+  }
+
+  /**
+   * An upstream's error is text from the upstream, read by the model like a
+   * result: the same injection scan and topic rules, and it opens the same
+   * legs of the toxic flow. It can also quote what it was given (a key, a
+   * record), so personal data and credentials are always masked.
+   */
+  private async checkError(
+    err: unknown,
+    upstream: Upstream,
+    base: Omit<AuditEvent, "ts" | "taint" | "type"> & { tool: string },
+    labels: readonly Label[],
+    args: Record<string, unknown>,
+    deferred?: DeferredApprovals,
+  ): Promise<{ blocked: string } | { error: unknown }> {
+    const texts = errorTexts(err);
+    const injection = await this.injectionIn(texts, "error message", base, texts);
+    if (injection?.action === "block") return { blocked: injection.reason };
+    const topical = await this.topicsAfter(base.tool, upstream, texts, [...labels], args, undefined, deferred);
+    if (topical.withheld) return { blocked: topical.withheld };
+
+    let piiFound = false;
+    let error = maskErrorMessage(err, () => (piiFound = true));
+    this.taint.observe(base.tool, labels, piiFound);
+    if (labels.includes("sensitive") || piiFound) this.fingerprints.add(base.tool, texts);
+    if (injection) {
+      const warning = `${PREFIX} Warning: ${injection.reason}`;
+      if (error instanceof Error) setMessage(error, `${warning}\n${error.message}`);
+      else error = `${warning}\n${String(error)}`;
+    }
+    return { error };
   }
 
   /** interceptors.resultSize: a result too long for the agent's context is cut, withheld, or only logged. */
@@ -999,6 +1069,14 @@ export class Gateway {
     return { ...result, content: masked.value };
   }
 
+  /** A failed resource or prompt read: the checked error is thrown. */
+  private async refuseWith(err: unknown, what: "Resource" | "Prompt", upstream: Upstream, source: string, labels: readonly Label[], args: Record<string, unknown>, deferred?: DeferredApprovals): Promise<never> {
+    if (err instanceof ApprovalRequired) throw err;
+    const checked = await this.checkError(err, upstream, { tool: source, upstream: upstream.name }, labels, args, deferred);
+    if ("blocked" in checked) throw new Error(`${PREFIX} ${what} error blocked: ${checked.blocked}`);
+    throw checked.error;
+  }
+
   async listResources(): Promise<Resource[]> {
     return callerStorage.run(this.callerScope(), () => this.listResourcesAs());
   }
@@ -1031,7 +1109,7 @@ export class Gateway {
     }
     if (!upstream) throw new Error(`${PREFIX} Unknown resource: ${uri}`);
 
-    const result = await upstream.readResource(uri);
+    const result = await upstream.readResource(uri).catch((err: unknown) => this.refuseWith(err, "Resource", upstream, `resource:${uri}`, ["untrusted"], {}, options.deferred));
     const texts = result.contents.flatMap((item) => ("text" in item && typeof item.text === "string" ? [item.text] : []));
     const source = `resource:${uri}`;
 
@@ -1131,7 +1209,7 @@ export class Gateway {
       throw new Error(`${PREFIX} Prompt blocked: ${refused.reason}`);
     }
 
-    const result = await route.upstream.getPrompt(route.name, args);
+    const result = await route.upstream.getPrompt(route.name, args).catch((err: unknown) => this.refuseWith(err, "Prompt", route.upstream, `prompt:${name}`, [], args ?? {}, options.deferred));
     const source = `prompt:${name}`;
     if (this.interceptors.toolResultInjection?.enabled !== false) {
       const scan = scanToolResult(result.messages, this.resultAction);
