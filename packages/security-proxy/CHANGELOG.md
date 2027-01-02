@@ -1,5 +1,11 @@
 # @guardbee/mcp-security-proxy
 
+## 1.60.0
+
+### Minor Changes
+
+- [#474](https://github.com/GuardBee/guardbee-mcp/pull/474) [`7343aa4`](https://github.com/GuardBee/guardbee-mcp/commit/7343aa48dfe16849d3aecd3f61490545e411caa3) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - Security: an approval request now shows every argument. Before, the arguments were cut at 600 characters (2,000 in the dashboard), so a long value could push a later field, such as `bcc`, out of view. Now each long text or list is shortened on its own, keeps its end and says how much is missing. Characters that cannot be seen are shown as `\u` codes. If a call has too many fields to show, the request says so first.
+
 ## 1.59.0
 
 ### Minor Changes
