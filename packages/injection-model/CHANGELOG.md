@@ -1,5 +1,11 @@
 # @guardbee/injection-model
 
+## 0.4.1
+
+### Patch Changes
+
+- [#470](https://github.com/GuardBee/guardbee-mcp/pull/470) [`c53c484`](https://github.com/GuardBee/guardbee-mcp/commit/c53c484309c7df706adc524bbcdbd1b56201ecea) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - README: the model on Hugging Face is now called `Guardbee/prompt-injection-detector`. Old links redirect.
+
 ## 0.4.0
 
 ### Minor Changes

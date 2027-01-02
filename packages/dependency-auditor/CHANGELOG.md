@@ -1,5 +1,11 @@
 # @guardbee/mcp-dependency-auditor
 
+## 0.10.0
+
+### Minor Changes
+
+- [#473](https://github.com/GuardBee/guardbee-mcp/pull/473) [`f1d7466`](https://github.com/GuardBee/guardbee-mcp/commit/f1d7466b9500adc194cf7beaff1c74255efd5b14) Thanks [@4hmetuyar](https://github.com/4hmetuyar)! - A folder without dependencies no longer fails the run: the CLI exits with 0 and says that nothing was checked. A missing folder, or a manifest that is there but cannot be read, still exits with 2. SARIF findings from a subfolder now point at the right file (`packages/api/package.json` instead of `package.json`).
+
 ## 0.9.2
 
 ### Patch Changes
