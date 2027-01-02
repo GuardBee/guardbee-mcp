@@ -177,6 +177,14 @@ Onaylı liste şöyle görünür:
 
 `--grades`, her sunucunun [GuardBee MCP Index](https://guardbee.github.io/guardbee-mcp/) notunu gösterir. Listenin tamamı indirilip bilgisayarınızda arandığı için hangi sunucuları kullandığınızı kimse öğrenmez. Bunu çok sayıda bilgisayarda çalıştırmak için [FLEET.md](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-config-auditor/FLEET.md) dosyasına bakın.
 
+GuardBee çalışma alanınızla kullanmak için `GUARDBEE_API_KEY` değişkenini ya da anahtarın bulunduğu dosyanın yoluyla `GUARDBEE_API_KEY_FILE` değişkenini ayarlayın:
+
+| `discover` seçeneği | Ne yapar |
+|---|---|
+| `--upload` | Sunucu listesini çalışma alanınıza gönderir |
+| `--upload-url=<url>` | Listeyi başka bir adrese gönderir |
+| `--allowlist-from-dashboard` | Çalışma alanınızdaki onaylı listeyi kullanır; `--allowlist` de verirseniz ikisini birleştirir |
+
 ## Sunucu değiştiğinde haberdar olun
 
 `lock`, projenizdeki sunucuların tam sürümünü, ayarlarını ve araçlarını `guardbee-lock.json` dosyasına kaydeder. Bu dosyayı commit'leyin; bir şey farklıysa `lock verify` CI'da hata verir.

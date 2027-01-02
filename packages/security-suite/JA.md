@@ -7,7 +7,7 @@
 
 > これは短い要約です。完全なドキュメント（英語）は [README.md](README.md) にあります。
 
-GuardBee の MCP セキュリティツールを 1 回のインストールですべて利用できます。選んだパッケージのツールを 1 つの MCP サーバーで提供し、CLI からは任意のパッケージを実行できます。30 パッケージ、129 の MCP ツール。
+GuardBee の MCP セキュリティツールを 1 回のインストールですべて利用できます。選んだパッケージのツールを 1 つの MCP サーバーで提供し、CLI からは任意のパッケージを実行できます。31 パッケージ。
 
 ## インストール
 
@@ -17,7 +17,7 @@ npm install -g @guardbee/security-suite
 
 ## MCP ツール
 
-`guardbee serve` は既定で **recommended** グループ（31 ツール）を提供します：OWASP MCP Top 10 の一括スキャン、シークレット、プロンプトインジェクション、有害なデータフロー、MCP クライアント設定、依存関係の CVE。`--tools=code,network` でグループやパッケージ ID を、`--tools=all` で全ツール（129）を選べます。ツール名にはパッケージの接頭辞が付きます（例：`secrets_scan_text`、`injection_scan_text`）。`guardbee list` でパッケージとグループを一覧できます。
+`guardbee serve` は既定で **recommended** グループを提供します：OWASP MCP Top 10 の一括スキャン、シークレット、プロンプトインジェクション、有害なデータフロー、MCP クライアント設定、依存関係の CVE。`--tools=code,network` でグループやパッケージ ID を、`--tools=all` で全パッケージを選べます。ツール名にはパッケージの接頭辞が付きます（例：`secrets_scan_text`、`injection_scan_text`）。`guardbee list` でパッケージとグループを一覧できます。
 
 ```json
 { "mcpServers": { "guardbee": { "command": "npx", "args": ["-y", "@guardbee/security-suite", "serve", "--tools=recommended"] } } }

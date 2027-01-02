@@ -17,6 +17,14 @@ LLM とデータベースの間に入る KVKK/GDPR 準拠の MCP ゲートウェ
 npm install -g @guardbee/mcp-db-gateway
 ```
 
+## MCP ツール
+
+`list_tables`, `describe_table`, `query_table`, `query_audit_log`, `gateway_status`, `insert_row`, `update_row`, `delete_row`
+
+`insert_row`、`update_row`、`delete_row` は書き込みを有効にした場合のみ使えます。
+
+各ツールの詳細は [README.md](README.md) を参照してください。
+
 ## ライセンス
 
 MIT — [GuardBee](https://guardbee.ai)

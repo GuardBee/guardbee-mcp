@@ -30,7 +30,7 @@ Claude Desktop:
 
 ## Herramientas MCP
 
-`evaluate_text`, `evaluate_file`, `evaluate_event`, `list_rules`, `rule_stats`, `explain_bridge`
+`evaluate_text`, `evaluate_file`, `evaluate_event`, `list_rules`, `rule_stats`, `explain_bridge`, `framework_map`
 
 Los detalles de cada herramienta están en [README.md](README.md).
 

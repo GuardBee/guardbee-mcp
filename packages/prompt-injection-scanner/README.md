@@ -139,7 +139,9 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
   npx @guardbee/mcp-prompt-injection-scanner scan ./docs --judge
 ```
 
-**`--classifier`** uses a small model that runs offline. Install `@guardbee/injection-model` and run `npx @guardbee/injection-model download` first. Use version 0.3.0 or later.
+`--judge-url=<url>` and `--judge-model=<name>` do the same as the two variables. If the model needs an API key, set `GUARDBEE_JUDGE_API_KEY`.
+
+**`--classifier`** uses a small model that runs offline. Install `@guardbee/injection-model` and run `npx @guardbee/injection-model download` first. Use version 0.3.0 or later. It reports text that scores 0.9 or more; `--classifier-threshold=<0-1>` changes that.
 
 In our [benchmark](https://github.com/GuardBee/guardbee-mcp/blob/main/bench/judge/README.md) of 50 English and Turkish samples, the rules alone caught 16% of the reworded attacks and `qwen2.5:7b` caught all of them, with no false alarms.
 

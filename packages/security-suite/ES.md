@@ -7,7 +7,7 @@
 
 > Este es un resumen breve. La documentación completa (en inglés) está en [README.md](README.md).
 
-Todas las herramientas de seguridad MCP de GuardBee en una sola instalación: un servidor MCP con las herramientas de los paquetes que elijas y una CLI que ejecuta cualquier paquete. 30 paquetes, 129 herramientas MCP.
+Todas las herramientas de seguridad MCP de GuardBee en una sola instalación: un servidor MCP con las herramientas de los paquetes que elijas y una CLI que ejecuta cualquier paquete. 31 paquetes.
 
 ## Instalación
 
@@ -17,7 +17,7 @@ npm install -g @guardbee/security-suite
 
 ## Herramientas MCP
 
-`guardbee serve` ofrece por defecto el grupo **recommended** (31 herramientas): escaneo OWASP MCP Top 10 en una pasada, secretos, prompt injection, flujos tóxicos, configuraciones de clientes MCP y CVE de dependencias. Elige otros con `--tools=code,network` (grupos o ids de paquete) o `--tools=all` (129 herramientas). Los nombres llevan el prefijo del paquete: `secrets_scan_text`, `injection_scan_text`. `guardbee list` muestra paquetes y grupos.
+`guardbee serve` ofrece por defecto el grupo **recommended**: escaneo OWASP MCP Top 10 en una pasada, secretos, prompt injection, flujos tóxicos, configuraciones de clientes MCP y CVE de dependencias. Elige otros con `--tools=code,network` (grupos o ids de paquete) o `--tools=all` (todos los paquetes). Los nombres llevan el prefijo del paquete: `secrets_scan_text`, `injection_scan_text`. `guardbee list` muestra paquetes y grupos.
 
 ```json
 { "mcpServers": { "guardbee": { "command": "npx", "args": ["-y", "@guardbee/security-suite", "serve", "--tools=recommended"] } } }

@@ -156,6 +156,8 @@ jobs:
 | `--format=json`, `--format=sarif` | `text` | `json` 用于脚本，`sarif` 用于 GitHub code scanning 和其他读取 SARIF 的工具 |
 | `--max-files=<n>` | `5000` | 检查这么多文件后停止 |
 | `--no-entropy` | 关闭 | 跳过对随机样式值的检查 |
+| `--entropy` | 关闭 | 配合 `--agent-history`：同时检查随机样式的值 |
+| `--home=<dir>` | 你的主目录 | 配合 `--agent-history`：在此文件夹下查找 |
 | `--rules=<file.json>` | 无 | 同时查找你自己的模式 |
 | `--max-commits=<n>` | 全部 | 限制 `--history` 回溯的范围 |
 

@@ -158,6 +158,8 @@ jobs:
 | `--format=json`, `--format=sarif` | `text` | `json` for scripts, `sarif` for GitHub code scanning and other tools that read SARIF |
 | `--max-files=<n>` | `5000` | Stop after this many files |
 | `--no-entropy` | off | Skip the check for random-looking values |
+| `--entropy` | off | With `--agent-history`: also check for random-looking values |
+| `--home=<dir>` | your home folder | With `--agent-history`: look under this folder |
 | `--rules=<file.json>` | none | Also look for your own patterns |
 | `--max-commits=<n>` | all | Limit how far `--history` goes back |
 

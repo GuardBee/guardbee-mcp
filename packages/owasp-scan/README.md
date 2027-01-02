@@ -147,6 +147,7 @@ jobs:
 | `--allowlist=<file>` | none | Approved servers; others are reported |
 | `--run-stdio` | off | With `installed`: also start local servers |
 | `--timeout=<ms>` | `15000` | How long to wait for each server |
+| `--pin-dir=<dir>` | `~/.guardbee/tool-pins` | With `installed`: where tool definitions are saved |
 
 Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
 

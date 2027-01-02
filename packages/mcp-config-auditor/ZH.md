@@ -175,6 +175,14 @@ npx @guardbee/mcp-config-auditor discover --allowlist=mcp-allowlist.json --min-g
 
 `--grades` 显示每个服务器在 [GuardBee MCP Index](https://guardbee.github.io/guardbee-mcp/) 中的评级。整个列表会下载到你的电脑上再查找，因此没有人会知道你使用哪些服务器。要在多台电脑上运行，请见 [FLEET.md](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-config-auditor/FLEET.md)。
 
+要配合你的 GuardBee 工作区使用，请设置 `GUARDBEE_API_KEY`，或把 `GUARDBEE_API_KEY_FILE` 设为保存密钥的文件路径：
+
+| `discover` 选项 | 作用 |
+|---|---|
+| `--upload` | 把服务器列表发送到你的工作区 |
+| `--upload-url=<url>` | 发送到另一个地址 |
+| `--allowlist-from-dashboard` | 使用工作区中维护的批准列表；如果同时给出 `--allowlist`，则合并两者 |
+
 ## 及时发现服务器的变化
 
 `lock` 把项目中服务器的确切版本、设置和工具记录到 `guardbee-lock.json`。提交该文件后，一旦有任何不同，`lock verify` 就会在 CI 中失败。

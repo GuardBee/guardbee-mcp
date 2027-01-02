@@ -88,7 +88,7 @@ npx @guardbee/mcp-claude-usage-guard dashboard --hours 168         # son 7 gün
 npx @guardbee/mcp-claude-usage-guard report --by project
 ```
 
-`--lang tr` Türkçeye geçer, `--json` veriyi yazdırır.
+`--session <id>` panelde tek bir oturumu gösterir, `--lang tr` Türkçeye geçer, `--json` veriyi yazdırır.
 
 ## Otomatik uyarı alın
 

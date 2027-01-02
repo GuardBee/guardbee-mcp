@@ -147,6 +147,7 @@ jobs:
 | `--allowlist=<dosya>` | yok | Onaylı sunucular; diğerleri bildirilir |
 | `--run-stdio` | kapalı | `installed` ile: yerel sunucuları da başlatır |
 | `--timeout=<ms>` | `15000` | Her sunucu için bekleme süresi |
+| `--pin-dir=<dir>` | `~/.guardbee/tool-pins` | `installed` ile: araç tanımlarının kaydedildiği klasör |
 
 Çıkış kodları: `0` eşikte veya üstünde bulgu yok, `1` bulgu var, `2` hatalı argüman ya da hata.
 
