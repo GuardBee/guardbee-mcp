@@ -1,5 +1,12 @@
 # @guardbee/mcp-owasp-scan
 
+## 0.8.9
+
+### Patch Changes
+
+- Updated dependencies [[`f1d7466`](https://github.com/GuardBee/guardbee-mcp/commit/f1d7466b9500adc194cf7beaff1c74255efd5b14)]:
+  - @guardbee/mcp-dependency-auditor@0.10.0
+
 ## 0.8.8
 
 ### Patch Changes
