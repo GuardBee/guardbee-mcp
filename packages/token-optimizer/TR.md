@@ -122,6 +122,8 @@ Konuşma 200.000 token'ı geçince (`--threshold`) ya da tek bir araç sonucu 10
 | `disable <scope> <ad>`, `restore <scope> <ad>` | Sunucuyu kapatır veya açar. `<scope>` şunlardan biridir: `user`, `local`, `project`, `plugin` |
 | `measure-mcp` | Araç listelerini ölçer |
 
+`report` ve `mcp`, ne kadar geriye bakılacağını seçmek için `--hours N` alır.
+
 `stop`, `disable`, `restore` ve bütün `install`/`uninstall` komutları değişikliği yapmak için `--apply` ister. `--lang tr`, durum satırını ve uyarıları Türkçeye çevirir.
 
 ## Sınırlar

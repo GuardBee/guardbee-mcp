@@ -177,6 +177,14 @@ The approved list looks like this:
 
 `--grades` shows each server's grade from the [GuardBee MCP Index](https://guardbee.github.io/guardbee-mcp/). The whole list is downloaded and searched on your computer, so nobody learns which servers you use. To run this on many computers, see [FLEET.md](https://github.com/GuardBee/guardbee-mcp/blob/main/packages/mcp-config-auditor/FLEET.md).
 
+To work with your GuardBee workspace, set `GUARDBEE_API_KEY`, or `GUARDBEE_API_KEY_FILE` with the path of a file that holds the key:
+
+| `discover` option | What it does |
+|---|---|
+| `--upload` | Send the list of servers to your workspace |
+| `--upload-url=<url>` | Send it to another address |
+| `--allowlist-from-dashboard` | Use the approved list kept in your workspace, together with `--allowlist` if you give one |
+
 ## Notice when a server changes
 
 `lock` records the exact version, settings and tools of your project's servers in `guardbee-lock.json`. Commit that file, and `lock verify` fails in CI when something is different.

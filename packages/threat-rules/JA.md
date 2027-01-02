@@ -30,7 +30,7 @@ Claude Desktop:
 
 ## MCP ツール
 
-`evaluate_text`, `evaluate_file`, `evaluate_event`, `list_rules`, `rule_stats`, `explain_bridge`
+`evaluate_text`, `evaluate_file`, `evaluate_event`, `list_rules`, `rule_stats`, `explain_bridge`, `framework_map`
 
 各ツールの詳細は [README.md](README.md) を参照してください。
 

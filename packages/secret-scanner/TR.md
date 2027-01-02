@@ -158,6 +158,8 @@ jobs:
 | `--format=json`, `--format=sarif` | `text` | Script'ler için `json`, GitHub code scanning ve SARIF okuyan diğer araçlar için `sarif` |
 | `--max-files=<n>` | `5000` | Bu kadar dosyadan sonra durur |
 | `--no-entropy` | kapalı | Rastgele görünümlü değer kontrolünü atlar |
+| `--entropy` | kapalı | `--agent-history` ile: rastgele görünümlü değerleri de kontrol eder |
+| `--home=<dir>` | ana klasörünüz | `--agent-history` ile: bu klasörün altına bakar |
 | `--rules=<file.json>` | yok | Kendi kalıplarınızı da arar |
 | `--max-commits=<n>` | hepsi | `--history`'nin ne kadar geriye gideceğini sınırlar |
 

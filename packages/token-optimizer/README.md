@@ -122,6 +122,8 @@ You see a message when a conversation passes 200,000 tokens (`--threshold`), or 
 | `disable <scope> <name>`, `restore <scope> <name>` | Turn a server off or on. The scope is `user`, `local`, `project` or `plugin` |
 | `measure-mcp` | Measure the tool lists |
 
+`report` and `mcp` take `--hours N` to choose how far back to look.
+
 `stop`, `disable`, `restore` and every `install` or `uninstall` command need `--apply` to make the change. `--lang tr` switches the status line and warnings to Turkish.
 
 ## Limits

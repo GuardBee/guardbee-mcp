@@ -33,6 +33,8 @@ jobs:
         run: node scripts/sync-deploy-version.mjs --check
       - name: npx has a default bin for every package
         run: node scripts/check-npx-bin.mjs
+      - name: READMEs name every tool and package
+        run: node scripts/check-readmes.mjs
       - name: Local models can be downloaded
         run: node scripts/check-model-files.mjs
 

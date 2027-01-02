@@ -17,6 +17,14 @@ KVKK/DSGVO-konformes MCP-Gateway zwischen LLMs und Datenbanken: Maskierung perso
 npm install -g @guardbee/mcp-db-gateway
 ```
 
+## MCP-Tools
+
+`list_tables`, `describe_table`, `query_table`, `query_audit_log`, `gateway_status`, `insert_row`, `update_row`, `delete_row`
+
+`insert_row`, `update_row` und `delete_row` gibt es nur, wenn Schreibzugriff eingeschaltet ist.
+
+Details zu jedem Tool stehen in [README.md](README.md).
+
 ## Lizenz
 
 MIT — [GuardBee](https://guardbee.ai)

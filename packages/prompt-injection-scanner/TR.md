@@ -139,7 +139,9 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
   npx @guardbee/mcp-prompt-injection-scanner scan ./docs --judge
 ```
 
-**`--classifier`**, internet olmadan çalışan küçük bir model kullanır. Önce `@guardbee/injection-model` paketini kurup `npx @guardbee/injection-model download` komutunu çalıştırın. 0.3.0 veya daha yeni bir sürüm kullanın.
+`--judge-url=<url>` ve `--judge-model=<ad>`, bu iki değişkenle aynı işi görür. Model API anahtarı istiyorsa `GUARDBEE_JUDGE_API_KEY` değişkenini ayarlayın.
+
+**`--classifier`**, internet olmadan çalışan küçük bir model kullanır. Önce `@guardbee/injection-model` paketini kurup `npx @guardbee/injection-model download` komutunu çalıştırın. 0.3.0 veya daha yeni bir sürüm kullanın. Puanı 0,9 ve üstü olan metinleri bildirir; `--classifier-threshold=<0-1>` bu sınırı değiştirir.
 
 İngilizce ve Türkçe 50 örnekten oluşan [ölçümümüzde](https://github.com/GuardBee/guardbee-mcp/blob/main/bench/judge/README.md) kurallar tek başına farklı sözcüklerle yazılmış saldırıların %16'sını, `qwen2.5:7b` ise hepsini yanlış alarm vermeden yakaladı.
 

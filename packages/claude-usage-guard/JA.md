@@ -30,7 +30,7 @@ Claude Desktop:
 
 ## MCP ツール
 
-`detect_foreign_usage`, `usage_report`, `account_status`, `plan_forecast`, `install_hooks`, `uninstall_hooks`
+`detect_foreign_usage`, `usage_report`, `usage_dashboard`, `account_status`, `plan_forecast`, `install_hooks`, `uninstall_hooks`
 
 新機能: フックを入れると、このマシンで説明できない利用が見つかった時点でアラームを表示します（`--notify` でデスクトップ通知も）。
 

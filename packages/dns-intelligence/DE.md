@@ -34,7 +34,7 @@ Claude Desktop:
 
 ## MCP-Tools
 
-`enumerate_dns`, `enumerate_subdomains`, `check_email_security`, `lookup_dns`
+`enumerate_dns`, `audit_domains`, `enumerate_subdomains`, `check_takeover`, `check_email_security`, `lookup_dns`
 
 Details zu jedem Tool stehen in [README.md](README.md).
 

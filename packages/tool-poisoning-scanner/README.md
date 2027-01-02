@@ -132,6 +132,8 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
   npx @guardbee/mcp-tool-poisoning-scanner scan ./src --judge
 ```
 
+`--judge-url=<url>` and `--judge-model=<name>` do the same as the two variables. If the model needs an API key, set `GUARDBEE_JUDGE_API_KEY`.
+
 In our [benchmark](https://github.com/GuardBee/guardbee-mcp/blob/main/bench/judge/README.md), the rules alone found 3 of 8 misleading tools and `qwen2.5:7b` found 7, with no false alarms.
 
 ## Use it in CI

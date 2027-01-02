@@ -88,7 +88,7 @@ npx @guardbee/mcp-claude-usage-guard dashboard --hours 168    # last 7 days
 npx @guardbee/mcp-claude-usage-guard report --by project
 ```
 
-`--lang tr` switches to Turkish, `--json` prints the data.
+`--session <id>` shows one session in the dashboard, `--lang tr` switches to Turkish, `--json` prints the data.
 
 ## Get a warning automatically
 

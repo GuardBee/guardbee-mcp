@@ -2,39 +2,47 @@
 
 [🇬🇧 English](README.md) | [🇹🇷 Türkçe](TR.md) | **🇨🇳 中文** | [🇯🇵 日本語](JA.md) | [🇰🇷 한국어](KO.md) | [🇧🇷 Português](PT-BR.md) | [🇪🇸 Español](ES.md) | [🇩🇪 Deutsch](DE.md)
 
-一个 CLI / MCP，用于做**统一的 [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) 体检**——这是 GuardBee 对那些只做实时连接、一键扫描的竞品的回应。
+> 这是简短摘要。完整文档（英文）见 [README.md](README.md)。
 
-| 模式 | 作用 |
-|---|---|
-| `scan <path>` | 编排 secret、server、oauth、audit-gap、context-oversharing、toxic-flow、tool-poisoning |
-| `live` | 连接（stdio/HTTP），调用 `tools/list`，再跑 toxic-flow + tool-poisoning |
-| `catalog` | 与 live 相同，但输入为 JSON 导出 |
+OWASP MCP Top 10 的统一扫描器：一个 CLI/MCP 对某个路径或运行中服务器的 tools/list 运行 GuardBee 的各个审计器，把发现映射到 MCP01–MCP10，并给出 A 到 F 的评级。
 
-可选的 `--discover-shadow` 会通过 `mcp-config-auditor` 增加 **MCP09** 主机发现。
-
-## 快速开始
+## 安装
 
 ```bash
-npx @guardbee/mcp-owasp-scan scan ./src --format=sarif --fail-on=high
-npx @guardbee/mcp-owasp-scan live --url=https://mcp.example.com/mcp
-npx @guardbee/mcp-owasp-scan catalog ./tools.json --format=json
+npx -y @guardbee/mcp-owasp-scan
 ```
+
+Claude Desktop：
 
 ```json
 {
   "mcpServers": {
-    "guardbee-owasp-scan": {
+    "owasp-scan": {
       "command": "npx",
-      "args": ["-y", "@guardbee/mcp-owasp-scan"]
+      "args": [
+        "-y",
+        "@guardbee/mcp-owasp-scan"
+      ]
     }
   }
 }
 ```
 
-## 覆盖范围说明
+## MCP 工具
 
-- **MCP04**（供应链）与 **MCP06**（内容 prompt 注入）默认不跑，写入报告的 `notRun`。用 `--with-supply-chain` / `withSupplyChain`（OSV + slopsquat，需网络）和 `--with-content` / `withContent`（`prompt-injection-scanner`）开启。
-- **A–F** 评级遵循 toxic-flow 语义（lethal trifecta → F）。
+`owasp_scan_path`, `owasp_scan_live`, `owasp_scan_catalog`, `list_owasp_coverage`
+
+各工具的详细说明见 [README.md](README.md)。
+
+## CLI
+
+```bash
+npx @guardbee/mcp-owasp-scan --help
+```
+
+## 许可证
+
+MIT — [GuardBee](https://guardbee.ai)
 
 ## 反馈
 

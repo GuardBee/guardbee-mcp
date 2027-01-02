@@ -30,7 +30,7 @@ Claude Desktop:
 
 ## MCP-Tools
 
-`evaluate_text`, `evaluate_file`, `evaluate_event`, `list_rules`, `rule_stats`, `explain_bridge`
+`evaluate_text`, `evaluate_file`, `evaluate_event`, `list_rules`, `rule_stats`, `explain_bridge`, `framework_map`
 
 Details zu jedem Tool stehen in [README.md](README.md).
 

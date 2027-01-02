@@ -132,6 +132,8 @@ GUARDBEE_JUDGE_URL=http://127.0.0.1:11434/v1 GUARDBEE_JUDGE_MODEL=qwen2.5:7b \
   npx @guardbee/mcp-tool-poisoning-scanner scan ./src --judge
 ```
 
+`--judge-url=<url>` ve `--judge-model=<ad>`, bu iki değişkenle aynı işi görür. Model API anahtarı istiyorsa `GUARDBEE_JUDGE_API_KEY` değişkenini ayarlayın.
+
 [Ölçümümüzde](https://github.com/GuardBee/guardbee-mcp/blob/main/bench/judge/README.md) kurallar tek başına 8 yanıltıcı aracın 3'ünü, `qwen2.5:7b` ise yanlış alarm vermeden 7'sini buldu.
 
 ## CI'da kullanım
