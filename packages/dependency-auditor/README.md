@@ -123,6 +123,8 @@ jobs:
 
 Exit codes: `0` nothing at or above the threshold, `1` something found, `2` bad arguments or an error.
 
+A folder without dependencies exits with `0` and says that nothing was checked. A manifest that is there but cannot be read is an error.
+
 Malicious packages fail the run at every threshold. To fail only on holes in active use, combine `--fail-on=none --fail-on-kev`.
 
 You can keep the settings in `guardbee.yml`; command-line options win over it:
